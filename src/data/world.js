@@ -434,6 +434,27 @@ export const DECORATIVE_STRUCTURES = [
   }
 ];
 
+// Authentic Parque das Nacoes (Expo '98) outdoor park structures, water features, sculptures & promenade canopies
+export const EXPO98_PARK_STRUCTURES = [
+  // Vulcoes de Agua (Water Volcanoes along Caminho da Agua / Alameda dos Oceanos)
+  { id: 'expo-volcano-1', type: 'water-volcano', name: 'Vulcao de Agua I', x: 3434, y: -110, radius: 13, color: '#ea580c', accent: '#38bdf8', phase: 0.0 },
+  { id: 'expo-volcano-2', type: 'water-volcano', name: 'Vulcao de Agua II', x: 3434, y: 145, radius: 13, color: '#0284c7', accent: '#7dd3fc', phase: 1.7 },
+  { id: 'expo-volcano-3', type: 'water-volcano', name: 'Vulcao de Agua III', x: 3434, y: 445, radius: 13, color: '#16a34a', accent: '#38bdf8', phase: 3.2 },
+  { id: 'expo-volcano-4', type: 'water-volcano', name: 'Vulcao de Agua IV', x: 3434, y: 765, radius: 13, color: '#d97706', accent: '#7dd3fc', phase: 4.8 },
+  // Jardins da Agua (Expo 98 Water Gardens: stepped pools, hydraulic cascades & wooden boardwalks)
+  { id: 'expo-jardins-agua', type: 'water-garden', name: 'Jardins da Agua (Expo 98)', x: 3172, y: -120, w: 124, h: 210 },
+  // Rossio dos Olivais International Flags Plaza (Expo 98 Alameda das Bandeiras)
+  { id: 'expo-flags-plaza', type: 'flags-plaza', name: 'Alameda das Bandeiras (Expo 98)', x: 3455, y: -318, count: 10, spacing: 56 },
+  // Escultura Lince Iberico (Iberian Lynx by Bordalo II)
+  { id: 'expo-lince-iberico', type: 'lynx-sculpture', name: 'Lince Iberico (Bordalo II)', x: 3685, y: 142, w: 34, h: 24 },
+  // Escultura As Tagides (Joao Cutileiro, 1998) in turquoise reflecting basin beside Oceanario de Lisboa
+  { id: 'expo-as-tagides', type: 'tagides-fountain', name: 'As Tagides (Joao Cutileiro)', x: 3720, y: 526, radius: 20 },
+  // Passeio dos Herois do Mar / Parque Tejo White Tensile Shade Canopies (Expo 98 Waterfront Pergolas)
+  { id: 'expo-canopy-1', type: 'shade-canopy', name: 'Pergola Expo 98 I', x: 3120, y: 998, w: 68, h: 22 },
+  { id: 'expo-canopy-2', type: 'shade-canopy', name: 'Pergola Expo 98 II', x: 3560, y: 998, w: 68, h: 22 },
+  { id: 'expo-canopy-3', type: 'shade-canopy', name: 'Pergola Expo 98 III', x: 3920, y: 998, w: 68, h: 22 }
+];
+
 
 export function getNeighborhoodAt(x, y = 500) {
   const byId = (id) => ALL_LISBOA_NEIGHBORHOODS.find((n) => n.id === id) || NEIGHBORHOODS[1];

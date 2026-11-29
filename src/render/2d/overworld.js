@@ -12,6 +12,7 @@ import {
   STREETS,
   CROSSWALKS,
   DECORATIVE_STRUCTURES,
+  EXPO98_PARK_STRUCTURES,
   LISBOA_STAIRCASES,
   MIRADOURO_VIEWPOINTS,
   FERRY_TERMINAL,
@@ -147,6 +148,66 @@ class _Mixin {
       ctx.fillStyle = '#e5ded0';
       ctx.fillRect(vp.x - hw - 3, vp.y - 3, 6, 6);
       ctx.fillRect(vp.x + hw - 3, vp.y - 3, 6, 6);
+    }
+
+    // Authentic Parque das Nacoes (Expo '98) Water Gardens, Water Volcanoes, Flags Plaza, Sculptures & Shade Canopies
+    for (const st of EXPO98_PARK_STRUCTURES) {
+      if (st.type === 'water-garden') {
+        ctx.fillStyle = '#d6cfc2';
+        ctx.fillRect(st.x - 4, st.y - 4, st.w + 8, st.h + 8);
+        ctx.fillStyle = '#0ea5e9';
+        ctx.fillRect(st.x, st.y, st.w, st.h);
+        ctx.fillStyle = '#b5835a';
+        ctx.fillRect(st.x - 4, st.y + 44, st.w + 8, 16);
+        ctx.fillRect(st.x - 4, st.y + 140, st.w + 8, 16);
+      } else if (st.type === 'water-volcano') {
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, (st.radius || 13) + 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = st.color || '#ea580c';
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.radius || 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (st.type === 'flags-plaza') {
+        const cols = ['#dc2626', '#1d4ed8', '#0284c7', '#16a34a', '#f59e0b'];
+        for (let i = 0; i < (st.count || 10); i += 1) {
+          const fx = st.x + i * (st.spacing || 56);
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath();
+          ctx.arc(fx, st.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = cols[i % cols.length];
+          ctx.fillRect(fx + 2, st.y - 3, 12, 6);
+        }
+      } else if (st.type === 'lynx-sculpture') {
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(st.x, st.y, st.w || 34, st.h || 24);
+        ctx.fillStyle = '#06b6d4';
+        ctx.fillRect(st.x + 5, st.y + 4, 10, 10);
+        ctx.fillStyle = '#ec4899';
+        ctx.fillRect(st.x + 19, st.y + 8, 10, 10);
+      } else if (st.type === 'tagides-fountain') {
+        ctx.fillStyle = '#0ea5e9';
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.radius || 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f5f0e6';
+        ctx.beginPath();
+        ctx.arc(st.x - 5, st.y - 3, 4, 0, Math.PI * 2);
+        ctx.arc(st.x + 5, st.y + 3, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (st.type === 'shade-canopy') {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.fillRect(st.x, st.y, st.w || 68, st.h || 22);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(st.x, st.y, st.w || 68, st.h || 22);
+      }
     }
     ctx.restore();
 

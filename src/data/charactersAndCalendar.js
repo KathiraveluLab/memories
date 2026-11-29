@@ -123,7 +123,14 @@ export const AMBIENT_NPCS = [
   { id: 'npc-3', name: 'Rua Garrett Reader', x: 1130, y: 214, patrolAxis: 'x', min: 1055, max: 1305, speed: 17, shirt: '#2b6e59', hair: '#5a3d28', outfitId: 'alfama-dress' },
   { id: 'npc-4', name: 'Alfama Neighbor', x: 1910, y: 544, patrolAxis: 'x', min: 1825, max: 2075, speed: 18, shirt: '#c68a1e', hair: '#2c2521', outfitId: 'bohemian-poncho' },
   { id: 'npc-5', name: 'Tagus Stroller', x: 1420, y: 996, patrolAxis: 'x', min: 1050, max: 1860, speed: 20, shirt: '#6a4c7a', hair: '#40312a', outfitId: 'maritime-striped' },
-  { id: 'npc-6', name: 'Bairro Alto Stroller', x: 340, y: 676, patrolAxis: 'x', min: 245, max: 448, speed: 17, shirt: '#2c5f8a', hair: '#3b2e26', outfitId: 'lisbon-trench' }
+  { id: 'npc-6', name: 'Bairro Alto Stroller', x: 340, y: 676, patrolAxis: 'x', min: 245, max: 448, speed: 17, shirt: '#2c5f8a', hair: '#3b2e26', outfitId: 'lisbon-trench' },
+  // Lively Parque das Nacoes (Expo '98) promenade strollers, commuters & Oceanario visitors
+  { id: 'npc-7', name: 'Expo 98 Promenade Stroller', x: 3560, y: -316, patrolAxis: 'x', min: 3440, max: 3960, speed: 20, shirt: '#0284c7', hair: '#2a221e', outfitId: 'maritime-striped' },
+  { id: 'npc-8', name: 'Alameda dos Oceanos Walker', x: 3426, y: 80, patrolAxis: 'y', min: -120, max: 210, speed: 18, shirt: '#16a34a', hair: '#3b2b20', outfitId: 'tile-artisan' },
+  { id: 'npc-9', name: 'Oceanario Family Visitor', x: 3640, y: 542, patrolAxis: 'x', min: 3445, max: 3980, speed: 19, shirt: '#ea580c', hair: '#4a3222', outfitId: 'alfama-dress' },
+  { id: 'npc-10', name: 'Gare do Oriente Commuter', x: 3580, y: -460, patrolAxis: 'x', min: 3440, max: 3830, speed: 22, shirt: '#334155', hair: '#2c2521', outfitId: 'lisbon-trench' },
+  { id: 'npc-11', name: 'Marina das Nacoes Local', x: 3590, y: 678, patrolAxis: 'x', min: 3445, max: 3980, speed: 18, shirt: '#7c3aed', hair: '#3d2b1f', outfitId: 'bohemian-poncho' },
+  { id: 'npc-12', name: 'Passeio das Tagides Stroller', x: 3480, y: 996, patrolAxis: 'x', min: 2940, max: 4020, speed: 20, shirt: '#0ea5e9', hair: '#5a3d28', outfitId: 'fado-blazer' }
 ];
 
 // Additional seasonal Lisbon crowds & festival strollers patrolling strictly on safe limestone sidewalks
@@ -133,7 +140,9 @@ export const SEASONAL_CROWD_NPCS = [
   { id: 'crowd-3', name: 'Ribeira Stroller', x: 430, y: 996, patrolAxis: 'x', min: 255, max: 585, speed: 19, shirt: '#0284c7', hair: '#4a3222', outfitId: 'maritime-striped', seasonal: true },
   { id: 'crowd-4', name: 'Chiado Flaneur', x: 935, y: 352, patrolAxis: 'x', min: 870, max: 1020, speed: 16, shirt: '#157a64', hair: '#2a221e', outfitId: 'fado-blazer', seasonal: true },
   { id: 'crowd-5', name: 'Santa Apolonia Guest', x: 1960, y: 996, patrolAxis: 'x', min: 1880, max: 2135, speed: 18, shirt: '#b84a32', hair: '#3d2b1f', outfitId: 'tile-artisan', seasonal: true },
-  { id: 'crowd-6', name: 'Loreto Traveler', x: 660, y: 676, patrolAxis: 'x', min: 585, max: 795, speed: 17, shirt: '#6d3257', hair: '#453429', outfitId: 'lisbon-trench', seasonal: true }
+  { id: 'crowd-6', name: 'Loreto Traveler', x: 660, y: 676, patrolAxis: 'x', min: 585, max: 795, speed: 17, shirt: '#6d3257', hair: '#453429', outfitId: 'lisbon-trench', seasonal: true },
+  { id: 'crowd-7', name: 'Rossio dos Olivais Visitor', x: 3760, y: -316, patrolAxis: 'x', min: 3460, max: 4010, speed: 19, shirt: '#f59e0b', hair: '#3b2b20', outfitId: 'alfama-dress', seasonal: true },
+  { id: 'crowd-8', name: 'Jardins da Agua Explorer', x: 3210, y: 214, patrolAxis: 'x', min: 2960, max: 3295, speed: 17, shirt: '#0d9488', hair: '#2a221e', outfitId: 'tile-artisan', seasonal: true }
 ];
 
 export const DEFAULT_MONTH = 5; // May (Peak Jacaranda bloom & warm luminous Lisbon spring)
@@ -142,7 +151,9 @@ export const DEFAULT_MONTH = 5; // May (Peak Jacaranda bloom & warm luminous Lis
 export const RIVERSIDE_JOGGERS = [
   { id: 'jogger-1', name: 'Ribeira Jogger', x: 340, y: 992, patrolAxis: 'x', min: 235, max: 585, speed: 78, shirt: '#0ea5e9', shorts: '#0f172a', hair: '#3b2b20', isJogger: true },
   { id: 'jogger-2', name: 'Tejo Runner', x: 1020, y: 992, patrolAxis: 'x', min: 855, max: 1380, speed: 82, shirt: '#ef4444', shorts: '#1e293b', hair: '#2a221e', isJogger: true },
-  { id: 'jogger-3', name: 'Alfama Sprinter', x: 1620, y: 992, patrolAxis: 'x', min: 1465, max: 2115, speed: 80, shirt: '#10b981', shorts: '#1e293b', hair: '#5a3d28', isJogger: true }
+  { id: 'jogger-3', name: 'Alfama Sprinter', x: 1620, y: 992, patrolAxis: 'x', min: 1465, max: 2115, speed: 80, shirt: '#10b981', shorts: '#1e293b', hair: '#5a3d28', isJogger: true },
+  { id: 'jogger-4', name: 'Parque das Nacoes Runner', x: 3240, y: 992, patrolAxis: 'x', min: 2940, max: 3620, speed: 82, shirt: '#f97316', shorts: '#0f172a', hair: '#2c2521', isJogger: true },
+  { id: 'jogger-5', name: 'Parque Tejo Sprinter', x: 3740, y: 992, patrolAxis: 'x', min: 3560, max: 4040, speed: 84, shirt: '#06b6d4', shorts: '#1e293b', hair: '#3b2b20', isJogger: true }
 ];
 
 // Evening Bairro Alto hilltop street-party revelers enjoying drinks outside Bar da Noite & Sao Pedro (Golden Hour & Evening)

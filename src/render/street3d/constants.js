@@ -36,6 +36,22 @@ export function getTerrainElevation(wx, wy) {
   return getRawTerrainElevation(wx, wy) * ELEV_3D_SCALE;
 }
 
+/**
+ * Compute realistic Tagus River & bridge sightline visibility from a camera position.
+ * Prevents the river estuary, Ponte 25 de Abril, and Ponte Vasco da Gama from appearing
+ * across inland Lisbon neighborhoods (e.g., Campo Grande, Roma, Benfica, Odivelas, Aeroporto).
+ */
+export function computeRiverBridgeVisibility(camX, camY, rawElev = getRawTerrainElevation(camX, camY)) {
+  const elevM = rawElev * 0.65;
+  const canSeeWestRiver = camX < 2850 && (camY >= 360 || (camY >= -160 && elevM >= 48));
+  const canSeeEastRiver = camX >= 2850 && camY >= -680;
+  return {
+    canSeeWestRiver,
+    canSeeEastRiver,
+    canSeeAnyRiver: canSeeWestRiver || canSeeEastRiver
+  };
+}
+
 export const ALL_STOPS = getAllTransitStops();
 
 export const NEAR_Z = 5.0;

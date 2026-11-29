@@ -4,12 +4,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildOverworldPath } from '../src/app/pathfinding.js';
+import { LisboaStreetView3DRenderer } from '../src/streetview3d.js';
+import { computeRiverBridgeVisibility } from '../src/render/street3d/constants.js';
 
 import {
   NEIGHBORHOODS,
   ALL_LISBOA_NEIGHBORHOODS,
   getNeighborhoodAt,
   DECORATIVE_STRUCTURES,
+  EXPO98_PARK_STRUCTURES,
   LISBOA_STAIRCASES,
   MIRADOURO_VIEWPOINTS,
   FADO_TRACKS,
@@ -231,7 +234,7 @@ test('dataset & spatial integrity: all 15 buildings enterable, 3 real Metro stat
 
   assert.ok(RIVERSIDE_BENCHES.length >= 6, 'Expected Tagus riverside benches along the seawall');
   assert.ok(CASTANHA_VENDORS.length >= 4, 'Expected seasonal Castanha nut vendor locations');
-  assert.equal(RIVERSIDE_JOGGERS.length, 3, 'Expected 3 warm-month Tagus riverside joggers');
+  assert.equal(RIVERSIDE_JOGGERS.length, 5, 'Expected 5 warm-month Tagus riverside joggers (3 historic waterfront + 2 Parque das Nacoes)');
   for (const jogger of RIVERSIDE_JOGGERS) {
     assert.equal(isPointOnSidewalk(jogger.x, jogger.y), true, `Jogger ${jogger.id} start must sit on promenade sidewalk`);
     assert.equal(isPointOnSidewalk(jogger.minX, jogger.y), true, `Jogger ${jogger.id} minX must sit on promenade sidewalk`);
@@ -2270,6 +2273,90 @@ test('Unified seamless open-world Lisboa: ZERO portals, continuous foot walking,
   }
   assert.ok(fsState.energy >= 98, `Energy drained too fast: ${fsState.energy}`);
   assert.ok(fsState.fullness >= 84, `Fullness drained too fast: ${fsState.fullness}`);
+});
+
+test('realistic river/bridge sightline gating and lively Expo 98 Parque das Nacoes expansion', () => {
+  // 1) Inland Lisbon locations must NOT see Tagus River water or bridges
+  const inlandChecks = [
+    ['Campo Grande', 1020, -1740],
+    ['Roma / Alvalade', 1520, -1480],
+    ['Benfica / Colombo', -1120, -1140],
+    ['Odivelas', 1120, -2420],
+    ['Aeroporto Humberto Delgado', 2560, -1814],
+    ['Saldanha', 1840, -1080],
+    ['Rossio valley', 980, 180]
+  ];
+  for (const [label, x, y] of inlandChecks) {
+    const vis = computeRiverBridgeVisibility(x, y);
+    assert.equal(vis.canSeeWestRiver, false, `${label} should not see Ponte 25 de Abril`);
+    assert.equal(vis.canSeeEastRiver, false, `${label} should not see Ponte Vasco da Gama`);
+    assert.equal(vis.canSeeAnyRiver, false, `${label} should not see distant river water`);
+  }
+
+  // 2) Western/Central waterfront & high miradouros see Ponte 25 de Abril (and NOT Vasco da Gama)
+  for (const [label, x, y] of [['Cais do Sodre', 736, 826], ['Belem Waterfront', -1150, 920], ['Castelo de Sao Jorge', 1830, 360]]) {
+    const vis = computeRiverBridgeVisibility(x, y);
+    assert.equal(vis.canSeeWestRiver, true, `${label} should see Ponte 25 de Abril`);
+    assert.equal(vis.canSeeEastRiver, false, `${label} should not see Ponte Vasco da Gama`);
+    assert.equal(vis.canSeeAnyRiver, true);
+  }
+
+  // 3) Eastern Parque das Nacoes waterfront sees Ponte Vasco da Gama (and NOT 25 de Abril)
+  for (const [label, x, y] of [['Alameda dos Oceanos / Vasco da Gama', 3440, -316], ['Oceanario / Pavilhao de Portugal', 3680, 540], ['Torre Vasco da Gama', 3850, -540]]) {
+    const vis = computeRiverBridgeVisibility(x, y);
+    assert.equal(vis.canSeeEastRiver, true, `${label} should see Ponte Vasco da Gama`);
+    assert.equal(vis.canSeeWestRiver, false, `${label} should not see Ponte 25 de Abril`);
+    assert.equal(vis.canSeeAnyRiver, true);
+  }
+
+  // 4) Authentic Expo '98 Parque das Nacoes structures exist & sit off vehicle lanes
+  const types = new Set(EXPO98_PARK_STRUCTURES.map((s) => s.type));
+  for (const expectedType of ['water-volcano', 'water-garden', 'flags-plaza', 'lynx-sculpture', 'tagides-fountain', 'shade-canopy']) {
+    assert.ok(types.has(expectedType), `Expected Expo 98 structure type ${expectedType}`);
+  }
+  for (const st of EXPO98_PARK_STRUCTURES) {
+    assert.ok(st.x >= 2850, `Expo 98 structure ${st.id} should be in Parque das Nacoes`);
+    const cx = st.w ? st.x + st.w * 0.5 : st.x;
+    const cy = st.h ? st.y + st.h * 0.5 : st.y;
+    assert.equal(isPointInVehicleLane(cx, cy), false, `Expo 98 structure ${st.id} must not sit in a vehicle lane`);
+  }
+
+  // 5) Lively Parque das Nacoes NPCs & joggers patrol valid sidewalks off vehicle lanes
+  const pnNpcs = AMBIENT_NPCS.filter((n) => n.x >= 2850);
+  assert.ok(pnNpcs.length >= 6, `Expected >= 6 Parque das Nacoes ambient NPCs, got ${pnNpcs.length}`);
+  const pnJoggers = RIVERSIDE_JOGGERS.filter((j) => j.x >= 2850);
+  assert.ok(pnJoggers.length >= 2, `Expected >= 2 Parque das Nacoes joggers, got ${pnJoggers.length}`);
+  for (const npc of [...pnNpcs, ...pnJoggers]) {
+    assert.equal(isPointInVehicleLane(npc.x, npc.y), false, `${npc.id} must patrol off vehicle lanes`);
+    assert.equal(isOverworldPositionValid(npc.x, npc.y), true, `${npc.id} starting point must be walkable`);
+  }
+
+  // 6) 3D renderer regression check across all Parque das Nacoes viewpoints (must never throw!)
+  const engine3d = new MemoriesGameEngine();
+  const s3d = engine3d.getState();
+  const r3d = new LisboaStreetView3DRenderer(960, 540);
+  const noop = () => {};
+  const mockCtx = new Proxy(
+    {
+      measureText: () => ({ width: 50 }),
+      createLinearGradient: () => ({ addColorStop: noop }),
+      createRadialGradient: () => ({ addColorStop: noop }),
+      createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
+    },
+    { get: (t, k) => (k in t ? t[k] : noop), set: () => true }
+  );
+  for (const [px, py, yaw] of [
+    [3234, -456, 0.2],
+    [3426, -215, 0.4],
+    [3600, 142, 0.0],
+    [3680, 540, 0.1],
+    [3500, 992, 0.0]
+  ]) {
+    s3d.player.x = px;
+    s3d.player.y = py;
+    s3d.cameraYaw = yaw;
+    assert.doesNotThrow(() => r3d.render(mockCtx, s3d, null, 2.4));
+  }
 });
 
 test('compliance check: no emojis, no license mentions, and no prohibited internal naming', () => {

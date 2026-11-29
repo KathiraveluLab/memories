@@ -9,6 +9,7 @@ import {
   STREETS,
   CROSSWALKS,
   DECORATIVE_STRUCTURES,
+  EXPO98_PARK_STRUCTURES,
   LISBOA_STAIRCASES,
   MIRADOURO_VIEWPOINTS,
   FERRY_TERMINAL,
@@ -33,7 +34,7 @@ import {
 } from '../../data.js';
 import { getDayPhase, computeFunicularCarPose } from '../../engine.js';
 import {
-  ELEV_3D_SCALE, getTerrainElevation, ALL_STOPS, NEAR_Z, MAX_VIEW_DIST, FOV_DEG, EYE_HEIGHT, STREET_TREES, STREET_LAMPS, clamp, drawRoundedRect, parseHexRgb, shadeColor, getVenueHeight, getVenueWallBaseColor, getVenueTileMode, clipPolyNearZ, clipSegmentNearZ, rayBoxEntryDistance, getBoxViewOrdering, sortOccludersBackToFront, pointInPolygon2D, findNearestStreetName, CALCADA_TEX_SIZE, CALCADA_TEX_MASK, IS_LITTLE_ENDIAN, hash2DInt, buildCalcadaTextureData
+  ELEV_3D_SCALE, getTerrainElevation, computeRiverBridgeVisibility, ALL_STOPS, NEAR_Z, MAX_VIEW_DIST, FOV_DEG, EYE_HEIGHT, STREET_TREES, STREET_LAMPS, clamp, drawRoundedRect, parseHexRgb, shadeColor, getVenueHeight, getVenueWallBaseColor, getVenueTileMode, clipPolyNearZ, clipSegmentNearZ, rayBoxEntryDistance, getBoxViewOrdering, sortOccludersBackToFront, pointInPolygon2D, findNearestStreetName, CALCADA_TEX_SIZE, CALCADA_TEX_MASK, IS_LITTLE_ENDIAN, hash2DInt, buildCalcadaTextureData
 } from './constants.js';
 
 class _Mixin {
@@ -156,13 +157,24 @@ class _Mixin {
       }
     }
 
-    // Distant Lisbon 360-degree Horizon Hills + Ponte 25 de Abril & Cristo Rei (South) + Castelo de Sao Jorge (North-East)
-    // 1) Continuous distant Tagus Estuary water band up to the horizon when looking South so bridge towers rise from water, never beige ground
-    const horizonWaterGrad = ctx.createLinearGradient(0, hy - 6, 0, hy + 18);
-    horizonWaterGrad.addColorStop(0, isEvening ? '#0c233d' : isGolden ? '#1f5378' : '#165a8a');
-    horizonWaterGrad.addColorStop(1, isEvening ? '#102944' : isGolden ? '#28648c' : '#1d6692');
-    ctx.fillStyle = horizonWaterGrad;
-    ctx.fillRect(0, hy - 2, w, 20);
+    // Distant Lisbon 360-degree Horizon Hills + Factual Tagus Sightline Gating
+    // River water & bridges ONLY appear when near the waterfront or on elevated south-facing hills overlooking the Tagus!
+    const riverVis = computeRiverBridgeVisibility(cam.camX, cam.camY);
+    if (riverVis.canSeeAnyRiver) {
+      // 1) Continuous distant Tagus Estuary water band up to the horizon so bridge towers rise from water, never beige ground
+      const horizonWaterGrad = ctx.createLinearGradient(0, hy - 6, 0, hy + 18);
+      horizonWaterGrad.addColorStop(0, isEvening ? '#0c233d' : isGolden ? '#1f5378' : '#165a8a');
+      horizonWaterGrad.addColorStop(1, isEvening ? '#102944' : isGolden ? '#28648c' : '#1d6692');
+      ctx.fillStyle = horizonWaterGrad;
+      ctx.fillRect(0, hy - 2, w, 20);
+    } else {
+      // Inland Lisbon (e.g. Campo Grande, Roma, Benfica, Saldanha, Odivelas, Aeroporto): warm urban horizon haze, no river!
+      const inlandGrad = ctx.createLinearGradient(0, hy - 6, 0, hy + 18);
+      inlandGrad.addColorStop(0, isEvening ? '#1a2438' : isGolden ? '#8c6960' : '#a8b0b8');
+      inlandGrad.addColorStop(1, isEvening ? '#263044' : isGolden ? '#a38072' : '#c4bdb2');
+      ctx.fillStyle = inlandGrad;
+      ctx.fillRect(0, hy - 2, w, 20);
+    }
 
     // 2) Rolling 7-Hills Lisboa & Almada South-Bank Escarpment Silhouette
     ctx.fillStyle = isEvening ? '#182847' : isGolden ? '#7d5964' : '#6989a6';
@@ -171,7 +183,7 @@ class _Mixin {
     for (let sx = 0; sx <= w; sx += 16) {
       const rayAngle = cam.yaw + Math.atan2(sx - w * 0.5, this.focal);
       const isSouth = Math.sin(rayAngle) > 0.2;
-      const hillH = isSouth
+      const hillH = isSouth && riverVis.canSeeAnyRiver
         ? 16 + Math.sin(rayAngle * 4.5) * 8 + Math.cos(rayAngle * 2.5) * 6
         : 28 + Math.sin(rayAngle * 4.2) * 13 + Math.cos(rayAngle * 8.5) * 6;
       ctx.lineTo(sx, hy - hillH);
@@ -193,10 +205,10 @@ class _Mixin {
     ctx.closePath();
     ctx.fill();
 
-    // Distant Lisbon hillside neighborhood terracotta rooftops & pastel Pombaline blocks along northern/eastern/western horizon
+    // Distant Lisbon hillside neighborhood terracotta rooftops & pastel Pombaline blocks along horizon
     for (let sx = -16; sx <= w + 16; sx += 22) {
       const rayAngle = cam.yaw + Math.atan2(sx - w * 0.5, this.focal);
-      if (Math.sin(rayAngle) > 0.18) continue; // Keep south horizon open for the Tagus estuary
+      if (riverVis.canSeeAnyRiver && Math.sin(rayAngle) > 0.18) continue; // Keep south horizon open only when overlooking the Tagus
       const seed = Math.abs(Math.round(rayAngle * 18));
       const bh = 7 + (seed % 7);
       const bw = 16 + (seed % 6);
@@ -208,12 +220,11 @@ class _Mixin {
     }
 
     // 3) Factual Tagus Bridge Panorama:
-    //    - Western & Central Lisboa (Belem, Cais do Sodre, Chiado, Alfama): Red suspension Ponte 25 de Abril (1966) + Almada + Cristo Rei
-    //    - Eastern Lisboa (Parque das Nacoes / Oriente / Moscavide): White 12.3 km cable-stayed Ponte Vasco da Gama (1998) across Mar da Palha!
-    const isEasternLisboa = cam.camX >= 2550;
+    //    - Western & Central Lisboa Waterfront / High Miradouros: Red suspension Ponte 25 de Abril (1966) + Almada + Cristo Rei
+    //    - Eastern Lisboa (Parque das Nacoes / Oriente waterfront): White 12.3 km cable-stayed Ponte Vasco da Gama (1998) across Mar da Palha!
     const bridgeYaw = Math.PI * 0.62;
     const relBridge = Math.atan2(Math.sin(bridgeYaw - cam.yaw), Math.cos(bridgeYaw - cam.yaw));
-    if (!isEasternLisboa && Math.abs(relBridge) < 0.96) {
+    if (riverVis.canSeeWestRiver && Math.abs(relBridge) < 0.96) {
       const bx = w * 0.5 + relBridge * this.focal;
       const bridgeCol = isEvening ? '#991b1b' : isGolden ? '#dc2626' : '#c81e32';
       const bridgeDark = isEvening ? '#5c1010' : '#881320';
@@ -540,7 +551,7 @@ class _Mixin {
     }
 
     // 3A-East) Iconic White 12.3 km Cable-Stayed Ponte Vasco da Gama (1998) across the Eastern Tagus Estuary (Parque das Nacoes / Oriente)
-    if (isEasternLisboa) {
+    if (riverVis.canSeeEastRiver) {
       const vascoYaw = Math.PI * 0.24;
       const relVasco = Math.atan2(Math.sin(vascoYaw - cam.yaw), Math.cos(vascoYaw - cam.yaw));
       if (Math.abs(relVasco) < 1.05) {
@@ -733,7 +744,7 @@ class _Mixin {
     }
 
     // 3b) Animated Gliding Tagus Seagulls (Gaivotas do Tejo) soaring over the river estuary!
-    if (!isEvening) {
+    if (!isEvening && riverVis.canSeeAnyRiver) {
       ctx.save();
       for (let g = 0; g < 8; g += 1) {
         const gullYaw = ((Math.PI * 0.16 + g * 0.24 + animTime * (0.016 + (g % 3) * 0.005)) % (Math.PI * 0.85)) + Math.PI * 0.08;
@@ -826,128 +837,172 @@ class _Mixin {
     ctx.fillRect(0, hy, w, h - hy);
 
     // Tagus River Estuary water plane south of WATERFRONT_Y AND along the Eastern Parque das Nacoes riverfront (Mar da Palha)!
+    // Only rendered when within realistic riverfront or elevated hill sightlines so inland neighborhoods never see false horizon water.
     const isGolden = getDayPhase(state.minutesOfDay).id === 'golden';
-    const waterDeep = isEvening ? '#0d233a' : isGolden ? '#1b4f72' : '#14527b';
-    const waterMid = isEvening ? '#102b47' : isGolden ? '#226188' : '#1a6494';
-    const waterNear = isEvening ? '#133354' : isGolden ? '#29729c' : '#1f73a6';
-    this.drawPoly3D(
-      ctx,
-      cam,
-      [
-        [WORLD_MIN_X - 3500, WATERFRONT_Y, 0],
-        [WORLD_MAX_X + 6000, WATERFRONT_Y, 0],
-        [WORLD_MAX_X + 6000, WATERFRONT_Y + 18000, 0],
-        [WORLD_MIN_X - 3500, WATERFRONT_Y + 18000, 0]
-      ],
-      waterDeep
-    );
-    this.drawPoly3D(
-      ctx,
-      cam,
-      [
-        [WORLD_MIN_X - 2500, WATERFRONT_Y, 0.02],
-        [WORLD_MAX_X + 4500, WATERFRONT_Y, 0.02],
-        [WORLD_MAX_X + 4500, WATERFRONT_Y + 1800, 0.02],
-        [WORLD_MIN_X - 2500, WATERFRONT_Y + 1800, 0.02]
-      ],
-      waterMid
-    );
-    this.drawPoly3D(
-      ctx,
-      cam,
-      [
-        [WORLD_MIN_X - 1200, WATERFRONT_Y, 0.04],
-        [WORLD_MAX_X + 2500, WATERFRONT_Y, 0.04],
-        [WORLD_MAX_X + 2500, WATERFRONT_Y + 420, 0.04],
-        [WORLD_MIN_X - 1200, WATERFRONT_Y + 420, 0.04]
-      ],
-      waterNear
-    );
-    // Eastern Parque das Nacoes Tagus Estuary shoreline (east of x = 4220) so Oriente looks directly out over the Tagus River!
-    if (cam.camX >= 2500) {
+    const riverVis = computeRiverBridgeVisibility(cam.camX, cam.camY);
+    if (riverVis.canSeeAnyRiver) {
+      const waterDeep = isEvening ? '#0d233a' : isGolden ? '#1b4f72' : '#14527b';
+      const waterMid = isEvening ? '#102b47' : isGolden ? '#226188' : '#1a6494';
+      const waterNear = isEvening ? '#133354' : isGolden ? '#29729c' : '#1f73a6';
       this.drawPoly3D(
         ctx,
         cam,
         [
-          [4220, -1800, 0.02],
-          [WORLD_MAX_X + 14000, -1800, 0.02],
-          [WORLD_MAX_X + 14000, WATERFRONT_Y + 600, 0.02],
-          [4220, WATERFRONT_Y + 600, 0.02]
+          [WORLD_MIN_X - 3500, WATERFRONT_Y, 0],
+          [WORLD_MAX_X + 6000, WATERFRONT_Y, 0],
+          [WORLD_MAX_X + 6000, WATERFRONT_Y + 18000, 0],
+          [WORLD_MIN_X - 3500, WATERFRONT_Y + 18000, 0]
+        ],
+        waterDeep
+      );
+      this.drawPoly3D(
+        ctx,
+        cam,
+        [
+          [WORLD_MIN_X - 2500, WATERFRONT_Y, 0.02],
+          [WORLD_MAX_X + 4500, WATERFRONT_Y, 0.02],
+          [WORLD_MAX_X + 4500, WATERFRONT_Y + 1800, 0.02],
+          [WORLD_MIN_X - 2500, WATERFRONT_Y + 1800, 0.02]
         ],
         waterMid
       );
-    }
-
-    // Animated Tagus River wave crests, foam glints & golden sunlight reflection path
-    const waveShift = (animTime * 24) % 110;
-    const waveCol = isEvening
-      ? 'rgba(186, 230, 253, 0.24)'
-      : isGolden
-        ? 'rgba(254, 215, 170, 0.48)'
-        : 'rgba(224, 242, 254, 0.42)';
-    const foamCol = isEvening ? 'rgba(224, 242, 254, 0.35)' : 'rgba(255, 255, 255, 0.62)';
-    for (let ry = WATERFRONT_Y + 26; ry < WATERFRONT_Y + 1450; ry += Math.max(38, Math.round((ry - WATERFRONT_Y) * 0.22))) {
-      const rowOffset = ((ry * 37) % 130) + waveShift * (ry < WATERFRONT_Y + 300 ? 1 : 0.45);
-      for (let rx = -300 + rowOffset; rx < WORLD_WIDTH + 300; rx += 135) {
-        if (Math.hypot(rx - cam.camX, ry - cam.camY) > 1750) continue;
-        const wLen = 36 + ((ry - WATERFRONT_Y) * 0.05);
-        this.drawLine3D(ctx, cam, [rx, ry, 0.08], [rx + wLen, ry + 3, 0.08], waveCol, 1.8);
-        this.drawLine3D(ctx, cam, [rx + 10, ry - 2, 0.09], [rx + wLen * 0.55, ry - 1, 0.09], foamCol, 1.1);
+      this.drawPoly3D(
+        ctx,
+        cam,
+        [
+          [WORLD_MIN_X - 1200, WATERFRONT_Y, 0.04],
+          [WORLD_MAX_X + 2500, WATERFRONT_Y, 0.04],
+          [WORLD_MAX_X + 2500, WATERFRONT_Y + 420, 0.04],
+          [WORLD_MIN_X - 1200, WATERFRONT_Y + 420, 0.04]
+        ],
+        waterNear
+      );
+      // Eastern Parque das Nacoes Tagus Estuary shoreline (east of x = 4220) so Oriente looks directly out over the Tagus River!
+      if (riverVis.canSeeEastRiver) {
+        this.drawPoly3D(
+          ctx,
+          cam,
+          [
+            [4220, -1800, 0.02],
+            [WORLD_MAX_X + 14000, -1800, 0.02],
+            [WORLD_MAX_X + 14000, WATERFRONT_Y + 600, 0.02],
+            [4220, WATERFRONT_Y + 600, 0.02]
+          ],
+          waterMid
+        );
       }
-    }
 
-    // Traditional Tagus Fragata Sailboats & Transtejo Catamaran gliding across the river in 3D
-    const boats = [
-      { x: 420 + ((animTime * 16) % 1600), y: WATERFRONT_Y + 185, sailCol: '#c2410c', hullCol: '#451a03', dir: 1 },
-      { x: 1880 - ((animTime * 13) % 1600), y: WATERFRONT_Y + 380, sailCol: '#f59e0b', hullCol: '#1e3a5f', dir: -1 },
-      { x: 1120 + Math.sin(animTime * 0.25) * 380, y: WATERFRONT_Y + 680, sailCol: '#f8fafc', hullCol: '#ea580c', dir: 1 }
-    ];
-    for (const b of boats) {
-      if (Math.hypot(b.x - cam.camX, b.y - cam.camY) > 1650) continue;
-      // White bow & stern wake on water
-      this.drawLine3D(ctx, cam, [b.x - b.dir * 38, b.y, 0.2], [b.x + b.dir * 20, b.y, 0.2], 'rgba(240, 249, 255, 0.7)', 2.2);
-      // Wooden hull
-      this.drawPoly3D(
-        ctx,
-        cam,
-        [
-          [b.x - 24, b.y, 0.3],
-          [b.x + 24, b.y, 0.3],
-          [b.x + 30, b.y, 8.5],
-          [b.x - 28, b.y, 8.5]
-        ],
-        shadeColor(b.hullCol, 1, isEvening),
-        '#f8fafc',
-        1
-      );
-      // Lateen mainsail & jib sail catching the Tagus breeze
-      this.drawPoly3D(
-        ctx,
-        cam,
-        [
-          [b.x - 16 * b.dir, b.y, 9.5],
-          [b.x + 20 * b.dir, b.y, 9.5],
-          [b.x - 2 * b.dir, b.y, 52]
-        ],
-        shadeColor(b.sailCol, 1, isEvening),
-        'rgba(255, 255, 255, 0.65)',
-        1
-      );
-      this.drawPoly3D(
-        ctx,
-        cam,
-        [
-          [b.x + 4 * b.dir, b.y, 10],
-          [b.x + 26 * b.dir, b.y, 10],
-          [b.x + 3 * b.dir, b.y, 42]
-        ],
-        shadeColor('#fef3c7', 0.96, isEvening)
-      );
+      // Animated Tagus River wave crests, foam glints & golden sunlight reflection path
+      const waveShift = (animTime * 24) % 110;
+      const waveCol = isEvening
+        ? 'rgba(186, 230, 253, 0.24)'
+        : isGolden
+          ? 'rgba(254, 215, 170, 0.48)'
+          : 'rgba(224, 242, 254, 0.42)';
+      const foamCol = isEvening ? 'rgba(224, 242, 254, 0.35)' : 'rgba(255, 255, 255, 0.62)';
+      for (let ry = WATERFRONT_Y + 26; ry < WATERFRONT_Y + 1450; ry += Math.max(38, Math.round((ry - WATERFRONT_Y) * 0.22))) {
+        const rowOffset = ((ry * 37) % 130) + waveShift * (ry < WATERFRONT_Y + 300 ? 1 : 0.45);
+        for (let rx = -300 + rowOffset; rx < WORLD_WIDTH + 300; rx += 135) {
+          if (Math.hypot(rx - cam.camX, ry - cam.camY) > 1750) continue;
+          const wLen = 36 + ((ry - WATERFRONT_Y) * 0.05);
+          this.drawLine3D(ctx, cam, [rx, ry, 0.08], [rx + wLen, ry + 3, 0.08], waveCol, 1.8);
+          this.drawLine3D(ctx, cam, [rx + 10, ry - 2, 0.09], [rx + wLen * 0.55, ry - 1, 0.09], foamCol, 1.1);
+        }
+      }
+
+      // Traditional Tagus Fragata Sailboats & Transtejo Catamaran gliding across the river in 3D
+      const boats = [
+        { x: 420 + ((animTime * 16) % 1600), y: WATERFRONT_Y + 185, sailCol: '#c2410c', hullCol: '#451a03', dir: 1 },
+        { x: 1880 - ((animTime * 13) % 1600), y: WATERFRONT_Y + 380, sailCol: '#f59e0b', hullCol: '#1e3a5f', dir: -1 },
+        { x: 1120 + Math.sin(animTime * 0.25) * 380, y: WATERFRONT_Y + 680, sailCol: '#f8fafc', hullCol: '#ea580c', dir: 1 }
+      ];
+      for (const b of boats) {
+        if (Math.hypot(b.x - cam.camX, b.y - cam.camY) > 1650) continue;
+        // White bow & stern wake on water
+        this.drawLine3D(ctx, cam, [b.x - b.dir * 38, b.y, 0.2], [b.x + b.dir * 20, b.y, 0.2], 'rgba(240, 249, 255, 0.7)', 2.2);
+        // Wooden hull
+        this.drawPoly3D(
+          ctx,
+          cam,
+          [
+            [b.x - 24, b.y, 0.3],
+            [b.x + 24, b.y, 0.3],
+            [b.x + 30, b.y, 8.5],
+            [b.x - 28, b.y, 8.5]
+          ],
+          shadeColor(b.hullCol, 1, isEvening),
+          '#f8fafc',
+          1
+        );
+        // Lateen mainsail & jib sail catching the Tagus breeze
+        this.drawPoly3D(
+          ctx,
+          cam,
+          [
+            [b.x - 16 * b.dir, b.y, 9.5],
+            [b.x + 20 * b.dir, b.y, 9.5],
+            [b.x - 2 * b.dir, b.y, 52]
+          ],
+          shadeColor(b.sailCol, 1, isEvening),
+          'rgba(255, 255, 255, 0.65)',
+          1
+        );
+        this.drawPoly3D(
+          ctx,
+          cam,
+          [
+            [b.x + 4 * b.dir, b.y, 10],
+            [b.x + 26 * b.dir, b.y, 10],
+            [b.x + 3 * b.dir, b.y, 42]
+          ],
+          shadeColor('#fef3c7', 0.96, isEvening)
+        );
+      }
     }
 
     // Perspective-Correct Hand-Laid Lisbon Calçada Portuguesa & Curved Leque Cobblestone Floor-Caster!
     // Renders true-scale 5cm limestone/basalt mosaic tesserae across every street, sidewalk, plaza, and Tagus promenade.
     const renderedTexGround = this.renderPerspectiveCalcadaGround(ctx, cam, hy, isEvening, isGolden, wet, brightSummer);
+
+    // Parque das Nacoes (Expo '98) Jardins da Agua ground-level reflecting pools, stepped cascades & wooden boardwalks
+    if (cam.camX >= 2700 && cam.camY >= -700) {
+      for (const st of EXPO98_PARK_STRUCTURES) {
+        if (st.type !== 'water-garden') continue;
+        const gz = getTerrainElevation(st.x + st.w * 0.5, st.y + st.h * 0.5) + 0.35;
+        // Limestone rim border
+        this.drawPoly3D(
+          ctx, cam,
+          [[st.x - 4, st.y - 4, gz], [st.x + st.w + 4, st.y - 4, gz], [st.x + st.w + 4, st.y + st.h + 4, gz], [st.x - 4, st.y + st.h + 4, gz]],
+          isEvening ? '#475569' : '#d6cfc2',
+          '#64748b',
+          1
+        );
+        // Shimmering turquoise reflecting basin
+        this.drawPoly3D(
+          ctx, cam,
+          [[st.x, st.y, gz + 0.2], [st.x + st.w, st.y, gz + 0.2], [st.x + st.w, st.y + st.h, gz + 0.2], [st.x, st.y + st.h, gz + 0.2]],
+          isEvening ? '#0e3a5c' : '#0ea5e9',
+          '#7dd3fc',
+          1.2
+        );
+        // Stepped hydraulic cascade channels & sparkling foam ripples
+        for (let cy = st.y + 24; cy < st.y + st.h - 14; cy += 36) {
+          const shift = Math.sin(animTime * 3.2 + cy * 0.08) * 6;
+          this.drawLine3D(ctx, cam, [st.x + 8, cy, gz + 0.4], [st.x + st.w - 8, cy, gz + 0.4], 'rgba(224, 242, 254, 0.72)', 2.0);
+          this.drawLine3D(ctx, cam, [st.x + 18 + shift, cy + 10, gz + 0.45], [st.x + st.w - 18 + shift, cy + 10, gz + 0.45], 'rgba(255, 255, 255, 0.55)', 1.2);
+        }
+        // Wooden Expo '98 boardwalk bridges crossing Jardins da Agua
+        for (const by of [st.y + 52, st.y + 148]) {
+          this.drawPoly3D(
+            ctx, cam,
+            [[st.x - 4, by - 9, gz + 1.2], [st.x + st.w + 4, by - 9, gz + 1.2], [st.x + st.w + 4, by + 9, gz + 1.2], [st.x - 4, by + 9, gz + 1.2]],
+            isEvening ? '#6b4f35' : '#b5835a',
+            '#78350f',
+            1
+          );
+        }
+      }
+    }
 
     // Aeroporto Humberto Delgado (LIS) Clear Runway 03/21 Tarmac, Security Perimeter Fence & Parked/Departing Jetliners
     // Drawn cleanly ABOVE the calcada ground layer so the runway markings and perimeter fence are 100% crisp!
@@ -1426,6 +1481,42 @@ class _Mixin {
           (nearbyInteraction?.type === 'fountain' || nearbyInteraction?.type === 'statue') &&
           nearbyInteraction.id === struct.id
       });
+    }
+
+    // Authentic Parque das Nacoes (Expo '98) outdoor park structures: Water Volcanoes, Flags Plaza, Sculptures & Shade Canopies
+    if (cam.camX >= 2550) {
+      for (const st of EXPO98_PARK_STRUCTURES) {
+        if (st.type === 'water-garden') continue; // Rendered on the ground plane
+        if (st.type === 'flags-plaza') {
+          for (let i = 0; i < (st.count || 10); i += 1) {
+            const fx = st.x + i * (st.spacing || 56);
+            const fy = st.y;
+            if (!inRange(fx - 12, fy - 12, fx + 12, fy + 12)) continue;
+            list.push({
+              kind: 'expo98-structure',
+              x0: fx - 4,
+              y0: fy - 4,
+              x1: fx + 4,
+              y1: fy + 4,
+              struct: { id: `${st.id}-${i}`, type: 'flag-pole', x: fx, y: fy, flagIndex: i }
+            });
+          }
+          continue;
+        }
+        const halfW = st.w ? st.w * 0.5 : (st.radius || 16);
+        const halfH = st.h ? st.h * 0.5 : (st.radius || 16);
+        const cx = st.w ? st.x + halfW : st.x;
+        const cy = st.h ? st.y + halfH : st.y;
+        if (!inRange(cx - halfW - 14, cy - halfH - 14, cx + halfW + 14, cy + halfH + 14)) continue;
+        list.push({
+          kind: 'expo98-structure',
+          x0: cx - halfW,
+          y0: cy - halfH,
+          x1: cx + halfW,
+          y1: cy + halfH,
+          struct: st
+        });
+      }
     }
 
     for (const vehicle of state.vehicles) {

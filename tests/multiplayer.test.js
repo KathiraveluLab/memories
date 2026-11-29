@@ -548,12 +548,12 @@ test('LAN multiplayer server: independent movement, distinct outfits, global ser
       assert.ok(brunoCard.cardText.includes('#1 Alice - 2975 pts | Memories: 19/27'));
 
       // 4d. Server-Authoritative Ambient Villagers & Ferry-Mode Remote Players stay synchronized across clients!
-      assert.ok(Array.isArray(joinA.transit.npcs) && joinA.transit.npcs.length === 6);
+      assert.ok(Array.isArray(joinA.transit.npcs) && joinA.transit.npcs.length === 12);
       const initialNpc1X = joinA.transit.npcs.find((n) => n.id === 'npc-1').x;
       const movedNpcEvt = await streamA.waitFor(
         (evt) => evt.transit?.npcs?.some((n) => n.id === 'npc-1' && n.x !== initialNpc1X)
       );
-      assert.ok(movedNpcEvt.transit.npcs.length === 6);
+      assert.ok(movedNpcEvt.transit.npcs.length === 12);
 
       // Sync Alice across the Tagus in Cacilhas -> Bruno receives Alice's exact ferry port & phase!
       await fetch(`${baseUrl}/api/sync`, {
@@ -598,7 +598,7 @@ test('LAN multiplayer server: independent movement, distinct outfits, global ser
       brunoEngine.syncGlobalClock(julOnB.clock);
       brunoEngine.syncGlobalTransit(julOnB.transit);
       assert.equal(brunoEngine.getState().month, 7);
-      assert.equal(brunoEngine.getState().npcs.length, 12);
+      assert.equal(brunoEngine.getState().npcs.length, 18);
       assert.equal(brunoEngine.getState().joggers.length, 3);
 
       const setDecRes = await fetch(`${baseUrl}/api/clock`, {

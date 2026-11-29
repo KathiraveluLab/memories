@@ -1390,6 +1390,227 @@ class _Mixin {
     }
   }
 
+  /**
+   * Render authentic Parque das Nacoes (Expo '98) outdoor park structures in 3D:
+   * - Vulcoes de Agua (erupting glazed ceramic water volcanoes along Alameda dos Oceanos)
+   * - Alameda das Bandeiras (fluttering international Expo '98 flags along Rossio dos Olivais)
+   * - Lince Iberico (Bordalo II colorful upcycled Iberian Lynx sculpture)
+   * - As Tagides (Joao Cutileiro stone Tagus River nymphs in reflecting pool by Oceanario)
+   * - White Expo '98 tensile shade sail canopies along the Tagus waterfront
+   */
+  drawExpo98Structure3D(ctx, cam, struct, isEvening, animTime = 0) {
+    const gz = getTerrainElevation(struct.x, struct.y);
+
+    if (struct.type === 'water-volcano') {
+      const r = struct.radius || 13;
+      // Circular shallow splash basin around the volcano cone
+      const ringPts = [];
+      for (let i = 0; i < 8; i += 1) {
+        const a = (i / 8) * Math.PI * 2;
+        ringPts.push([struct.x + Math.cos(a) * (r + 5), struct.y + Math.sin(a) * (r + 5), gz + 0.4]);
+      }
+      this.drawPoly3D(ctx, cam, ringPts, isEvening ? '#0e3a5c' : '#38bdf8', '#e0f2fe', 1.1);
+
+      // Tapered glazed-ceramic volcano cone (4-sided pyramid frustum)
+      const coneH = 26;
+      const topR = 3.2;
+      const colMain = shadeColor(struct.color || '#ea580c', 1, isEvening);
+      const colSide = shadeColor(struct.color || '#ea580c', 0.82, isEvening);
+      const b0 = [struct.x - r, struct.y - r, gz + 0.5];
+      const b1 = [struct.x + r, struct.y - r, gz + 0.5];
+      const b2 = [struct.x + r, struct.y + r, gz + 0.5];
+      const b3 = [struct.x - r, struct.y + r, gz + 0.5];
+      const t0 = [struct.x - topR, struct.y - topR, gz + coneH];
+      const t1 = [struct.x + topR, struct.y - topR, gz + coneH];
+      const t2 = [struct.x + topR, struct.y + topR, gz + coneH];
+      const t3 = [struct.x - topR, struct.y + topR, gz + coneH];
+      this.drawPoly3D(ctx, cam, [b0, b1, t1, t0], colMain, '#f8fafc', 0.8);
+      this.drawPoly3D(ctx, cam, [b1, b2, t2, t1], colSide, '#f8fafc', 0.8);
+      this.drawPoly3D(ctx, cam, [b2, b3, t3, t2], colMain, '#f8fafc', 0.8);
+      this.drawPoly3D(ctx, cam, [b3, b0, t0, t3], colSide, '#f8fafc', 0.8);
+
+      // Animated intermittent Expo '98 water jet eruption rising from the crater!
+      const cycle = Math.sin(animTime * 1.45 + (struct.phase || 0));
+      const jetPower = clamp((cycle + 0.45) / 1.45, 0.18, 1.0);
+      const jetH = coneH + 14 + jetPower * 44;
+      const baseP = this.projectWorldPt(cam, struct.x, struct.y, gz + coneH);
+      const peakP = this.projectWorldPt(cam, struct.x, struct.y, gz + jetH);
+      if (baseP && peakP) {
+        const sc = clamp(this.focal / baseP.cz, 0.35, 1.5);
+        ctx.save();
+        ctx.strokeStyle = isEvening ? 'rgba(186, 230, 253, 0.82)' : 'rgba(224, 242, 254, 0.92)';
+        ctx.lineWidth = Math.max(2, 4.4 * sc * jetPower);
+        ctx.beginPath();
+        ctx.moveTo(baseP.x, baseP.y);
+        ctx.lineTo(peakP.x, peakP.y);
+        ctx.stroke();
+
+        // Sparkling mist plume & cascading water droplets at the peak
+        ctx.fillStyle = isEvening ? 'rgba(186, 230, 253, 0.65)' : 'rgba(255, 255, 255, 0.86)';
+        for (let d = 0; d < 5; d += 1) {
+          const ang = (d / 5) * Math.PI * 2 + animTime * 3.5;
+          const dr = (5 + (d % 2) * 4) * sc * jetPower;
+          ctx.beginPath();
+          ctx.arc(peakP.x + Math.cos(ang) * dr, peakP.y + Math.sin(ang) * dr * 0.65, Math.max(1.5, 2.8 * sc), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      return;
+    }
+
+    if (struct.type === 'flag-pole') {
+      // Brushed aluminum Expo '98 flagpole + fluttering international banner
+      const poleH = 84;
+      this.drawLine3D(ctx, cam, [struct.x, struct.y, gz], [struct.x, struct.y, gz + poleH], isEvening ? '#94a3b8' : '#e2e8f0', 2.4);
+      const topP = this.projectWorldPt(cam, struct.x, struct.y, gz + poleH);
+      const botP = this.projectWorldPt(cam, struct.x, struct.y, gz + poleH - 18);
+      if (topP && botP && topP.cz < 920) {
+        const sc = clamp(this.focal / topP.cz, 0.28, 1.4);
+        const palettes = [
+          ['#006600', '#dc2626'], // Portugal
+          ['#1d4ed8', '#facc15'], // EU / Sweden
+          ['#0284c7', '#ffffff'], // Expo '98 Ocean Blue
+          ['#dc2626', '#facc15'], // Spain
+          ['#16a34a', '#facc15'], // Brazil
+          ['#1d4ed8', '#ef4444'], // France / UK
+          ['#0f766e', '#ffffff'], // Atlantic Nations
+          ['#eab308', '#dc2626'], // Angola / Cabo Verde
+          ['#0284c7', '#16a34a'], // Mozambique / Timor
+          ['#e11d48', '#ffffff']  // Japan / Switzerland
+        ];
+        const [c1, c2] = palettes[(struct.flagIndex || 0) % palettes.length];
+        const fw = 24 * sc;
+        const fh = Math.max(7, Math.abs(botP.y - topP.y));
+        const wave = Math.sin(animTime * 4.2 + (struct.flagIndex || 0) * 0.9) * 3.5 * sc;
+        ctx.save();
+        ctx.fillStyle = shadeColor(c1, 1, isEvening);
+        ctx.beginPath();
+        ctx.moveTo(topP.x, topP.y);
+        ctx.quadraticCurveTo(topP.x + fw * 0.5, topP.y + wave, topP.x + fw, topP.y - wave * 0.5);
+        ctx.lineTo(topP.x + fw, topP.y + fh * 0.52 - wave * 0.5);
+        ctx.quadraticCurveTo(topP.x + fw * 0.5, topP.y + fh * 0.52 + wave, topP.x, topP.y + fh * 0.52);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = shadeColor(c2, 1, isEvening);
+        ctx.beginPath();
+        ctx.moveTo(topP.x, topP.y + fh * 0.5);
+        ctx.quadraticCurveTo(topP.x + fw * 0.5, topP.y + fh * 0.5 + wave, topP.x + fw, topP.y + fh * 0.5 - wave * 0.5);
+        ctx.lineTo(topP.x + fw, topP.y + fh - wave * 0.5);
+        ctx.quadraticCurveTo(topP.x + fw * 0.5, topP.y + fh + wave, topP.x, topP.y + fh);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      return;
+    }
+
+    if (struct.type === 'lynx-sculpture') {
+      // Bordalo II iconic colorful upcycled-art Iberian Lynx (Lince Iberico) on limestone plinth
+      const x0 = struct.x;
+      const y0 = struct.y;
+      const x1 = struct.x + (struct.w || 34);
+      const y1 = struct.y + (struct.h || 24);
+      const cx = (x0 + x1) * 0.5;
+      const cy = (y0 + y1) * 0.5;
+      const z0 = gz;
+      const z1 = gz + 8;
+      const plinthTop = isEvening ? '#475569' : '#d6cfc2';
+      const plinthSide = isEvening ? '#334155' : '#b8afa0';
+      const plinthDark = isEvening ? '#1e293b' : '#a89f91';
+      this.drawPoly3D(ctx, cam, [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], plinthSide, '#475569', 0.8);
+      this.drawPoly3D(ctx, cam, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], plinthSide, '#475569', 0.8);
+      this.drawPoly3D(ctx, cam, [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], plinthDark, '#475569', 0.8);
+      this.drawPoly3D(ctx, cam, [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], plinthDark, '#475569', 0.8);
+      this.drawPoly3D(ctx, cam, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], plinthTop, '#475569', 0.8);
+      const baseP = this.projectWorldPt(cam, cx, cy, gz + 8);
+      const headP = this.projectWorldPt(cam, cx, cy, gz + 44);
+      if (baseP && headP && baseP.cz < 840) {
+        const sc = clamp(this.focal / baseP.cz, 0.35, 1.5);
+        ctx.save();
+        // Multi-colored geometric upcycled-art torso (orange, teal, magenta, gold)
+        ctx.fillStyle = shadeColor('#f97316', 1, isEvening);
+        ctx.beginPath();
+        ctx.ellipse(baseP.x, (baseP.y + headP.y) * 0.54, 15 * sc, 17 * sc, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = shadeColor('#06b6d4', 1, isEvening);
+        ctx.fillRect(baseP.x - 10 * sc, (baseP.y + headP.y) * 0.48, 9 * sc, 11 * sc);
+        ctx.fillStyle = shadeColor('#ec4899', 1, isEvening);
+        ctx.fillRect(baseP.x + 2 * sc, (baseP.y + headP.y) * 0.56, 8 * sc, 9 * sc);
+        // Sculpted Iberian Lynx head with iconic tufted pointed ears
+        ctx.fillStyle = shadeColor('#f59e0b', 1, isEvening);
+        ctx.beginPath();
+        ctx.arc(headP.x, headP.y + 4 * sc, 10.5 * sc, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = shadeColor('#0f766e', 1, isEvening);
+        ctx.beginPath();
+        ctx.moveTo(headP.x - 9 * sc, headP.y - 2 * sc);
+        ctx.lineTo(headP.x - 12 * sc, headP.y - 14 * sc);
+        ctx.lineTo(headP.x - 2 * sc, headP.y - 6 * sc);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(headP.x + 9 * sc, headP.y - 2 * sc);
+        ctx.lineTo(headP.x + 12 * sc, headP.y - 14 * sc);
+        ctx.lineTo(headP.x + 2 * sc, headP.y - 6 * sc);
+        ctx.closePath();
+        ctx.fill();
+        // Expressive bright emerald/gold eyes
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(headP.x - 3.8 * sc, headP.y + 2 * sc, 2.1 * sc, 0, Math.PI * 2);
+        ctx.arc(headP.x + 3.8 * sc, headP.y + 2 * sc, 2.1 * sc, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      return;
+    }
+
+    if (struct.type === 'tagides-fountain') {
+      // Joao Cutileiro's "As Tagides" (1998) — sculpted Lioz stone river nymphs rising from turquoise reflecting pool
+      const r = struct.radius || 20;
+      const poolPts = [];
+      for (let i = 0; i < 10; i += 1) {
+        const a = (i / 10) * Math.PI * 2;
+        poolPts.push([struct.x + Math.cos(a) * r, struct.y + Math.sin(a) * r, gz + 0.5]);
+      }
+      this.drawPoly3D(ctx, cam, poolPts, isEvening ? '#0c4a6e' : '#0ea5e9', '#bae6fd', 1.4);
+      // Three stone Tagus nymph figures + shimmering water arcs
+      for (const [ox, oy, h] of [[-7, -4, 28], [6, 3, 25], [-1, 7, 22]]) {
+        this.drawLine3D(ctx, cam, [struct.x + ox, struct.y + oy, gz + 0.6], [struct.x + ox, struct.y + oy, gz + h], isEvening ? '#cbd5e1' : '#f5f0e6', 5.2);
+        const tipP = this.projectWorldPt(cam, struct.x + ox, struct.y + oy, gz + h + 3);
+        if (tipP && tipP.cz < 720) {
+          const sc = clamp(this.focal / tipP.cz, 0.3, 1.3);
+          ctx.fillStyle = isEvening ? '#e2e8f0' : '#faf7f0';
+          ctx.beginPath();
+          ctx.arc(tipP.x, tipP.y, Math.max(2, 3.8 * sc), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      return;
+    }
+
+    if (struct.type === 'shade-canopy') {
+      // Iconic Expo '98 white tensile sail pergola along Passeio dos Herois do Mar
+      const x0 = struct.x;
+      const y0 = struct.y;
+      const x1 = struct.x + (struct.w || 68);
+      const y1 = struct.y + (struct.h || 22);
+      const h = 42;
+      const postCol = isEvening ? '#64748b' : '#cbd5e1';
+      for (const [px, py] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) {
+        this.drawLine3D(ctx, cam, [px, py, gz], [px, py, gz + h], postCol, 2.5);
+      }
+      this.drawPoly3D(
+        ctx, cam,
+        [[x0 - 3, y0 - 2, gz + h], [x1 + 3, y0 - 2, gz + h], [x1 + 3, y1 + 2, gz + h + 5], [x0 - 3, y1 + 2, gz + h + 5]],
+        isEvening ? 'rgba(226, 232, 240, 0.85)' : 'rgba(255, 255, 255, 0.94)',
+        '#94a3b8',
+        1.2
+      );
+    }
+  }
+
 }
 
 export const street3dPropMethods = {};
