@@ -1008,6 +1008,229 @@ export const LISBOA_CORRIDOR_LANDMARKS = [
   }
 ];
 
+// Distinct, memorable interior experiences for Greater Lisboa landmarks.
+// Each profile defines the room palette, the host role, the signature exhibit, themed items, and the memory caption.
+const EXPERIENCE_BY_ID = {
+  'site-oceanario-de-lisboa': 'aquarium',
+  'oriente-oceanario-loja': 'aquarium',
+  'site-cc-vasco-da-gama': 'mall',
+  'site-centro-colombo-benfica': 'mall',
+  'site-ist-alameda': 'university',
+  'campo-grande-reitoria-lake': 'university',
+  'site-hospital-santa-maria': 'university',
+  'site-teatro-tivoli-avenida': 'theatre',
+  'site-teatro-armando-cortez': 'theatre',
+  'site-casino-teatro-camoes': 'theatre',
+  'site-avenida-roma-cinema': 'theatre',
+  'site-museu-teatro-lumiar': 'theatre',
+  'site-meo-arena-parque-nacoes': 'arena',
+  'campo-pequeno-dome': 'arena',
+  'site-miradouro-bela-vista': 'arena',
+  'site-mercado-alvalade': 'market',
+  'site-mercado-arroios-chile': 'market',
+  'site-praca-encarnacao': 'market',
+  'site-timeout-mercado-ribeira': 'market',
+  'site-mercado-amadora': 'market',
+  'site-mercado-pontinha': 'market',
+  'site-biblioteca-nacional-torre-tombo': 'library',
+  'site-biblioteca-quinta-conchas': 'library',
+  'site-centro-cultural-alfornelos': 'library',
+  'site-culturgest-campo-pequeno': 'library',
+  'estufa-fria-boutique': 'garden',
+  'gulbenkian-zoo-teleferico': 'garden',
+  'site-pavilhao-conhecimento': 'science',
+  'site-estacao-santa-apolonia-fado': 'station',
+  'oriente-calatrava-telecabine': 'station',
+  'site-reboleira-parque-central': 'station',
+  'site-palacio-fronteira': 'palace',
+  'site-palacio-baldaya-benfica': 'palace',
+  'site-fabrica-viuva-lamego': 'palace',
+  'site-pavilhao-carlos-lopes': 'palace',
+  'site-guimard-picoas': 'palace'
+};
+
+export const INTERIOR_EXPERIENCE_PROFILES = {
+  aquarium: {
+    theme: { floorPrimary: '#0b2a4a', floorSecondary: '#0e3358', wall: '#0c3b66', trim: '#0284c7', counter: '#0f3a5f', ceiling: '#061a30', backdrop: '#04121f', dark: true, noBeams: true },
+    host: 'Marine Biologist Ines',
+    role: 'Aquarium Biologist',
+    displayLabel: 'Touch Pool (Tanque de Toque)',
+    displayNote: 'You dip your fingers into the cool touch pool as a thornback ray glides past, while the five-million-liter Global Ocean tank glows behind you with sharks, rays, and a drifting sunfish.',
+    tagline: 'Global Ocean Tank  |  Sea Otters  |  Jellyfish Gallery  |  Touch Pool',
+    memoryTitle: (n) => `Face to Face with the Ocean at ${n}`,
+    memoryCaption: (n) => `Stood before the vast Global Ocean window of ${n}, watched sea otters float on their backs, and felt a ray brush past in the touch pool.`,
+    items: [
+      { key: 'otter-plush', name: 'Sea Otter Plush (Lontra)', kind: 'souvenir', costEur: 14.0, energyDelta: 10, description: 'Soft sea otter plush honoring the Oceanario otter pair.' },
+      { key: 'ocean-ticket', name: 'Global Ocean Day Ticket', kind: 'souvenir', costEur: 9.0, energyDelta: 14, description: 'Illustrated day ticket featuring the Mola mola sunfish.' },
+      { key: 'tide-snack', name: 'Seaside Pastel & Lemonade', kind: 'food', servingType: 'glass', glassStyle: 'limonada', costEur: 4.0, fullnessDelta: 16, energyDelta: 24, description: 'Refreshing lemonade at the aquarium cafe overlooking Doca dos Olivais.' }
+    ]
+  },
+  mall: {
+    theme: { floorPrimary: '#f1f5f9', floorSecondary: '#e2e8f0', wall: '#f8fafc', trim: '#475569', counter: '#cbd5e1', ceiling: '#dbeafe', backdrop: '#cbd5e1', skylight: true, noBeams: true },
+    host: 'Mall Concierge Rita',
+    role: 'Information Desk Concierge',
+    displayLabel: 'Fashion Window & Mannequins',
+    displayNote: 'Shop windows sparkle across three levels, escalators hum, and the scent of fresh pastries drifts from the food court while families stroll past with shopping bags.',
+    tagline: 'Three-Level Atrium  |  Storefronts  |  Escalators  |  Food Court  |  Cinema',
+    memoryTitle: (n) => `A Shopping Afternoon at ${n}`,
+    memoryCaption: (n) => `Rode the escalators through the bright atrium of ${n}, window-shopped along the storefronts, and shared a snack at the busy food court.`,
+    items: [
+      { key: 'shopping-bag', name: 'Lisboa Boutique Shopping Bag', kind: 'souvenir', costEur: 18.0, energyDelta: 12, description: 'A crisp paper bag holding a new scarf from the atrium boutiques.' },
+      { key: 'food-court', name: 'Food Court Bifana & Sumol', kind: 'food', servingType: 'plate', costEur: 6.5, fullnessDelta: 30, energyDelta: 26, description: 'Classic pork bifana roll with a fizzy orange Sumol at the food court.' },
+      { key: 'cinema-ticket', name: 'Cinema Ticket & Pipocas', kind: 'souvenir', costEur: 8.5, energyDelta: 16, description: 'Evening cinema ticket with a box of warm popcorn.' }
+    ]
+  },
+  university: {
+    theme: { floorPrimary: '#d6d3d1', floorSecondary: '#cbc5bd', wall: '#f5f5f4', trim: '#0077b6', counter: '#57534e', ceiling: '#e7e5e4', backdrop: '#a8a29e', noBeams: true },
+    host: 'Professora Helena',
+    role: 'Faculty Professor',
+    displayLabel: 'Robotics & Electronics Lab Bench',
+    displayNote: 'A student robot arm whirs over a breadboard, an oscilloscope traces a green sine wave, and the lecture hall chalkboard still carries Maxwell equations from the morning class.',
+    tagline: 'Lecture Hall  |  Chalkboard  |  Robotics Lab  |  Notice Board  |  Cantina',
+    memoryTitle: (n) => `Back in the Lecture Hall at ${n}`,
+    memoryCaption: (n) => `Sat among students in the lecture hall of ${n}, read the equations on the chalkboard, and watched a robot arm come alive in the lab.`,
+    items: [
+      { key: 'hoodie', name: 'University Hoodie', kind: 'souvenir', costEur: 22.0, energyDelta: 12, description: 'Navy campus hoodie with the faculty crest.' },
+      { key: 'cantina', name: 'Cantina Prato do Dia', kind: 'food', servingType: 'plate', costEur: 3.2, fullnessDelta: 34, energyDelta: 24, description: 'Subsidized student lunch of soup, bacalhau, and fruit at the campus cantina.' },
+      { key: 'bica', name: 'Bar de Estudantes Bica', kind: 'food', servingType: 'glass', costEur: 0.8, fullnessDelta: 6, energyDelta: 28, description: 'A short espresso before the next lecture.' }
+    ]
+  },
+  theatre: {
+    theme: { floorPrimary: '#7f1d1d', floorSecondary: '#6b1414', wall: '#3f0d12', trim: '#ca8a04', counter: '#451a03', ceiling: '#1c0a0c', backdrop: '#12060a', dark: true, noBeams: true },
+    host: 'Usher Joaquim',
+    role: 'Box Office Usher',
+    displayLabel: 'Playbill Poster Column',
+    displayNote: 'Velvet seats face a gilded proscenium, the crimson curtain glows under warm footlights, and an orchestra tunes up while the house lights dim.',
+    tagline: 'Proscenium Stage  |  Velvet Curtain  |  Footlights  |  Box Office',
+    memoryTitle: (n) => `Curtain Up at ${n}`,
+    memoryCaption: (n) => `Took a velvet seat at ${n} as the crimson curtain rose under golden footlights and the hall fell silent.`,
+    items: [
+      { key: 'playbill', name: 'Vintage Playbill Programme', kind: 'souvenir', costEur: 5.0, energyDelta: 10, description: 'Printed programme from tonight performance.' },
+      { key: 'interval-port', name: 'Interval Glass of Porto', kind: 'food', servingType: 'glass', glassStyle: 'porto', costEur: 4.5, fullnessDelta: 6, energyDelta: 20, description: 'A ruby port served in the foyer during the interval.' }
+    ]
+  },
+  arena: {
+    theme: { floorPrimary: '#1f2937', floorSecondary: '#111827', wall: '#111827', trim: '#7c3aed', counter: '#1e293b', ceiling: '#0b0f19', backdrop: '#05070d', dark: true, noBeams: true },
+    host: 'Tour Manager Bruno',
+    role: 'Event Tour Manager',
+    displayLabel: 'Tour Merchandise Stand',
+    displayNote: 'Laser beams sweep over a packed crowd, the stage LED wall pulses with color, and the bass rumbles through the floor as the headliner walks on.',
+    tagline: 'Main Stage  |  LED Wall  |  Light Rig  |  Crowd  |  Merch Stand',
+    memoryTitle: (n) => `Lights Down, Music Up at ${n}`,
+    memoryCaption: (n) => `Joined the cheering crowd at ${n} as lasers swept the hall and the stage exploded into color.`,
+    items: [
+      { key: 'tour-tee', name: 'Concert Tour T-Shirt', kind: 'souvenir', costEur: 25.0, energyDelta: 14, description: 'Black tour t-shirt listing the Lisboa date.' },
+      { key: 'arena-beer', name: 'Arena Imperial', kind: 'food', servingType: 'glass', glassStyle: 'imperial', costEur: 4.0, fullnessDelta: 8, energyDelta: 18, description: 'Cold imperial draft beer in a souvenir cup.' }
+    ]
+  },
+  market: {
+    theme: { floorPrimary: '#e7e5e4', floorSecondary: '#d6d3d1', wall: '#fefce8', trim: '#15803d', counter: '#78350f', ceiling: '#f5f5f4', backdrop: '#d6d3d1', noBeams: false },
+    host: 'Vendedora Dona Graca',
+    role: 'Market Vendor',
+    displayLabel: 'Fresh Fish on Ice',
+    displayNote: 'Vendors call out the price of sardines, crates overflow with oranges from the Algarve and tomatoes from the Ribatejo, and the smell of fresh coriander fills the hall.',
+    tagline: 'Produce Stalls  |  Fish on Ice  |  Flower Stand  |  Petiscos',
+    memoryTitle: (n) => `Morning Shopping at ${n}`,
+    memoryCaption: (n) => `Wandered between fruit crates and fish on ice at ${n}, chatting with vendors as they weighed oranges and sardines.`,
+    items: [
+      { key: 'oranges', name: 'Bag of Algarve Oranges', kind: 'food', servingType: 'plate', costEur: 2.5, fullnessDelta: 18, energyDelta: 20, description: 'Sweet juicy oranges weighed out by the vendor.' },
+      { key: 'petisco', name: 'Petisco Prego no Pao', kind: 'food', servingType: 'plate', costEur: 5.5, fullnessDelta: 30, energyDelta: 22, description: 'Garlic steak sandwich from the market counter.' },
+      { key: 'flowers', name: 'Bunch of Market Flowers', kind: 'souvenir', costEur: 6.0, energyDelta: 12, description: 'Fresh carnations wrapped in brown paper.' }
+    ]
+  },
+  library: {
+    theme: { floorPrimary: '#7c4a2d', floorSecondary: '#6b3f26', wall: '#f5ebe0', trim: '#5c3a21', counter: '#5c3a21', ceiling: '#e7dccb', backdrop: '#4a2f1c', noBeams: false },
+    host: 'Bibliotecario Rui',
+    role: 'Head Librarian',
+    displayLabel: 'Card Catalogue Cabinet',
+    displayNote: 'Tall oak shelves rise to the ceiling, green reading lamps glow over quiet study desks, and the card catalogue drawers smell of old paper and ink.',
+    tagline: 'Reading Room  |  Oak Shelves  |  Study Desks  |  Card Catalogue',
+    memoryTitle: (n) => `A Quiet Hour at ${n}`,
+    memoryCaption: (n) => `Read beneath a green banker lamp in the hushed reading room of ${n}, surrounded by floor-to-ceiling shelves.`,
+    items: [
+      { key: 'reader-card', name: 'Reader Card', kind: 'souvenir', costEur: 3.0, energyDelta: 10, description: 'Library reader card stamped with today date.' },
+      { key: 'poetry', name: 'Pessoa Poetry Volume', kind: 'souvenir', costEur: 9.0, energyDelta: 14, description: 'Pocket edition of Fernando Pessoa poems.' }
+    ]
+  },
+  garden: {
+    theme: { floorPrimary: '#a3b18a', floorSecondary: '#94a37b', wall: '#ecfccb', trim: '#166534', counter: '#78350f', ceiling: '#d9f99d', backdrop: '#86efac', skylight: true, noBeams: true },
+    host: 'Jardineiro Antonio',
+    role: 'Head Gardener',
+    displayLabel: 'Lily Pond & Koi',
+    displayNote: 'Tree ferns and palms brush the glass roof, koi circle beneath lily pads, and birdsong echoes between the flowerbeds.',
+    tagline: 'Glasshouse  |  Tree Ferns  |  Lily Pond  |  Flowerbeds',
+    memoryTitle: (n) => `Among the Ferns at ${n}`,
+    memoryCaption: (n) => `Strolled beneath the glass roof of ${n} past tree ferns, flowerbeds, and koi gliding under lily pads.`,
+    items: [
+      { key: 'seed-packet', name: 'Jacaranda Seed Packet', kind: 'souvenir', costEur: 3.5, energyDelta: 10, description: 'Seeds of the purple jacaranda trees that bloom across Lisbon in May.' },
+      { key: 'herbal-tea', name: 'Lemon Verbena Tea', kind: 'food', servingType: 'glass', costEur: 2.5, fullnessDelta: 6, energyDelta: 22, description: 'Fragrant lucia-lima tea from the garden kiosk.' }
+    ]
+  },
+  science: {
+    theme: { floorPrimary: '#e0e7ff', floorSecondary: '#c7d2fe', wall: '#f8fafc', trim: '#f97316', counter: '#334155', ceiling: '#e2e8f0', backdrop: '#94a3b8', noBeams: true },
+    host: 'Explainer Marta',
+    role: 'Science Explainer',
+    displayLabel: 'Plasma Globe',
+    displayNote: 'Purple lightning dances inside the plasma globe at your fingertips, a giant DNA helix spirals overhead, and children race to build bridges at the hands-on tables.',
+    tagline: 'Hands-On Exhibits  |  Plasma Globe  |  DNA Helix  |  Planetarium Wall',
+    memoryTitle: (n) => `Curious Minds at ${n}`,
+    memoryCaption: (n) => `Touched the plasma globe, spun the planets, and gazed up at the giant DNA helix inside ${n}.`,
+    items: [
+      { key: 'experiment-kit', name: 'Pocket Experiment Kit', kind: 'souvenir', costEur: 12.0, energyDelta: 14, description: 'Crystal-growing kit from the science shop.' },
+      { key: 'astronaut-icecream', name: 'Freeze-Dried Astronaut Ice Cream', kind: 'food', servingType: 'plate', costEur: 4.0, fullnessDelta: 10, energyDelta: 18, description: 'Crunchy space-style strawberry ice cream.' }
+    ]
+  },
+  station: {
+    theme: { floorPrimary: '#d6d3d1', floorSecondary: '#c4bfb8', wall: '#f5f0e6', trim: '#1e3a5f', counter: '#334155', ceiling: '#e7e5e4', backdrop: '#78716c', noBeams: true },
+    host: 'Chefe de Estacao Paulo',
+    role: 'Station Master',
+    displayLabel: 'Partidas Departure Board',
+    displayNote: 'The split-flap board clatters as the Alfa Pendular to Porto is announced, travelers hurry to the platforms, and a train idles beneath the arched canopy.',
+    tagline: 'Concourse  |  Departure Board  |  Platforms  |  Ticket Hall',
+    memoryTitle: (n) => `Arrivals and Departures at ${n}`,
+    memoryCaption: (n) => `Listened to the departure board clatter at ${n} as trains to Porto, Sintra, and the Algarve rolled out beneath the canopy.`,
+    items: [
+      { key: 'train-ticket', name: 'Alfa Pendular Ticket Stub', kind: 'souvenir', costEur: 6.0, energyDelta: 12, description: 'Keepsake ticket stub for the Lisboa to Porto line.' },
+      { key: 'station-bica', name: 'Platform Bica & Pastel', kind: 'food', servingType: 'plate', costEur: 2.6, fullnessDelta: 18, energyDelta: 26, description: 'Espresso and custard tart from the concourse kiosk.' }
+    ]
+  },
+  palace: {
+    theme: { floorPrimary: '#e7dcc8', floorSecondary: '#d9c8a9', wall: '#fdf6e3', trim: '#1d4ed8', counter: '#78350f', ceiling: '#f5ecd7', backdrop: '#a8916a', noBeams: true },
+    host: 'Guia Margarida',
+    role: 'Palace Guide',
+    displayLabel: 'Royal Porcelain Vitrine',
+    displayNote: 'Blue-and-white azulejo panels tell stories of hunts and battles, a crystal chandelier sparkles overhead, and painted portraits of nobles watch over the gilded salon.',
+    tagline: 'Azulejo Salon  |  Crystal Chandelier  |  Portrait Gallery  |  Porcelain',
+    memoryTitle: (n) => `Under the Chandelier at ${n}`,
+    memoryCaption: (n) => `Walked the gilded salon of ${n}, tracing azulejo hunting scenes beneath a sparkling crystal chandelier.`,
+    items: [
+      { key: 'azulejo-tile', name: 'Hand-Painted Azulejo Tile', kind: 'souvenir', costEur: 15.0, energyDelta: 12, description: 'Cobalt blue tile painted in the palace workshop style.' },
+      { key: 'cha-palacio', name: 'Salon Tea & Queijada', kind: 'food', servingType: 'plate', costEur: 4.5, fullnessDelta: 18, energyDelta: 20, description: 'Afternoon tea with a Sintra queijada.' }
+    ]
+  },
+  museum: {
+    theme: { floorPrimary: '#ede6da', floorSecondary: '#e0d7c6', wall: '#fbf8f2', trim: '#1b4d89', counter: '#3f3f46', ceiling: '#f5f1ea', backdrop: '#b8ad9a', noBeams: true },
+    host: 'Curador Henrique',
+    role: 'Museum Curator',
+    displayLabel: 'Sculpture on Plinth',
+    displayNote: 'Spotlit paintings line the gallery walls, a marble sculpture stands on its plinth behind velvet ropes, and glass vitrines hold artifacts from centuries of Lisbon history.',
+    tagline: 'Spotlit Gallery  |  Sculpture  |  Artifact Vitrines  |  Velvet Ropes',
+    memoryTitle: (n) => `Gallery Wanderings at ${n}`,
+    memoryCaption: (n) => `Moved slowly between spotlit paintings and artifact vitrines inside ${n}, reading every label.`,
+    items: null
+  }
+};
+
+export function classifyLandmarkExperience(spot, fallbackLayout) {
+  if (EXPERIENCE_BY_ID[spot.id]) return EXPERIENCE_BY_ID[spot.id];
+  const style = spot.skylineStyle || '';
+  if (fallbackLayout === 'museum') {
+    if (style === 'park-pavilion') return 'garden';
+    return 'museum';
+  }
+  return null;
+}
+
 function buildEnterableLandmarkVenue(spot) {
   const style = spot.skylineStyle || 'pombaline-grand';
   const isAirport = style === 'aeroporto-terminal' || String(spot.id).startsWith('aeroporto-');
@@ -1104,10 +1327,35 @@ function buildEnterableLandmarkVenue(spot) {
   const doorY = Number.isFinite(spot.doorY) ? spot.doorY : (doorSide === 'north' ? wy : wy + h);
   const spawnOutside = spot.spawnOutside || { x: doorX, y: doorSide === 'north' ? wy - 26 : wy + h + 30 };
 
+  // Distinct experiential interior (aquarium, shopping mall, university, theatre, market, library, garden, etc.)
+  const shortName = spot.name.split('(')[0].trim();
+  const experience = classifyLandmarkExperience(spot, layout);
+  const profile = experience ? INTERIOR_EXPERIENCE_PROFILES[experience] : null;
+  const finalTheme = profile
+    ? { ...profile.theme, trim: experience === 'museum' ? (spot.accentColor || profile.theme.trim) : profile.theme.trim, layout: experience }
+    : interiorTheme;
+  const finalItems =
+    spot.items && spot.items.length > 0
+      ? spot.items
+      : profile && profile.items
+        ? profile.items.map((it) => ({
+            id: `item-${spot.id}-${it.key}`,
+            name: it.name,
+            kind: it.kind,
+            ...(it.servingType ? { servingType: it.servingType } : {}),
+            ...(it.glassStyle ? { glassStyle: it.glassStyle } : {}),
+            costEur: it.costEur,
+            fullnessDelta: it.fullnessDelta || 0,
+            energyDelta: it.energyDelta || 0,
+            description: it.description
+          }))
+        : defaultItems;
+  const defaultRole = isAirport ? 'Airport Host' : isStadium ? 'Stadium Guide' : spot.kind === 'eatery' ? 'Host' : spot.kind === 'shop' ? 'Shopkeeper' : 'Landmark Curator';
+
   return {
     id: spot.id,
     name: spot.name,
-    shortName: spot.name.split('(')[0].trim(),
+    shortName,
     category: spot.kind === 'eatery' ? 'cafe' : spot.kind === 'shop' ? 'shop' : 'landmark',
     neighborhood: spot.districtName || 'Lisboa',
     isLandmarkInterior: true,
@@ -1122,23 +1370,27 @@ function buildEnterableLandmarkVenue(spot) {
     doorX,
     doorY,
     spawnOutside,
-    proprietor: spot.host || (isAirport ? 'Terminal Coordinator Sofia' : 'Curator Henrique'),
-    proprietorRole: isAirport ? 'Airport Host' : isStadium ? 'Stadium Guide' : spot.kind === 'eatery' ? 'Host' : spot.kind === 'shop' ? 'Shopkeeper' : 'Landmark Curator',
+    proprietor: spot.host || (profile ? profile.host : isAirport ? 'Terminal Coordinator Sofia' : 'Curator Henrique'),
+    proprietorRole: profile ? profile.role : defaultRole,
     greeting: spot.note || `Welcome inside ${spot.name}.`,
     description: spot.note || `Historic and civic Lisbon landmark: ${spot.name}.`,
-    interiorTheme,
-    items: defaultItems,
+    interiorExperience: experience || finalTheme.layout,
+    displayLabel: profile ? profile.displayLabel : null,
+    displayNote: profile ? profile.displayNote : (spot.note || `A carefully curated display celebrating ${shortName}.`),
+    experienceTagline: profile ? profile.tagline : null,
+    interiorTheme: finalTheme,
+    items: finalItems,
     phrase: {
-      pt: `Bem-vindo a ${spot.name.split('(')[0].trim()} em Lisboa!`,
+      pt: `Bem-vindo a ${shortName} em Lisboa!`,
       pronunciation: 'Beym-veen-doo ah Lees-boh-ah!',
-      en: `Welcome inside ${spot.name.split('(')[0].trim()} in Lisbon!`
+      en: `Welcome inside ${shortName} in Lisbon!`
     },
     memory: {
       id: `mem-landmark-${spot.id}`,
-      title: `Inside ${spot.name.split('(')[0].trim()}`,
+      title: profile ? profile.memoryTitle(shortName) : `Inside ${shortName}`,
       category: 'landmark',
       neighborhood: spot.districtName || 'Lisboa',
-      caption: spot.note || `Explored the interior of ${spot.name}.`
+      caption: profile ? profile.memoryCaption(shortName) : (spot.note || `Explored the interior of ${spot.name}.`)
     }
   };
 }

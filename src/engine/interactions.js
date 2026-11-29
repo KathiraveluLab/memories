@@ -364,7 +364,7 @@ class _Mixin {
         return {
           type: 'display',
           venueId: venue.id,
-          label: `Inspect ${venue.name} display`,
+          label: venue.displayLabel ? `Explore ${venue.displayLabel}` : `Inspect ${venue.name} display`,
           sublabel: 'Press [E] to read cultural note'
         };
       }
@@ -864,7 +864,7 @@ class _Mixin {
       type: 'inspect',
       venueId: venue.id,
       venueName: venue.name,
-      title: `${venue.name} Cultural Exhibit`,
+      title: venue.displayLabel ? `${venue.displayLabel} - ${venue.shortName || venue.name}` : `${venue.name} Cultural Exhibit`,
       note: venue.displayNote,
       timer: 10.0
     };
