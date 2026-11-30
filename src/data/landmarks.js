@@ -1256,14 +1256,14 @@ function buildEnterableLandmarkVenue(spot) {
     ? { floorPrimary: '#dce4ee', floorSecondary: '#cfd9e6', wall: '#eef3f8', trim: '#b91c1c', counter: '#1e293b', layout: 'airport' }
     : isStadium
       ? {
-          floorPrimary: '#e2e8f0',
-          floorSecondary: '#cbd5e1',
-          wall: style === 'estadio-luz' ? '#fef2f2' : '#f0fdf4',
-          trim: style === 'estadio-luz' ? '#dc2626' : '#15803d',
-          counter: '#1e293b',
-          layout: 'stadium',
-          clubColor: style === 'estadio-luz' ? '#dc2626' : '#16a34a'
-        }
+        floorPrimary: '#e2e8f0',
+        floorSecondary: '#cbd5e1',
+        wall: style === 'estadio-luz' ? '#fef2f2' : '#f0fdf4',
+        trim: style === 'estadio-luz' ? '#dc2626' : '#15803d',
+        counter: '#1e293b',
+        layout: 'stadium',
+        clubColor: style === 'estadio-luz' ? '#dc2626' : '#16a34a'
+      }
       : isTower
         ? { floorPrimary: '#e6dfd2', floorSecondary: '#d8cfc0', wall: '#f4efe4', trim: spot.accentColor || '#0284c7', counter: '#334155', layout: 'tower' }
         : isGothic
@@ -1275,48 +1275,48 @@ function buildEnterableLandmarkVenue(spot) {
       ? spot.items
       : isAirport
         ? [
-            {
-              id: `item-${spot.id}-boarding-espresso`,
-              name: 'Terminal 1 Gate Espresso & Pastel',
-              kind: 'food',
-              servingType: 'plate',
-              costEur: 3.5,
-              fullnessDelta: 22,
-              energyDelta: 28,
-              description: 'Freshly brewed Portuguese bica and warm custard tart while watching flights depart Runway 03/21.'
-            },
-            {
-              id: `item-${spot.id}-lis-luggage-tag`,
-              name: 'Aeroporto LIS Aviation Tag',
-              kind: 'souvenir',
-              costEur: 7.0,
-              fullnessDelta: 0,
-              energyDelta: 8,
-              description: 'Embroidered red-and-white LIS Humberto Delgado boarding tag keepsake.'
-            }
-          ]
+          {
+            id: `item-${spot.id}-boarding-espresso`,
+            name: 'Terminal 1 Gate Espresso & Pastel',
+            kind: 'food',
+            servingType: 'plate',
+            costEur: 3.5,
+            fullnessDelta: 22,
+            energyDelta: 28,
+            description: 'Freshly brewed Portuguese bica and warm custard tart while watching flights depart Runway 03/21.'
+          },
+          {
+            id: `item-${spot.id}-lis-luggage-tag`,
+            name: 'Aeroporto LIS Aviation Tag',
+            kind: 'souvenir',
+            costEur: 7.0,
+            fullnessDelta: 0,
+            energyDelta: 8,
+            description: 'Embroidered red-and-white LIS Humberto Delgado boarding tag keepsake.'
+          }
+        ]
         : [
-            {
-              id: `item-${spot.id}-guidebook`,
-              name: `${spot.name.split('(')[0].trim()} Visitor Guide`,
-              kind: 'souvenir',
-              costEur: 4.0,
-              fullnessDelta: 0,
-              energyDelta: 12,
-              description: `Illustrated Lisbon architectural booklet for ${spot.name}.`
-            },
-            {
-              id: `item-${spot.id}-refreshment`,
-              name: 'Lisboa Citrus & Mint Refreshment',
-              kind: 'food',
-              servingType: 'glass',
-              glassStyle: 'limonada',
-              costEur: 2.5,
-              fullnessDelta: 15,
-              energyDelta: 25,
-              description: 'Chilled Portuguese lemon-mint refreshment served inside the visitor gallery.'
-            }
-          ];
+          {
+            id: `item-${spot.id}-guidebook`,
+            name: `${spot.name.split('(')[0].trim()} Visitor Guide`,
+            kind: 'souvenir',
+            costEur: 4.0,
+            fullnessDelta: 0,
+            energyDelta: 12,
+            description: `Illustrated Lisbon architectural booklet for ${spot.name}.`
+          },
+          {
+            id: `item-${spot.id}-refreshment`,
+            name: 'Lisboa Citrus & Mint Refreshment',
+            kind: 'food',
+            servingType: 'glass',
+            glassStyle: 'limonada',
+            costEur: 2.5,
+            fullnessDelta: 15,
+            energyDelta: 25,
+            description: 'Chilled Portuguese lemon-mint refreshment served inside the visitor gallery.'
+          }
+        ];
 
   const wx = Number.isFinite(spot.worldX) ? spot.worldX : 0;
   const wy = Number.isFinite(spot.worldY) ? spot.worldY : 0;
@@ -1339,16 +1339,16 @@ function buildEnterableLandmarkVenue(spot) {
       ? spot.items
       : profile && profile.items
         ? profile.items.map((it) => ({
-            id: `item-${spot.id}-${it.key}`,
-            name: it.name,
-            kind: it.kind,
-            ...(it.servingType ? { servingType: it.servingType } : {}),
-            ...(it.glassStyle ? { glassStyle: it.glassStyle } : {}),
-            costEur: it.costEur,
-            fullnessDelta: it.fullnessDelta || 0,
-            energyDelta: it.energyDelta || 0,
-            description: it.description
-          }))
+          id: `item-${spot.id}-${it.key}`,
+          name: it.name,
+          kind: it.kind,
+          ...(it.servingType ? { servingType: it.servingType } : {}),
+          ...(it.glassStyle ? { glassStyle: it.glassStyle } : {}),
+          costEur: it.costEur,
+          fullnessDelta: it.fullnessDelta || 0,
+          energyDelta: it.energyDelta || 0,
+          description: it.description
+        }))
         : defaultItems;
   const defaultRole = isAirport ? 'Airport Host' : isStadium ? 'Stadium Guide' : spot.kind === 'eatery' ? 'Host' : spot.kind === 'shop' ? 'Shopkeeper' : 'Landmark Curator';
 

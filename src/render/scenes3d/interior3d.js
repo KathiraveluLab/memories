@@ -1116,28 +1116,28 @@ class _Mixin {
       // Experience-specific ambient visitors (Aquarium observers, Mall shoppers, IST students, Concert fans, Market shoppers)
       const visitors = isAquarium
         ? [
-            { x: 248, y: 196, outfitId: 'maritime-striped', label: 'Visitor admiring sharks' },
-            { x: 504, y: 202, outfitId: 'alfama-dress', label: 'Marine Guest' }
-          ]
+          { x: 248, y: 196, outfitId: 'maritime-striped', label: 'Visitor admiring sharks' },
+          { x: 504, y: 202, outfitId: 'alfama-dress', label: 'Marine Guest' }
+        ]
         : isMall
           ? [
-              { x: 262, y: 238, outfitId: 'alfama-dress', label: 'Atrium Shopper' },
-              { x: 492, y: 286, outfitId: 'fado-blazer', label: 'Mall Visitor' }
-            ]
+            { x: 262, y: 238, outfitId: 'alfama-dress', label: 'Atrium Shopper' },
+            { x: 492, y: 286, outfitId: 'fado-blazer', label: 'Mall Visitor' }
+          ]
           : isUniversity
             ? [
-                { x: 254, y: 222, outfitId: 'lisbon-trench', label: 'Engineering Student' },
-                { x: 496, y: 256, outfitId: 'tile-artisan', label: 'Research Fellow' }
-              ]
+              { x: 254, y: 222, outfitId: 'lisbon-trench', label: 'Engineering Student' },
+              { x: 496, y: 256, outfitId: 'tile-artisan', label: 'Research Fellow' }
+            ]
             : isArena
               ? [
-                  { x: 256, y: 212, outfitId: 'bohemian-poncho', label: 'Concert Fan', partyBob: true },
-                  { x: 498, y: 218, outfitId: 'maritime-striped', label: 'Arena Guest', partyBob: true }
-                ]
+                { x: 256, y: 212, outfitId: 'bohemian-poncho', label: 'Concert Fan', partyBob: true },
+                { x: 498, y: 218, outfitId: 'maritime-striped', label: 'Arena Guest', partyBob: true }
+              ]
               : [
-                  { x: 258, y: 226, outfitId: 'tile-artisan', label: 'Market Shopper' },
-                  { x: 494, y: 248, outfitId: 'alfama-dress', label: 'Local Foodie' }
-                ];
+                { x: 258, y: 226, outfitId: 'tile-artisan', label: 'Market Shopper' },
+                { x: 494, y: 248, outfitId: 'alfama-dress', label: 'Local Foodie' }
+              ];
       for (const v of visitors) {
         items.push({
           dist: Math.hypot(v.x - cam.camX, v.y - cam.camY),
