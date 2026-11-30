@@ -30,6 +30,7 @@ import {
   LISBOA_CORRIDOR_LANDMARKS,
   ENTERABLE_LANDMARK_VENUES,
   ALL_ENTERABLE_VENUES,
+  findEnterableVenueById,
   CITY_DISTRICT_PORTALS,
   OVERWORLD_CITY_GATEWAYS,
   LISBOA_WALKING_NETWORK,
@@ -2356,6 +2357,106 @@ test('realistic river/bridge sightline gating and lively Expo 98 Parque das Naco
     s3d.player.y = py;
     s3d.cameraYaw = yaw;
     assert.doesNotThrow(() => r3d.render(mockCtx, s3d, null, 2.4));
+  }
+});
+
+test('Cafe A Brasileira anti-trap guard, randomized NPC/jogger spawns, and bespoke Aquarium/Mall/University interiors', () => {
+  // 1) Anti-trap recovery outside/inside Cafe A Brasileira + multiplayer setPlayerPosition guard inside venues
+  const eng = new MemoriesGameEngine();
+  const st = eng.getState();
+  // Wedge player directly inside Cafe A Brasileira's solid overworld footprint (1050..1252, 380..525)
+  st.player.x = 1151;
+  st.player.y = 515;
+  assert.equal(isOverworldPositionValid(st.player.x, st.player.y), false);
+  eng.tick(0.05, { x: 0, y: 1 });
+  assert.equal(isOverworldPositionValid(st.player.x, st.player.y), true, 'Anti-trap guard must push player out of Cafe A Brasileira wall');
+
+  // Enter Cafe A Brasileira, then simulate late LAN /api/join calling setPlayerPosition(946, 544)
+  st.player.x = 1151;
+  st.player.y = 546;
+  assert.equal(eng.enterVenue('cafe-do-poeta').ok, true);
+  assert.equal(st.mode, 'interior');
+  eng.setPlayerPosition(946, 544);
+  assert.equal(isInteriorPositionValid(st.player.x, st.player.y), true, 'setPlayerPosition must never corrupt interior coordinates');
+  assert.equal(eng.exitVenue().ok, true);
+
+  // Even if an idle remote player stands right outside Cafe A Brasileira's doorway, auto-walk still enters cleanly!
+  eng.setRemotePlayers([{ id: 'peer-block', slot: 2, name: 'Idle Peer', outfitId: 'alfama-dress', x: 1151, y: 546, mode: 'overworld' }]);
+  st.player.x = 1090;
+  st.player.y = 546;
+  eng.setWalkTarget(1151, 546, { type: 'enterVenue', id: 'cafe-do-poeta' });
+  for (let i = 0; i < 40 && st.mode === 'overworld'; i += 1) {
+    eng.tick(0.05, { x: 0, y: 0 });
+  }
+  assert.equal(st.mode, 'interior');
+  assert.equal(st.currentVenueId, 'cafe-do-poeta');
+  assert.equal(eng.exitVenue().ok, true);
+  eng.setRemotePlayers([]);
+
+  // 2) Randomized NPC & jogger spawn locations across sessions while strictly staying on sidewalks
+  const runsNpcCoords = new Set();
+  const runsJogCoords = new Set();
+  for (let r = 0; r < 6; r += 1) {
+    const e = new MemoriesGameEngine();
+    e.setMonth(7, { silent: true });
+    const s = e.getState();
+    runsNpcCoords.add(s.npcs.map((n) => `${n.x},${n.y}`).join('|'));
+    runsJogCoords.add(s.joggers.map((j) => `${j.x},${j.y}`).join('|'));
+    for (const person of [...s.npcs, ...s.joggers]) {
+      assert.equal(isPointOnSidewalk(person.x, person.y), true, `Randomized ${person.id} must spawn on sidewalk`);
+      assert.equal(isPointInVehicleLane(person.x, person.y), false, `Randomized ${person.id} must stay off vehicle lanes`);
+    }
+  }
+  assert.ok(runsNpcCoords.size >= 4, 'Expected NPC spawn coordinates to vary randomly across sessions');
+  assert.ok(runsJogCoords.size >= 4, 'Expected jogger spawn coordinates to vary randomly across sessions');
+
+  // 3) Bespoke experiential interiors: Aquarium (Oceanario), Shopping Mall (Vasco da Gama), University (IST) & more!
+  const oceanario = findEnterableVenueById('site-oceanario-de-lisboa');
+  const mall = findEnterableVenueById('site-cc-vasco-da-gama');
+  const ist = findEnterableVenueById('site-ist-alameda');
+  assert.equal(oceanario.interiorTheme.layout, 'aquarium');
+  assert.equal(mall.interiorTheme.layout, 'mall');
+  assert.equal(ist.interiorTheme.layout, 'university');
+
+  const noop = () => {};
+  const mockCanvas = {
+    width: 960,
+    height: 540,
+    getContext: () =>
+      new Proxy(
+        {
+          measureText: () => ({ width: 48 }),
+          createLinearGradient: () => ({ addColorStop: noop }),
+          createRadialGradient: () => ({ addColorStop: noop }),
+          createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
+        },
+        { get: (t, k) => (k in t ? t[k] : noop), set: () => true }
+      )
+  };
+  const fullRenderer = new LisboaCanvasRenderer(mockCanvas);
+  for (const vid of [
+    'site-oceanario-de-lisboa',
+    'site-cc-vasco-da-gama',
+    'site-ist-alameda',
+    'site-teatro-tivoli-avenida',
+    'site-meo-arena-parque-nacoes',
+    'site-timeout-mercado-ribeira',
+    'site-biblioteca-nacional-torre-tombo',
+    'estufa-fria-boutique',
+    'site-pavilhao-conhecimento',
+    'oriente-calatrava-telecabine',
+    'site-palacio-fronteira'
+  ]) {
+    const v = findEnterableVenueById(vid);
+    assert.ok(v, `Expected venue ${vid}`);
+    st.player.x = v.spawnOutside.x;
+    st.player.y = v.spawnOutside.y;
+    assert.equal(eng.enterVenue(vid).ok, true);
+    st.viewMode = 'street3d';
+    assert.doesNotThrow(() => fullRenderer.render(st, eng.getNearbyInteraction(), 0.05));
+    st.viewMode = 'overhead';
+    assert.doesNotThrow(() => fullRenderer.render(st, eng.getNearbyInteraction(), 0.05));
+    assert.equal(eng.exitVenue().ok, true);
   }
 });
 

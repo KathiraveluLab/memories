@@ -115,47 +115,87 @@ class _Mixin {
     const layout = theme.layout || 'shop';
     const isCathedral = layout === 'cathedral';
     const isBar = layout === 'bar';
+    const isAquarium = layout === 'aquarium';
+    const isMall = layout === 'mall';
+    const isUniversity = layout === 'university';
+    const isTheatre = layout === 'theatre';
+    const isArena = layout === 'arena';
+    const isMarket = layout === 'market';
+    const isLibrary = layout === 'library';
+    const isGarden = layout === 'garden';
+    const isScience = layout === 'science';
+    const isStation = layout === 'station';
+    const isPalace = layout === 'palace';
+    const isMuseum = layout === 'museum';
     const cam = this.buildCamera(state);
 
     const xMin = 56;
     const xMax = 704;
     const yMin = 84;
     const yMax = 446;
-    const ceilZ = isCathedral ? 196 : 134;
+    const ceilZ = isCathedral || isMall || isArena || isStation ? 188 : isAquarium || isTheatre || isLibrary || isGarden ? 156 : 134;
 
-    // 1. Base ceiling & warm room backdrop
-    ctx.fillStyle = isCathedral ? '#3b3732' : isBar ? '#170d20' : shadeColor(theme.wall, 0.72);
+    // 1. Base ceiling & atmospheric backdrop tailored to each interior experience
+    ctx.fillStyle =
+      theme.backdrop ||
+      (isCathedral ? '#3b3732' : isBar ? '#170d20' : shadeColor(theme.wall, 0.72));
     ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
 
-    // 2. Ceiling plane + wooden Lisbon ceiling beams (or cathedral ribbed arches)
+    // 2. Ceiling plane + skylights, trusses, acoustic strips, or wooden Lisbon ceiling beams
     this.drawPoly3D(
       ctx,
       cam,
       [[xMin, yMin, ceilZ], [xMax, yMin, ceilZ], [xMax, yMax, ceilZ], [xMin, yMax, ceilZ]],
-      isCathedral ? '#665f56' : shadeColor(theme.wall, 0.84)
+      theme.ceiling || (isCathedral ? '#665f56' : shadeColor(theme.wall, 0.84))
     );
-    for (let by = yMin + 48; by < yMax - 20; by += 68) {
-      this.drawPoly3D(
-        ctx,
-        cam,
-        [[xMin, by - 5, ceilZ - 6], [xMax, by - 5, ceilZ - 6], [xMax, by + 5, ceilZ - 6], [xMin, by + 5, ceilZ - 6]],
-        isCathedral ? '#8c8376' : '#5e3c23'
-      );
+    if (theme.skylight) {
+      // Bright glass skylight panels & white steel atrium rafters (Shopping Mall & Botanical Conservatory)
+      const skyFill = isGarden ? '#bbf7d0' : '#bae6fd';
+      const trussCol = isGarden ? '#166534' : '#64748b';
+      for (let by = yMin + 34; by < yMax - 24; by += 58) {
+        this.drawPoly3D(
+          ctx,
+          cam,
+          [[xMin + 90, by, ceilZ - 1], [xMax - 90, by, ceilZ - 1], [xMax - 90, by + 38, ceilZ - 1], [xMin + 90, by + 38, ceilZ - 1]],
+          skyFill,
+          trussCol,
+          1.4
+        );
+      }
+    } else if (!theme.noBeams) {
+      for (let by = yMin + 48; by < yMax - 20; by += 68) {
+        this.drawPoly3D(
+          ctx,
+          cam,
+          [[xMin, by - 5, ceilZ - 6], [xMax, by - 5, ceilZ - 6], [xMax, by + 5, ceilZ - 6], [xMin, by + 5, ceilZ - 6]],
+          isCathedral ? '#8c8376' : '#5e3c23'
+        );
+      }
+    } else if (isArena) {
+      // Concert arena steel lighting trusses
+      for (let by = yMin + 52; by < yMax - 30; by += 76) {
+        this.drawLine3D(ctx, cam, [xMin + 20, by, ceilZ - 8], [xMax - 20, by, ceilZ - 8], '#475569', 3);
+      }
     }
 
-    // 3. Perspective-projected tiled / parquet room floor
+    // 3. Perspective-projected tiled / parquet / marine / terrazzo room floor
     const tileS = 44;
     for (let ty = yMin; ty < yMax; ty += tileS) {
       for (let tx = xMin; tx < xMax; tx += tileS) {
         const tx2 = Math.min(xMax, tx + tileS);
         const ty2 = Math.min(yMax, ty + tileS);
         const odd = (Math.floor((tx - xMin) / tileS) + Math.floor((ty - yMin) / tileS)) % 2 === 1;
+        let cellColor = odd ? theme.floorSecondary : theme.floorPrimary;
+        if (isAquarium) {
+          const caustic = Math.sin(animTime * 2.2 + tx * 0.03 + ty * 0.025);
+          if (caustic > 0.55) cellColor = '#134e7a';
+        }
         this.drawPoly3D(
           ctx,
           cam,
           [[tx, ty, 0], [tx2, ty, 0], [tx2, ty2, 0], [tx, ty2, 0]],
-          odd ? theme.floorSecondary : theme.floorPrimary,
-          'rgba(60, 50, 40, 0.12)',
+          cellColor,
+          isAquarium ? 'rgba(56, 189, 248, 0.14)' : 'rgba(60, 50, 40, 0.12)',
           0.7
         );
       }
@@ -313,6 +353,221 @@ class _Mixin {
           for (const mu of [0.28, 0.5, 0.72]) {
             this.drawLine3D(ctx, cam, lerpW(mu, 42), lerpW(mu, 116), '#475569', 2.2);
           }
+        } else if (isAquarium) {
+          // Oceanario de Lisboa: Five-Million-Liter Global Ocean Acrylic Window with Sharks, Manta Rays, Sunfish & Kelp!
+          this.drawPoly3D(ctx, cam, [lerpW(0.04, 34), lerpW(0.96, 34), lerpW(0.96, 136), lerpW(0.04, 136)], '#0369a1', '#0f172a', 3);
+          this.drawPoly3D(ctx, cam, [lerpW(0.04, 88), lerpW(0.96, 88), lerpW(0.96, 136), lerpW(0.04, 136)], '#0284c7');
+          this.drawPoly3D(ctx, cam, [lerpW(0.04, 34), lerpW(0.96, 34), lerpW(0.96, 46), lerpW(0.04, 46)], '#1e3a5f');
+          // Swaying emerald kelp forest rising from the sandy reef floor
+          for (const ku of [0.11, 0.16, 0.44, 0.78, 0.84, 0.89]) {
+            const sway = Math.sin(animTime * 2.1 + ku * 15) * 0.015;
+            this.drawLine3D(ctx, cam, lerpW(ku, 36), lerpW(ku + sway, 94), '#10b981', 3.4);
+          }
+          // Animated grey reef shark gliding across the Global Ocean tank
+          const sharkU = 0.12 + ((animTime * 0.075) % 0.72);
+          this.drawPoly3D(ctx, cam, [lerpW(sharkU, 96), lerpW(sharkU + 0.11, 98), lerpW(sharkU + 0.08, 104), lerpW(sharkU - 0.02, 101)], '#cbd5e1', '#475569', 1);
+          this.drawPoly3D(ctx, cam, [lerpW(sharkU + 0.04, 103), lerpW(sharkU + 0.065, 103), lerpW(sharkU + 0.05, 113)], '#94a3b8');
+          // Graceful diamond manta ray & round Mola mola ocean sunfish
+          const rayU = 0.82 - ((animTime * 0.055) % 0.68);
+          const wing = Math.sin(animTime * 3.2) * 5;
+          this.drawPoly3D(ctx, cam, [lerpW(rayU - 0.06, 70 + wing), lerpW(rayU, 75), lerpW(rayU + 0.06, 70 + wing), lerpW(rayU, 64)], '#1e293b', '#7dd3fc', 1);
+          const molaPt = this.projectWorldPt(cam, a[0] + (b[0] - a[0]) * 0.52, a[1] + 2, 78 + Math.sin(animTime * 1.6) * 4);
+          if (molaPt && molaPt.cz < 520) {
+            const mr = clamp((13 * this.focal) / molaPt.cz, 6, 26);
+            ctx.fillStyle = '#94a3b8';
+            ctx.beginPath();
+            ctx.ellipse(molaPt.x, molaPt.y, mr, mr * 1.18, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(molaPt.x + mr * 0.45, molaPt.y - mr * 0.2, Math.max(1.5, mr * 0.14), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // Shimmering school of golden-orange anthias & rising air bubbles
+          for (let fi = 0; fi < 7; fi += 1) {
+            const fu = 0.18 + ((fi * 0.11 + animTime * 0.09) % 0.66);
+            const fz = 54 + (fi % 3) * 14 + Math.sin(animTime * 3 + fi) * 3;
+            this.drawPoly3D(ctx, cam, [lerpW(fu, fz), lerpW(fu + 0.022, fz + 2), lerpW(fu, fz + 4.5)], fi % 2 === 0 ? '#fb923c' : '#fde047');
+          }
+          // Heavy aquarium acrylic mullions
+          for (const mu of [0.34, 0.66]) {
+            this.drawLine3D(ctx, cam, lerpW(mu, 34), lerpW(mu, 136), '#0f172a', 3.4);
+          }
+        } else if (isMall) {
+          // Centro Comercial Vasco da Gama / Colombo: Multi-Level Atrium Storefronts, Glass Balconies & Moving Escalators!
+          // Ground & Mezzanine Illuminated Storefronts
+          const stores = [
+            { u0: 0.05, u1: 0.31, col: '#ec4899', bg: '#fdf2f8', lbl: 'MODA LISBOA' },
+            { u0: 0.35, u1: 0.65, col: '#0284c7', bg: '#f0f9ff', lbl: 'TECH & LIVRARIA' },
+            { u0: 0.69, u1: 0.95, col: '#f59e0b', bg: '#fffbeb', lbl: 'FOOD COURT & CINEMA' }
+          ];
+          for (const st of stores) {
+            // Lower boutique window
+            this.drawPoly3D(ctx, cam, [lerpW(st.u0, 38), lerpW(st.u1, 38), lerpW(st.u1, 82), lerpW(st.u0, 82)], st.bg, st.col, 1.8);
+            // Upper mezzanine boutique window
+            this.drawPoly3D(ctx, cam, [lerpW(st.u0, 96), lerpW(st.u1, 96), lerpW(st.u1, 142), lerpW(st.u0, 142)], '#ffffff', st.col, 1.6);
+            const sp = this.projectWorldPt(cam, a[0] + (b[0] - a[0]) * ((st.u0 + st.u1) * 0.5), a[1] + 2, 134);
+            if (sp && sp.cz < 540) {
+              const sc = clamp(this.focal / sp.cz, 0.45, 1.2);
+              ctx.save();
+              ctx.font = `800 ${Math.max(7, Math.round(8.5 * sc))}px "Segoe UI", sans-serif`;
+              ctx.fillStyle = st.col;
+              ctx.textAlign = 'center';
+              ctx.fillText(st.lbl, sp.x, sp.y);
+              ctx.restore();
+            }
+          }
+          // Second-floor mezzanine slab & translucent blue glass safety railing
+          this.drawPoly3D(ctx, cam, [lerpW(0.02, 84), lerpW(0.98, 84), lerpW(0.98, 92), lerpW(0.02, 92)], '#cbd5e1', '#64748b', 1.2);
+          this.drawPoly3D(ctx, cam, [lerpW(0.02, 92), lerpW(0.98, 92), lerpW(0.98, 104), lerpW(0.02, 104)], 'rgba(125, 211, 252, 0.42)', '#0284c7', 1.2);
+          // Diagonal moving atrium escalator with animated treads!
+          this.drawPoly3D(ctx, cam, [lerpW(0.24, 38), lerpW(0.30, 38), lerpW(0.46, 92), lerpW(0.40, 92)], '#334155', '#94a3b8', 1.6);
+          for (let stepI = 0; stepI < 6; stepI += 1) {
+            const t = ((stepI / 6) + (animTime * 0.25)) % 1;
+            const su = 0.26 + t * 0.16;
+            const sz = 40 + t * 50;
+            this.drawLine3D(ctx, cam, lerpW(su, sz), lerpW(su + 0.04, sz), '#facc15', 2.0);
+          }
+        } else if (isUniversity) {
+          // Instituto Superior Tecnico (IST) / ULisboa: Wide Green Lecture-Hall Chalkboard with Equations & Campus Notice Board!
+          this.drawPoly3D(ctx, cam, [lerpW(0.06, 42), lerpW(0.74, 42), lerpW(0.74, 104), lerpW(0.06, 104)], '#14532d', '#78350f', 2.6);
+          // Chalk tray
+          this.drawLine3D(ctx, cam, lerpW(0.06, 42), lerpW(0.74, 42), '#d6d3d1', 3);
+          // Drawn white chalk sine wave & vector diagram on the IST chalkboard
+          for (let i = 0; i < 12; i += 1) {
+            const u0 = 0.48 + i * 0.018;
+            const u1 = u0 + 0.018;
+            const z0 = 66 + Math.sin(i * 0.85) * 10;
+            const z1 = 66 + Math.sin((i + 1) * 0.85) * 10;
+            this.drawLine3D(ctx, cam, lerpW(u0, z0), lerpW(u1, z1), '#fef08a', 1.8);
+          }
+          const eqPt = this.projectWorldPt(cam, a[0] + (b[0] - a[0]) * 0.27, a[1] + 2, 88);
+          if (eqPt && eqPt.cz < 520) {
+            const sc = clamp(this.focal / eqPt.cz, 0.5, 1.3);
+            ctx.save();
+            ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
+            ctx.font = `700 ${Math.max(8, Math.round(9.5 * sc))}px monospace`;
+            ctx.textAlign = 'left';
+            ctx.fillText('IST ANFITEATRO A1 - FISICA & ENGENHARIA', eqPt.x - 85 * sc, eqPt.y);
+            ctx.fillText('curl(E) = -dB/dt     F(w) = int f(t)e^(-iwt)dt', eqPt.x - 85 * sc, eqPt.y + 13 * sc);
+            ctx.fillText('ds^2 = dx^2 + dy^2   eta = P_out / P_in', eqPt.x - 85 * sc, eqPt.y + 26 * sc);
+            ctx.restore();
+          }
+          // Cork Campus Notice Board on right with pinned seminar flyers
+          this.drawPoly3D(ctx, cam, [lerpW(0.78, 46), lerpW(0.95, 46), lerpW(0.95, 100), lerpW(0.78, 100)], '#b45309', '#451a03', 1.8);
+          for (const [fu, fz, fc] of [[0.80, 78, '#fef9c3'], [0.88, 76, '#bae6fd'], [0.82, 54, '#bbf7d0'], [0.89, 56, '#fecdd3']]) {
+            this.drawPoly3D(ctx, cam, [lerpW(fu, fz), lerpW(fu + 0.045, fz), lerpW(fu + 0.045, fz + 15), lerpW(fu, fz + 15)], fc);
+          }
+        } else if (isTheatre) {
+          // Teatro Tivoli / Camoes: Gilded Proscenium Arch, Pleated Crimson Velvet Curtains & Warm Stage Footlights!
+          this.drawPoly3D(ctx, cam, [lerpW(0.08, 36), lerpW(0.92, 36), lerpW(0.92, 134), lerpW(0.08, 134)], '#1c0a0c', '#eab308', 3.0);
+          // Center lit stage backdrop
+          this.drawPoly3D(ctx, cam, [lerpW(0.24, 38), lerpW(0.76, 38), lerpW(0.76, 118), lerpW(0.24, 118)], '#fef3c7');
+          // Left & right draped crimson velvet curtains + top pelmet valance
+          this.drawPoly3D(ctx, cam, [lerpW(0.09, 38), lerpW(0.28, 38), lerpW(0.24, 132), lerpW(0.09, 132)], '#dc2626', '#991b1b', 1.4);
+          this.drawPoly3D(ctx, cam, [lerpW(0.72, 38), lerpW(0.91, 38), lerpW(0.91, 132), lerpW(0.76, 132)], '#dc2626', '#991b1b', 1.4);
+          this.drawPoly3D(ctx, cam, [lerpW(0.08, 116), lerpW(0.92, 116), lerpW(0.92, 134), lerpW(0.08, 134)], '#b91c1c', '#facc15', 1.6);
+          // Warm golden footlights along stage lip
+          for (let lu = 0.22; lu <= 0.78; lu += 0.08) {
+            this.drawPoly3D(ctx, cam, [lerpW(lu - 0.015, 38), lerpW(lu + 0.015, 38), lerpW(lu + 0.01, 44), lerpW(lu - 0.01, 44)], '#fde047');
+          }
+        } else if (isArena) {
+          // MEO Arena / Campo Pequeno: Pulsing Concert LED Stage Wall, Equalizer Bars & Sweeping Laser Beams!
+          this.drawPoly3D(ctx, cam, [lerpW(0.08, 38), lerpW(0.92, 38), lerpW(0.92, 138), lerpW(0.08, 138)], '#090d16', '#a855f7', 2.4);
+          const eqCols = ['#ec4899', '#8b5cf6', '#06b6d4', '#22c55e', '#facc15', '#f97316'];
+          for (let bi = 0; bi < 14; bi += 1) {
+            const bu = 0.12 + bi * 0.054;
+            const bh = 18 + Math.abs(Math.sin(animTime * 4.5 + bi * 0.7)) * 68;
+            this.drawPoly3D(ctx, cam, [lerpW(bu, 42), lerpW(bu + 0.04, 42), lerpW(bu + 0.04, 42 + bh), lerpW(bu, 42 + bh)], eqCols[bi % eqCols.length]);
+          }
+          // Sweeping concert laser beams from stage truss
+          const sweep = Math.sin(animTime * 2.2) * 0.16;
+          this.drawLine3D(ctx, cam, lerpW(0.3, 136), lerpW(0.18 + sweep, 40), '#22d3ee', 2.2);
+          this.drawLine3D(ctx, cam, lerpW(0.7, 136), lerpW(0.82 - sweep, 40), '#f472b6', 2.2);
+        } else if (isMarket) {
+          // Mercado da Ribeira / Alvalade / Arroios: Striped Green-and-White Stall Awnings & Fresh Produce Crates!
+          for (let s = 0; s < 8; s += 1) {
+            const su = 0.06 + s * 0.11;
+            this.drawPoly3D(ctx, cam, [lerpW(su, 92), lerpW(su + 0.105, 92), lerpW(su + 0.105, 112), lerpW(su, 112)], s % 2 === 0 ? '#16a34a' : '#ffffff', '#14532d', 1);
+          }
+          const crateCols = ['#f97316', '#dc2626', '#eab308', '#22c55e'];
+          for (let ci = 0; ci < 6; ci += 1) {
+            const cu = 0.09 + ci * 0.135;
+            this.drawPoly3D(ctx, cam, [lerpW(cu, 42), lerpW(cu + 0.11, 42), lerpW(cu + 0.11, 72), lerpW(cu, 72)], '#78350f', '#451a03', 1.2);
+            this.drawPoly3D(ctx, cam, [lerpW(cu + 0.01, 56), lerpW(cu + 0.10, 56), lerpW(cu + 0.10, 74), lerpW(cu + 0.01, 74)], crateCols[ci % crateCols.length]);
+          }
+        } else if (isLibrary) {
+          // Biblioteca Nacional / Culturgest: Tall Grand Reading-Room Oak Book Stacks (5 tiers)
+          for (let shelf = 0; shelf < 5; shelf += 1) {
+            const sz = 40 + shelf * 20;
+            this.drawPoly3D(ctx, cam, [lerpW(0.05, sz), lerpW(0.95, sz), lerpW(0.95, sz + 3), lerpW(0.05, sz + 3)], '#451a03');
+            const bookCols = ['#7f1d1d', '#1e3a8a', '#14532d', '#92400e', '#581c87', '#334155'];
+            for (let bIdx = 0; bIdx < 18; bIdx += 1) {
+              const bu0 = 0.06 + bIdx * 0.049;
+              this.drawPoly3D(ctx, cam, [lerpW(bu0, sz + 3), lerpW(bu0 + 0.04, sz + 3), lerpW(bu0 + 0.04, sz + 17), lerpW(bu0, sz + 17)], bookCols[(bIdx + shelf) % bookCols.length]);
+            }
+          }
+        } else if (isGarden) {
+          // Estufa Fria / Gulbenkian / Park Pavilion: Glasshouse Conservatory Windows, Tree Ferns & Bloomingbeds!
+          this.drawPoly3D(ctx, cam, [lerpW(0.05, 38), lerpW(0.95, 38), lerpW(0.95, 132), lerpW(0.05, 132)], '#dcfce7', '#166534', 2);
+          for (const pu of [0.14, 0.30, 0.50, 0.70, 0.86]) {
+            this.drawLine3D(ctx, cam, lerpW(pu, 38), lerpW(pu, 98), '#78350f', 4);
+            this.drawPoly3D(ctx, cam, [lerpW(pu - 0.07, 86), lerpW(pu, 122), lerpW(pu + 0.07, 86)], '#16a34a');
+            this.drawPoly3D(ctx, cam, [lerpW(pu - 0.05, 40), lerpW(pu + 0.05, 40), lerpW(pu + 0.04, 54), lerpW(pu - 0.04, 54)], pu > 0.4 ? '#a855f7' : '#ec4899');
+          }
+        } else if (isScience) {
+          // Pavilhao do Conhecimento: Interactive Space & Planetarium Mural with Ringed Saturn & Orbit Tracks!
+          this.drawPoly3D(ctx, cam, [lerpW(0.06, 40), lerpW(0.94, 40), lerpW(0.94, 118), lerpW(0.06, 118)], '#0f172a', '#f97316', 2.4);
+          const satPt = this.projectWorldPt(cam, a[0] + (b[0] - a[0]) * 0.5, a[1] + 2, 82);
+          if (satPt && satPt.cz < 520) {
+            const sr = clamp((16 * this.focal) / satPt.cz, 7, 28);
+            ctx.save();
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = Math.max(2, sr * 0.22);
+            ctx.beginPath();
+            ctx.ellipse(satPt.x, satPt.y, sr * 2.1, sr * 0.55, -0.22, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.arc(satPt.x, satPt.y, sr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        } else if (isStation) {
+          // Gare do Oriente / Santa Apolonia: Arched Railway Concourse Glass + Split-Flap COMBOIOS CP Departure Board!
+          this.drawPoly3D(ctx, cam, [lerpW(0.06, 40), lerpW(0.52, 40), lerpW(0.52, 132), lerpW(0.06, 132)], '#bae6fd', '#334155', 2);
+          // Sleek Alfa Pendular train nose parked at platform
+          this.drawPoly3D(ctx, cam, [lerpW(0.14, 42), lerpW(0.44, 42), lerpW(0.42, 88), lerpW(0.16, 88)], '#e2e8f0', '#dc2626', 2);
+          this.drawPoly3D(ctx, cam, [lerpW(0.18, 66), lerpW(0.40, 66), lerpW(0.39, 80), lerpW(0.19, 80)], '#0f172a');
+          // Split-flap Comboios de Portugal departure board
+          this.drawPoly3D(ctx, cam, [lerpW(0.56, 46), lerpW(0.95, 46), lerpW(0.95, 122), lerpW(0.56, 122)], '#0f172a', '#eab308', 2);
+          const cpPt = this.projectWorldPt(cam, a[0] + (b[0] - a[0]) * 0.755, a[1] + 2, 108);
+          if (cpPt && cpPt.cz < 500) {
+            const sc = clamp(this.focal / cpPt.cz, 0.5, 1.3);
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#fde047';
+            ctx.font = `800 ${Math.max(7, Math.round(8.5 * sc))}px monospace`;
+            ctx.fillText('PARTIDAS CP - COMBOIOS DE PORTUGAL', cpPt.x, cpPt.y);
+            ['AP 123  PORTO CAMPANHA  LINHA 2', 'IC 511  FARO / ALGARVE  LINHA 4', 'U  402  SINTRA          LINHA 1', 'IR 814  COIMBRA-B       LINHA 3'].forEach((r, idx) => {
+              ctx.fillStyle = idx === 0 ? '#4ade80' : '#f8fafc';
+              ctx.fillText(r, cpPt.x, cpPt.y + (12 + idx * 11) * sc);
+            });
+            ctx.restore();
+          }
+        } else if (isPalace) {
+          // Palacio Fronteira / Baldaya: Cobalt-Blue Narrative Azulejo Panels & Gilded Noble Portraits!
+          for (const u of [0.18, 0.5, 0.82]) {
+            this.drawPoly3D(ctx, cam, [lerpW(u - 0.11, 44), lerpW(u + 0.11, 44), lerpW(u + 0.11, 108), lerpW(u - 0.11, 108)], '#dbeafe', '#d97706', 2.4);
+            this.drawPoly3D(ctx, cam, [lerpW(u - 0.08, 52), lerpW(u + 0.08, 52), lerpW(u + 0.08, 98), lerpW(u - 0.08, 98)], '#1d4ed8');
+          }
+        } else if (isMuseum) {
+          // Spotlit Museum Gallery Wall with Large Framed Modernist & Maritime Canvases
+          const artCols = ['#0284c7', '#dc2626', '#d97706'];
+          [0.2, 0.5, 0.8].forEach((u, idx) => {
+            this.drawPoly3D(ctx, cam, [lerpW(u - 0.11, 48), lerpW(u + 0.11, 48), lerpW(u + 0.11, 102), lerpW(u - 0.11, 102)], '#fafaf9', '#1e293b', 2.0);
+            this.drawPoly3D(ctx, cam, [lerpW(u - 0.08, 55), lerpW(u + 0.08, 55), lerpW(u + 0.08, 95), lerpW(u - 0.08, 95)], artCols[idx]);
+          });
         } else {
           // Framed Lisbon azulejo panels, mirrors, or boutique shelves on back wall
           for (const u of [0.2, 0.5, 0.8]) {
@@ -375,16 +630,33 @@ class _Mixin {
           ctx.restore();
         }
       } else {
-        // Side wall decorative frames / sunlit windows / bookshelves
-        for (const u of [0.28, 0.72]) {
-          this.drawPoly3D(
-            ctx,
-            cam,
-            [lerpW(u - 0.12, 46), lerpW(u + 0.12, 46), lerpW(u + 0.12, 92), lerpW(u - 0.12, 92)],
-            layout === 'bookshop' ? '#5c3a21' : isCathedral ? '#94a3b8' : '#fef9c3',
-            shadeColor(theme.trim, 0.8),
-            1.4
-          );
+        // Side wall decorative frames / jellyfish tanks / mall balconies / library shelves / windows
+        if (isAquarium) {
+          // Glowing bioluminescent jellyfish cylinder tanks on the east & west aquarium walls!
+          for (const u of [0.3, 0.7]) {
+            this.drawPoly3D(ctx, cam, [lerpW(u - 0.1, 36), lerpW(u + 0.1, 36), lerpW(u + 0.1, 126), lerpW(u - 0.1, 126)], '#082f49', '#38bdf8', 1.8);
+            const jz = 64 + Math.sin(animTime * 2.0 + u * 8) * 16;
+            this.drawPoly3D(ctx, cam, [lerpW(u - 0.04, jz), lerpW(u + 0.04, jz), lerpW(u + 0.025, jz + 12), lerpW(u - 0.025, jz + 12)], '#f0abfc');
+          }
+        } else if (isMall) {
+          // Side-wall mall storefronts + upper mezzanine glass walkway
+          this.drawPoly3D(ctx, cam, [lerpW(0.08, 84), lerpW(0.92, 84), lerpW(0.92, 92), lerpW(0.08, 92)], '#cbd5e1');
+          this.drawPoly3D(ctx, cam, [lerpW(0.08, 92), lerpW(0.92, 92), lerpW(0.92, 104), lerpW(0.08, 104)], 'rgba(125, 211, 252, 0.4)', '#0284c7', 1);
+          for (const [u, col] of [[0.28, '#38bdf8'], [0.72, '#fb7185']]) {
+            this.drawPoly3D(ctx, cam, [lerpW(u - 0.14, 38), lerpW(u + 0.14, 38), lerpW(u + 0.14, 80), lerpW(u - 0.14, 80)], '#f8fafc', col, 1.6);
+            this.drawPoly3D(ctx, cam, [lerpW(u - 0.14, 96), lerpW(u + 0.14, 96), lerpW(u + 0.14, 138), lerpW(u - 0.14, 138)], '#ffffff', col, 1.4);
+          }
+        } else {
+          for (const u of [0.28, 0.72]) {
+            this.drawPoly3D(
+              ctx,
+              cam,
+              [lerpW(u - 0.12, 46), lerpW(u + 0.12, 46), lerpW(u + 0.12, 92), lerpW(u - 0.12, 92)],
+              layout === 'bookshop' || isLibrary ? '#5c3a21' : isCathedral ? '#94a3b8' : isTheatre || isArena ? '#7f1d1d' : '#fef9c3',
+              shadeColor(theme.trim, 0.8),
+              1.4
+            );
+          }
         }
       }
     };
@@ -541,7 +813,7 @@ class _Mixin {
       }
     });
 
-    // Left 3D Display Vitrine / Pastry Case / Book Table / Tile Showcase (matches SOLID_INTERIOR_RECTS[0]: x 62..134, y 204..322)
+    // Left 3D Display Vitrine / Touch Pool / Fashion Window / Robotics Lab Bench (matches SOLID_INTERIOR_RECTS[0]: x 62..134, y 204..322)
     items.push({
       dist: Math.hypot(98 - cam.camX, 263 - cam.camY),
       draw: () => {
@@ -556,29 +828,67 @@ class _Mixin {
           322,
           0,
           24,
-          { front: theme.counter, side: theme.counter, top: '#e7dcc8', stroke: dispStroke, lineWidth: isInspecting || nearbyInteraction?.type === 'display' ? 2.6 : 1.3 },
+          { front: theme.counter, side: theme.counter, top: isAquarium ? '#0284c7' : isGarden ? '#0ea5e9' : '#e7dcc8', stroke: dispStroke, lineWidth: isInspecting || nearbyInteraction?.type === 'display' ? 2.6 : 1.3 },
           { kind: 'display' }
         );
-        // Glass vitrine showcase top with colorful goods inside (breads/pastries/tiles/books/vinyls)
-        this.drawBox3D(
-          ctx,
-          cam,
-          68,
-          210,
-          130,
-          316,
-          24,
-          40,
-          { front: isInspecting ? '#fef08a' : '#e0f2fe', side: '#bae6fd', top: '#f0f9ff', stroke: isInspecting ? '#f59e0b' : '#64748b', lineWidth: isInspecting ? 2 : 1 }
-        );
-        const goodsColor =
-          layout === 'bakery' ? '#d97706'
-            : layout === 'azulejo' ? '#1d4ed8'
-              : layout === 'vinyl' ? '#1e293b'
-                : layout === 'restaurant' ? '#dc2626'
-                  : '#b45309';
-        for (const gy of [228, 263, 298]) {
-          this.drawBox3D(ctx, cam, 82, gy - 10, 116, gy + 10, 24.5, 32, { front: goodsColor, side: goodsColor, top: shadeColor(goodsColor, 1.15) });
+        if (isAquarium) {
+          // Open Turquoise Touch Pool (Tanque de Toque) with orange starfish & gliding ray!
+          this.drawBox3D(ctx, cam, 68, 210, 130, 316, 24, 29, { front: '#0369a1', side: '#0284c7', top: '#38bdf8', stroke: '#bae6fd', lineWidth: 1.4 });
+          this.drawBox3D(ctx, cam, 86, 232, 98, 244, 29.2, 31, { front: '#f97316', side: '#ea580c', top: '#fb923c' });
+          const ry = 262 + Math.sin(animTime * 2.4) * 24;
+          this.drawBox3D(ctx, cam, 88, ry - 9, 114, ry + 9, 29.2, 31.2, { front: '#1e293b', side: '#334155', top: '#475569' });
+        } else if (isMall) {
+          // Boutique Fashion Display Platform with two dressed mannequins!
+          this.drawBox3D(ctx, cam, 68, 210, 130, 316, 24, 54, { front: 'rgba(224,242,254,0.45)', side: 'rgba(186,230,253,0.45)', top: '#f8fafc', stroke: '#94a3b8', lineWidth: 1 });
+          this.drawPersonSprite3D(ctx, cam, { x: 98, y: 238, z: 24, primaryColor: '#ec4899', secondaryColor: '#fde047' });
+          this.drawPersonSprite3D(ctx, cam, { x: 98, y: 288, z: 24, primaryColor: '#0284c7', secondaryColor: '#f8fafc' });
+        } else if (isUniversity) {
+          // IST Robotics & Electronics Lab Bench: CRT Oscilloscope + Yellow Articulated Robotic Arm!
+          this.drawBox3D(ctx, cam, 76, 218, 122, 254, 24, 40, { front: '#1e293b', side: '#334155', top: '#475569', stroke: '#22c55e', lineWidth: 1.4 });
+          // Articulated yellow student robot arm
+          const armSwing = Math.sin(animTime * 2.8) * 6;
+          this.drawLine3D(ctx, cam, [98, 292, 24], [98, 292, 42], '#facc15', 4.2);
+          this.drawLine3D(ctx, cam, [98, 292, 42], [108, 292 + armSwing, 50], '#f97316', 3.4);
+        } else if (isScience) {
+          // Glowing purple lightning Plasma Globe!
+          const gp = this.projectWorldPt(cam, 98, 263, 36);
+          if (gp) {
+            const gr = clamp((14 * this.focal) / gp.cz, 6, 28);
+            ctx.save();
+            const glow = ctx.createRadialGradient(gp.x, gp.y, 2, gp.x, gp.y, gr);
+            glow.addColorStop(0, '#fde047');
+            glow.addColorStop(0.5, '#c084fc');
+            glow.addColorStop(1, 'rgba(88, 28, 135, 0.85)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(gp.x, gp.y, gr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        } else {
+          // Glass vitrine showcase top with colorful goods inside (breads/pastries/tiles/books/vinyls/fish on ice)
+          this.drawBox3D(
+            ctx,
+            cam,
+            68,
+            210,
+            130,
+            316,
+            24,
+            40,
+            { front: isInspecting ? '#fef08a' : '#e0f2fe', side: '#bae6fd', top: '#f0f9ff', stroke: isInspecting ? '#f59e0b' : '#64748b', lineWidth: isInspecting ? 2 : 1 }
+          );
+          const goodsColor =
+            layout === 'bakery' ? '#d97706'
+              : layout === 'azulejo' || isPalace ? '#1d4ed8'
+                : layout === 'vinyl' ? '#1e293b'
+                  : isMarket ? '#94a3b8'
+                    : isGarden ? '#22c55e'
+                      : layout === 'restaurant' ? '#dc2626'
+                        : '#b45309';
+          for (const gy of [228, 263, 298]) {
+            this.drawBox3D(ctx, cam, 82, gy - 10, 116, gy + 10, 24.5, 32, { front: goodsColor, side: goodsColor, top: shadeColor(goodsColor, 1.15) });
+          }
         }
         if (isInspecting) {
           const sp = this.projectWorldPt(cam, 98, 263, 56);
@@ -625,14 +935,38 @@ class _Mixin {
       items.push({
         dist: Math.hypot(636 - cam.camX, ty + 27 - cam.camY),
         draw: () => {
-          const topCol = layout === 'restaurant' ? '#dc2626' : isCathedral ? '#6b4628' : isBar ? '#3b1c4a' : '#e7dcc8';
-          this.drawBox3D(ctx, cam, 590, ty, 682, ty + 54, 0, isCathedral ? 18 : 24, {
-            front: '#5c3a21',
-            side: '#472d1b',
+          const topCol =
+            layout === 'restaurant' ? '#dc2626'
+              : isCathedral ? '#6b4628'
+                : isBar ? '#3b1c4a'
+                  : isAquarium ? '#0c4a6e'
+                    : isMall ? '#f8fafc'
+                      : isUniversity ? '#d6d3d1'
+                        : isTheatre ? '#991b1b'
+                          : isArena ? '#1e293b'
+                            : isLibrary ? '#78350f'
+                              : '#e7dcc8';
+          const bodyCol = isAquarium ? '#082f49' : isMall ? '#94a3b8' : isUniversity || isArena ? '#334155' : isTheatre ? '#7f1d1d' : '#5c3a21';
+          this.drawBox3D(ctx, cam, 590, ty, 682, ty + 54, 0, isCathedral || isAquarium || isTheatre ? 18 : 24, {
+            front: bodyCol,
+            side: shadeColor(bodyCol, 0.85),
             top: topCol,
             stroke: isActiveDiningTable ? '#fde047' : '#3b2414',
             lineWidth: isActiveDiningTable ? 2.4 : 1.2
           });
+          if (!isActiveDiningTable && isUniversity) {
+            // Open silver student laptops & lecture notebooks on amphitheatre desks!
+            for (const lx of [606, 646]) {
+              this.drawBox3D(ctx, cam, lx, ty + 14, lx + 22, ty + 32, 24, 25.5, { front: '#cbd5e1', side: '#94a3b8', top: '#e2e8f0' });
+              this.drawPoly3D(ctx, cam, [[lx, ty + 14, 25.5], [lx + 22, ty + 14, 25.5], [lx + 22, ty + 11, 37], [lx, ty + 11, 37]], '#38bdf8', '#1e293b', 1);
+            }
+          } else if (!isActiveDiningTable && isLibrary) {
+            // Classic emerald-green banker's reading lamps glowing on the quiet library desks!
+            for (const lx of [612, 656]) {
+              this.drawLine3D(ctx, cam, [lx, ty + 24, 24], [lx, ty + 24, 34], '#ca8a04', 2.2);
+              this.drawBox3D(ctx, cam, lx - 8, ty + 18, lx + 8, ty + 30, 34, 39, { front: '#15803d', side: '#166534', top: '#22c55e', stroke: '#fde047', lineWidth: 0.9 });
+            }
+          }
           if (isActiveDiningTable && seatedMeal) {
             const p = this.projectWorldPt(cam, 616, ty + 27, 25.5);
             if (p) {
@@ -778,6 +1112,45 @@ class _Mixin {
           })
         });
       });
+    } else if (isAquarium || isMall || isUniversity || isArena || isMarket) {
+      // Experience-specific ambient visitors (Aquarium observers, Mall shoppers, IST students, Concert fans, Market shoppers)
+      const visitors = isAquarium
+        ? [
+            { x: 248, y: 196, outfitId: 'maritime-striped', label: 'Visitor admiring sharks' },
+            { x: 504, y: 202, outfitId: 'alfama-dress', label: 'Marine Guest' }
+          ]
+        : isMall
+          ? [
+              { x: 262, y: 238, outfitId: 'alfama-dress', label: 'Atrium Shopper' },
+              { x: 492, y: 286, outfitId: 'fado-blazer', label: 'Mall Visitor' }
+            ]
+          : isUniversity
+            ? [
+                { x: 254, y: 222, outfitId: 'lisbon-trench', label: 'Engineering Student' },
+                { x: 496, y: 256, outfitId: 'tile-artisan', label: 'Research Fellow' }
+              ]
+            : isArena
+              ? [
+                  { x: 256, y: 212, outfitId: 'bohemian-poncho', label: 'Concert Fan', partyBob: true },
+                  { x: 498, y: 218, outfitId: 'maritime-striped', label: 'Arena Guest', partyBob: true }
+                ]
+              : [
+                  { x: 258, y: 226, outfitId: 'tile-artisan', label: 'Market Shopper' },
+                  { x: 494, y: 248, outfitId: 'alfama-dress', label: 'Local Foodie' }
+                ];
+      for (const v of visitors) {
+        items.push({
+          dist: Math.hypot(v.x - cam.camX, v.y - cam.camY),
+          draw: () => this.drawPersonSprite3D(ctx, cam, {
+            x: v.x,
+            y: v.y,
+            outfitId: v.outfitId,
+            partyBob: Boolean(v.partyBob),
+            animTime,
+            label: v.label
+          })
+        });
+      }
     }
 
     // Connected LAN Multiplayer Peers inside the same store
@@ -840,6 +1213,41 @@ class _Mixin {
           ctx.fillStyle = '#fffbeb';
           ctx.beginPath();
           ctx.arc(lp.x, lp.y, r * 0.62, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (isPalace) {
+      // Sparkling multi-tiered Crystal Salon Chandelier!
+      this.drawLine3D(ctx, cam, [380, 240, ceilZ], [380, 240, ceilZ - 28], '#eab308', 2.6);
+      const cp = this.projectWorldPt(cam, 380, 240, ceilZ - 32);
+      if (cp) {
+        const cr = clamp((16 * this.focal) / cp.cz, 6, 26);
+        ctx.save();
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.45)';
+        ctx.beginPath();
+        ctx.arc(cp.x, cp.y, cr * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(cp.x, cp.y, cr, cr * 0.45, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (isUniversity || isMall || isStation) {
+      // Clean architectural linear LED ceiling strips
+      for (const lx of [220, 380, 540]) {
+        this.drawLine3D(ctx, cam, [lx - 26, 240, ceilZ - 4], [lx + 26, 240, ceilZ - 4], '#f8fafc', 3.4);
+      }
+    } else if (isAquarium) {
+      // Subtle bioluminescent ocean-blue recessed ceiling spotlights
+      for (const lx of [220, 380, 540]) {
+        const lp = this.projectWorldPt(cam, lx, 240, ceilZ - 6);
+        if (lp) {
+          const r = clamp((5 * this.focal) / lp.cz, 2, 8);
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(lp.x, lp.y, r, 0, Math.PI * 2);
           ctx.fill();
         }
       }

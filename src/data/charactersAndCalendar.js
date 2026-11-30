@@ -105,11 +105,47 @@ export const PLAYER_OUTFITS = [
 
 export const MULTIPLAYER_SPAWN_POINTS = [
   { x: 946, y: 544 },
-  { x: 1008, y: 544 },
   { x: 884, y: 544 },
-  { x: 1070, y: 544 },
   { x: 822, y: 544 },
-  { x: 1132, y: 544 }
+  { x: 756, y: 544 },
+  { x: 946, y: 676 },
+  { x: 880, y: 676 },
+  { x: 1008, y: 676 },
+  { x: 1380, y: 996 }
+];
+
+// Verified obstacle-free sidewalk corridors across all Lisboa neighborhoods for randomized pedestrian placement
+export const LISBOA_RANDOM_NPC_CORRIDORS = [
+  { patrolAxis: 'x', y: 676, min: 1055, max: 1305 },
+  { patrolAxis: 'x', y: 214, min: 1055, max: 1305 },
+  { patrolAxis: 'x', y: 676, min: 1815, max: 2070 },
+  { patrolAxis: 'x', y: 996, min: 1050, max: 1860 },
+  { patrolAxis: 'x', y: 676, min: 245, max: 448 },
+  { patrolAxis: 'x', y: 996, min: 255, max: 585 },
+  { patrolAxis: 'x', y: 352, min: 870, max: 1020 },
+  { patrolAxis: 'x', y: 676, min: 585, max: 795 },
+  { patrolAxis: 'x', y: 996, min: -1220, max: -640 },
+  { patrolAxis: 'x', y: -316, min: 580, max: 860 },
+  { patrolAxis: 'x', y: -1134, min: 1020, max: 1340 },
+  { patrolAxis: 'x', y: -1814, min: 1020, max: 1340 },
+  { patrolAxis: 'x', y: -316, min: 1820, max: 2120 },
+  { patrolAxis: 'x', y: -316, min: 3440, max: 3960 },
+  { patrolAxis: 'y', x: 3426, min: -120, max: 210 },
+  { patrolAxis: 'x', y: 542, min: 3445, max: 3980 },
+  { patrolAxis: 'x', y: -460, min: 3440, max: 3830 },
+  { patrolAxis: 'x', y: 678, min: 3445, max: 3980 },
+  { patrolAxis: 'x', y: 996, min: 2940, max: 4020 }
+];
+
+// Verified continuous Tagus Waterfront & Parque Tejo promenade corridors for randomized jogger placement
+export const LISBOA_RANDOM_JOGGER_CORRIDORS = [
+  { patrolAxis: 'x', y: 992, min: -1220, max: -640 },
+  { patrolAxis: 'x', y: 992, min: 235, max: 585 },
+  { patrolAxis: 'x', y: 992, min: 855, max: 1380 },
+  { patrolAxis: 'x', y: 992, min: 1465, max: 2115 },
+  { patrolAxis: 'x', y: 992, min: 2260, max: 2820 },
+  { patrolAxis: 'x', y: 992, min: 2940, max: 3520 },
+  { patrolAxis: 'x', y: 992, min: 3560, max: 4040 }
 ];
 
 export function getOutfitById(id) {
@@ -149,11 +185,11 @@ export const DEFAULT_MONTH = 5; // May (Peak Jacaranda bloom & warm luminous Lis
 
 // Warm-month athletic joggers running strictly along the sunlit Tagus waterfront promenade (May - Oct only!)
 export const RIVERSIDE_JOGGERS = [
-  { id: 'jogger-1', name: 'Ribeira Jogger', x: 340, y: 992, patrolAxis: 'x', min: 235, max: 585, speed: 78, shirt: '#0ea5e9', shorts: '#0f172a', hair: '#3b2b20', isJogger: true },
-  { id: 'jogger-2', name: 'Tejo Runner', x: 1020, y: 992, patrolAxis: 'x', min: 855, max: 1380, speed: 82, shirt: '#ef4444', shorts: '#1e293b', hair: '#2a221e', isJogger: true },
-  { id: 'jogger-3', name: 'Alfama Sprinter', x: 1620, y: 992, patrolAxis: 'x', min: 1465, max: 2115, speed: 80, shirt: '#10b981', shorts: '#1e293b', hair: '#5a3d28', isJogger: true },
-  { id: 'jogger-4', name: 'Parque das Nacoes Runner', x: 3240, y: 992, patrolAxis: 'x', min: 2940, max: 3620, speed: 82, shirt: '#f97316', shorts: '#0f172a', hair: '#2c2521', isJogger: true },
-  { id: 'jogger-5', name: 'Parque Tejo Sprinter', x: 3740, y: 992, patrolAxis: 'x', min: 3560, max: 4040, speed: 84, shirt: '#06b6d4', shorts: '#1e293b', hair: '#3b2b20', isJogger: true }
+  { id: 'jogger-1', name: 'Ribeira Jogger', x: 340, y: 992, patrolAxis: 'x', min: 235, max: 585, minX: 235, maxX: 585, speed: 78, shirt: '#0ea5e9', shorts: '#0f172a', hair: '#3b2b20', isJogger: true },
+  { id: 'jogger-2', name: 'Tejo Runner', x: 1020, y: 992, patrolAxis: 'x', min: 855, max: 1380, minX: 855, maxX: 1380, speed: 82, shirt: '#ef4444', shorts: '#1e293b', hair: '#2a221e', isJogger: true },
+  { id: 'jogger-3', name: 'Alfama Sprinter', x: 1620, y: 992, patrolAxis: 'x', min: 1465, max: 2115, minX: 1465, maxX: 2115, speed: 80, shirt: '#10b981', shorts: '#1e293b', hair: '#5a3d28', isJogger: true },
+  { id: 'jogger-4', name: 'Parque das Nacoes Runner', x: 3240, y: 992, patrolAxis: 'x', min: 2940, max: 3520, minX: 2940, maxX: 3520, speed: 82, shirt: '#f97316', shorts: '#0f172a', hair: '#2c2521', isJogger: true },
+  { id: 'jogger-5', name: 'Parque Tejo Sprinter', x: 3740, y: 992, patrolAxis: 'x', min: 3560, max: 4040, minX: 3560, maxX: 4040, speed: 84, shirt: '#06b6d4', shorts: '#1e293b', hair: '#3b2b20', isJogger: true }
 ];
 
 // Evening Bairro Alto hilltop street-party revelers enjoying drinks outside Bar da Noite & Sao Pedro (Golden Hour & Evening)

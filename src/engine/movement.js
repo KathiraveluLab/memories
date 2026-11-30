@@ -57,7 +57,7 @@ import {
   getNeighborhoodForX
 } from '../data.js';
 import {
-  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
+  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, nudgeToValidInteriorPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
 } from './constants.js';
 
 class _Mixin {
@@ -840,9 +840,25 @@ class _Mixin {
       this.state.player.isMoving = false;
       return;
     }
+    const player = this.state.player;
+    // Automatic anti-trap recovery: never allow the player to remain wedged inside any solid building or interior rect
+    if (this.state.mode === 'overworld' && !this.state.ridingVehicleId && !this.state.ridingFunicularId && !this.state.seatedBenchId) {
+      if (!isOverworldPositionValid(player.x, player.y)) {
+        const safe = nudgeToValidOverworldPosition(player.x, player.y);
+        player.x = safe.x;
+        player.y = safe.y;
+        player.overworldX = safe.x;
+        player.overworldY = safe.y;
+      }
+    } else if (this.state.mode === 'interior' && !this.state.seatedDining) {
+      if (!isInteriorPositionValid(player.x, player.y)) {
+        const safe = nudgeToValidInteriorPosition(player.x, player.y);
+        player.x = safe.x;
+        player.y = safe.y;
+      }
+    }
     let vx = inputX;
     let vy = inputY;
-    const player = this.state.player;
 
     if (Math.abs(vx) > 0.01 || Math.abs(vy) > 0.01) {
       if (this.state.seatedBenchId) {
@@ -1032,7 +1048,17 @@ class _Mixin {
         // Keep click-to-walk target waiting patiently if blocked temporarily by a passing vehicle
         return;
       }
-      if (lastBlocker?.kind === 'npc' || lastBlocker?.kind === 'remote-player') {
+      if (lastBlocker?.kind === 'npc' || lastBlocker?.kind === 'jogger' || lastBlocker?.kind === 'remote-player') {
+        if (
+          player.walkTarget?.onArriveAction &&
+          player.walkQueue?.length === 0 &&
+          Math.hypot(player.walkTarget.x - player.x, player.walkTarget.y - player.y) <= 48
+        ) {
+          const arriveAction = player.walkTarget.onArriveAction;
+          player.walkTarget = null;
+          this.executeArriveAction(arriveAction);
+          return;
+        }
         this.state.statusMessage = `Paused politely on the sidewalk as ${lastBlocker.name} passes.`;
         return;
       }

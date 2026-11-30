@@ -423,6 +423,88 @@ class _Mixin {
         ctx.quadraticCurveTo(700 - smokeDrift, 43, 696, 35);
         ctx.stroke();
       }
+    } else if (theme.layout === 'aquarium') {
+      // Oceanario de Lisboa 2D: Panoramic Global Ocean Tank with Shark, Manta Ray, Sunfish & Kelp
+      ctx.fillStyle = '#0369a1';
+      ctx.fillRect(16, 12, INTERIOR_WIDTH - 32, 118);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(16, 12, INTERIOR_WIDTH - 32, 54);
+      for (let kx = 42; kx < INTERIOR_WIDTH - 40; kx += 110) {
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(kx, 128);
+        ctx.quadraticCurveTo(kx + 8, 92, kx - 4, 62);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.ellipse(210, 56, 32, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.ellipse(540, 72, 18, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (theme.layout === 'mall') {
+      // Centro Comercial Vasco da Gama / Colombo 2D: Multi-Level Storefronts, Glass Mezzanine & Escalator
+      const stores = [['#ec4899', 26, 'MODA'], ['#0284c7', 274, 'LIVRARIA'], ['#f59e0b', 522, 'FOOD COURT']];
+      for (const [col, sx, lbl] of stores) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sx, 18, 210, 106);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(sx, 18, 210, 106);
+        ctx.fillStyle = col;
+        ctx.font = '700 10px "Segoe UI", sans-serif';
+        ctx.fillText(lbl, sx + 14, 34);
+      }
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.45)';
+      ctx.fillRect(16, 68, INTERIOR_WIDTH - 32, 12);
+    } else if (theme.layout === 'university') {
+      // IST Tecnico Lisboa / ULisboa 2D: Green Lecture Chalkboard with Equations & Campus Notice Board
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(28, 20, 520, 98);
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(28, 20, 520, 98);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 11px monospace';
+      ctx.fillText('IST ANFITEATRO - curl(E) = -dB/dt   F(w) = int f(t)e^(-iwt)dt', 46, 52);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(574, 24, 154, 90);
+    } else if (theme.layout === 'theatre' || theme.layout === 'arena') {
+      // Theatre Proscenium Velvet Curtains / Concert Arena LED Stage
+      ctx.fillStyle = theme.layout === 'arena' ? '#090d16' : '#dc2626';
+      ctx.fillRect(20, 14, INTERIOR_WIDTH - 40, 114);
+      ctx.strokeStyle = theme.layout === 'arena' ? '#a855f7' : '#facc15';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(20, 14, INTERIOR_WIDTH - 40, 114);
+    } else if (theme.layout === 'market') {
+      // Municipal Market Striped Awnings & Fresh Produce Crates
+      for (let i = 0; i < 10; i += 1) {
+        ctx.fillStyle = i % 2 === 0 ? '#16a34a' : '#ffffff';
+        ctx.fillRect(20 + i * 72, 16, 72, 26);
+      }
+      for (let c = 0; c < 5; c += 1) {
+        ctx.fillStyle = ['#f97316', '#dc2626', '#eab308', '#22c55e', '#f97316'][c];
+        ctx.fillRect(42 + c * 140, 74, 96, 42);
+      }
+    } else if (theme.layout === 'library') {
+      // Grand Reading Room Book Stacks
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(16, 14, INTERIOR_WIDTH - 32, 116);
+    } else if (theme.layout === 'garden') {
+      // Botanical Glasshouse Conservatory
+      ctx.fillStyle = '#dcfce7';
+      ctx.fillRect(16, 14, INTERIOR_WIDTH - 32, 116);
+      for (let px = 64; px < INTERIOR_WIDTH - 50; px += 130) {
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath();
+        ctx.arc(px, 68, 28, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (theme.layout === 'science' || theme.layout === 'station' || theme.layout === 'palace' || theme.layout === 'museum') {
+      this.drawAzulejoWall(ctx, 8, 86, INTERIOR_WIDTH - 16, 48, 'cobalt-azulejo');
     } else {
       this.drawAzulejoWall(ctx, 8, 86, INTERIOR_WIDTH - 16, 48, 'cobalt-azulejo');
     }
@@ -432,11 +514,7 @@ class _Mixin {
     const skyColor =
       phase.id === 'evening' ? '#1c2c4d' : phase.id === 'golden' ? '#e89a54' : '#8ec5e8';
     const winXs =
-      theme.layout === 'cathedral' ||
-        theme.layout === 'bookshop' ||
-        theme.layout === 'gallery' ||
-        theme.layout === 'bakery' ||
-        theme.layout === 'restaurant'
+      ['cathedral', 'bookshop', 'gallery', 'bakery', 'restaurant', 'aquarium', 'mall', 'university', 'theatre', 'arena', 'market', 'library', 'garden', 'science', 'station'].includes(theme.layout)
         ? []
         : [88, 588];
     for (const wx of winXs) {

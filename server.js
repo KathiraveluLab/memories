@@ -20,7 +20,7 @@ import {
   DEFAULT_MONTH,
   getMonthInfo
 } from './src/data.js';
-import { isPointOnSidewalk } from './src/engine.js';
+import { isPointOnSidewalk, randomizePedestrianPlacement } from './src/engine.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -300,24 +300,18 @@ export function createMultiplayerServer({
     return ferry.hornSignal;
   }
 
-  // Authoritative server-owned Ambient Lisboa Villagers & Seasonal Crowds patrolling strictly on sidewalks
-  const createServerNpc = (npc) => ({
-    ...npc,
-    homeX: npc.x,
-    homeY: npc.y,
-    dir: 1,
-    walkPhase: 0,
-    isMoving: true,
-    avoidSide: 0
-  });
+  // Authoritative server-owned Ambient Lisboa Villagers & Seasonal Crowds patrolling strictly on sidewalks (randomized per server boot!)
+  const initialOccupied = [...MULTIPLAYER_SPAWN_POINTS.map((p) => ({ x: p.x, y: p.y }))];
+  const createServerNpc = (npc, isJogger = false) =>
+    randomizePedestrianPlacement(npc, initialOccupied, { isJogger });
   let sharedNpcs = [
     ...AMBIENT_NPCS,
     ...SEASONAL_CROWD_NPCS.slice(0, Math.max(0, getMonthInfo(worldClock.month).crowdExtra || 0))
-  ].map(createServerNpc);
+  ].map((n) => createServerNpc(n, false));
   let sharedJoggers = RIVERSIDE_JOGGERS.slice(
     0,
     Math.max(0, getMonthInfo(worldClock.month).warmJoggersCount || 0)
-  ).map((j, idx) => ({ ...createServerNpc(j), dir: idx % 2 === 0 ? 1 : -1 }));
+  ).map((j) => createServerNpc(j, true));
   const sharedFuniculars = FUNICULAR_LINES.map((f, idx) => ({
     ...f,
     progress: idx === 0 ? 0.22 : 0.72,
@@ -328,12 +322,15 @@ export function createMultiplayerServer({
   function syncServerCrowdForMonth(monthNum) {
     const info = getMonthInfo(monthNum);
     const extras = SEASONAL_CROWD_NPCS.slice(0, Math.max(0, info.crowdExtra || 0));
+    const occupied = sharedNpcs.map((n) => ({ x: n.x, y: n.y }));
     const existingById = new Map(sharedNpcs.map((n) => [n.id, n]));
-    sharedNpcs = [...AMBIENT_NPCS, ...extras].map((def) => existingById.get(def.id) || createServerNpc(def));
+    sharedNpcs = [...AMBIENT_NPCS, ...extras].map(
+      (def) => existingById.get(def.id) || randomizePedestrianPlacement(def, occupied, { isJogger: false })
+    );
 
     const existingJoggers = new Map(sharedJoggers.map((j) => [j.id, j]));
     sharedJoggers = RIVERSIDE_JOGGERS.slice(0, Math.max(0, info.warmJoggersCount || 0)).map(
-      (def, idx) => existingJoggers.get(def.id) || { ...createServerNpc(def), dir: idx % 2 === 0 ? 1 : -1 }
+      (def) => existingJoggers.get(def.id) || randomizePedestrianPlacement(def, occupied, { isJogger: true })
     );
   }
 
@@ -376,6 +373,22 @@ export function createMultiplayerServer({
         }
         return true;
       };
+
+      if (npc.patrolAxis === 'y') {
+        if (npc.y >= npc.max && npc.dir > 0) npc.dir = -1;
+        else if (npc.y <= npc.min && npc.dir < 0) npc.dir = 1;
+        const targetY = clampVal(npc.y + step * npc.dir, npc.min, npc.max);
+        if (isClear(npc.x, targetY, passClearance)) {
+          npc.y = targetY;
+          npc.isMoving = true;
+          npc.walkPhase = (npc.walkPhase + dt * 4.6) % (Math.PI * 2);
+          if (npc.y >= npc.max) npc.dir = -1;
+          else if (npc.y <= npc.min) npc.dir = 1;
+        } else {
+          npc.isMoving = false;
+        }
+        continue;
+      }
 
       if (npc.x >= npc.max && npc.dir > 0) npc.dir = -1;
       else if (npc.x <= npc.min && npc.dir < 0) npc.dir = 1;
@@ -846,12 +859,15 @@ export function createMultiplayerServer({
 
   function pickSpawnPoint() {
     const usedSlots = new Set([...players.values()].map((p) => p.spawnIndex));
+    const freeIndices = [];
     for (let i = 0; i < MULTIPLAYER_SPAWN_POINTS.length; i += 1) {
-      if (!usedSlots.has(i)) {
-        return { index: i, ...MULTIPLAYER_SPAWN_POINTS[i] };
-      }
+      if (!usedSlots.has(i)) freeIndices.push(i);
     }
-    const idx = players.size % MULTIPLAYER_SPAWN_POINTS.length;
+    if (freeIndices.length > 0) {
+      const chosen = freeIndices[Math.floor(Math.random() * freeIndices.length)];
+      return { index: chosen, ...MULTIPLAYER_SPAWN_POINTS[chosen] };
+    }
+    const idx = Math.floor(Math.random() * MULTIPLAYER_SPAWN_POINTS.length);
     return { index: idx, ...MULTIPLAYER_SPAWN_POINTS[idx] };
   }
 

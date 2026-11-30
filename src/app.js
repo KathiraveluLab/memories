@@ -2596,7 +2596,10 @@ const mpClient = new LanMultiplayerClient({
       name: assignedPlayer.name,
       outfitId: assignedPlayer.outfitId
     });
-    engine.setPlayerPosition(assignedPlayer.x, assignedPlayer.y);
+    const curState = engine.getState();
+    if (curState.mode === 'overworld' && curState.stats.distanceWalkedPx < 8 && !curState.player.walkTarget) {
+      engine.setPlayerPosition(assignedPlayer.x, assignedPlayer.y);
+    }
     if (dom.mpNameInput) dom.mpNameInput.value = assignedPlayer.name;
     if (dom.mpOutfitSelect) dom.mpOutfitSelect.value = assignedPlayer.outfitId;
     const outfit = getOutfitById(assignedPlayer.outfitId);

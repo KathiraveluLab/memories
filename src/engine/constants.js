@@ -42,6 +42,8 @@ import {
   AMBIENT_NPCS,
   SEASONAL_CROWD_NPCS,
   RIVERSIDE_JOGGERS,
+  LISBOA_RANDOM_NPC_CORRIDORS,
+  LISBOA_RANDOM_JOGGER_CORRIDORS,
   RIVERSIDE_BENCHES,
   CASTANHA_VENDORS,
   CASTANHA_CONE_ITEM,
@@ -334,6 +336,44 @@ export function isInteriorPositionValid(x, y, radius = PLAYER_RADIUS) {
   return true;
 }
 
+/**
+ * Anti-trap recovery: if a person ever ends up inside or clipping a solid building rect
+ * (e.g. Cafe A Brasileira), smoothly nudge them out onto the nearest valid sidewalk point.
+ */
+export function nudgeToValidOverworldPosition(x, y, radius = PLAYER_RADIUS) {
+  const cx = clamp(x, WORLD_MIN_X + 42 + radius, WORLD_MAX_X - 42 - radius);
+  const cy = clamp(y, WORLD_MIN_Y + 8 + radius, WATERFRONT_Y - 14 - radius);
+  if (isOverworldPositionValid(cx, cy, radius)) return { x: cx, y: cy };
+  for (let r = 4; r <= 180; r += 4) {
+    for (let k = 0; k < 16; k += 1) {
+      const ang = (k / 16) * Math.PI * 2 + Math.PI * 0.5; // Favor stepping south toward street sidewalk first
+      const nx = cx + Math.cos(ang) * r;
+      const ny = cy + Math.sin(ang) * r;
+      if (isOverworldPositionValid(nx, ny, radius) && !isPointInVehicleLane(nx, ny)) {
+        return { x: Math.round(nx), y: Math.round(ny) };
+      }
+    }
+  }
+  return { x: 950, y: 544 };
+}
+
+export function nudgeToValidInteriorPosition(x, y, radius = PLAYER_RADIUS) {
+  const cx = clamp(x, 70 + radius, INTERIOR_WIDTH - 70 - radius);
+  const cy = clamp(y, 190 + radius, INTERIOR_HEIGHT - 26 - radius);
+  if (isInteriorPositionValid(cx, cy, radius)) return { x: cx, y: cy };
+  for (let r = 4; r <= 120; r += 4) {
+    for (let k = 0; k < 12; k += 1) {
+      const ang = (k / 12) * Math.PI * 2;
+      const nx = cx + Math.cos(ang) * r;
+      const ny = cy + Math.sin(ang) * r;
+      if (isInteriorPositionValid(nx, ny, radius)) {
+        return { x: Math.round(nx), y: Math.round(ny) };
+      }
+    }
+  }
+  return { x: 380, y: 355 };
+}
+
 export function isMetroPlatformPositionValid(x, y, radius = PLAYER_RADIUS) {
   // Walkable tiled concourse & platform safely behind the yellow track safety line
   if (x < 64 + radius || x > INTERIOR_WIDTH - 64 - radius) return false;
@@ -431,19 +471,83 @@ export function createNpcRecord(npc) {
   };
 }
 
+/**
+ * Randomize an NPC or jogger's sidewalk corridor, starting point, travel direction, and stride phase
+ * while guaranteeing strict sidewalk walkability and minimum separation from existing pedestrians.
+ */
+export function randomizePedestrianPlacement(def, occupied = [], { isJogger = Boolean(def.isJogger) } = {}) {
+  const keepHomeCorridor = def.id === 'npc-1' || def.id === 'jogger-2';
+  const isParqueNacoes = (def.x || 0) >= 2850;
+  const pool = isJogger
+    ? LISBOA_RANDOM_JOGGER_CORRIDORS.filter((c) => (isParqueNacoes ? c.min >= 2850 : c.max < 2850))
+    : LISBOA_RANDOM_NPC_CORRIDORS.filter((c) => (isParqueNacoes ? (c.x ?? c.min) >= 2850 : (c.x ?? c.max) < 2850));
+
+  const chosenCorridor =
+    !keepHomeCorridor && pool.length > 0 && Math.random() < 0.72
+      ? pool[Math.floor(Math.random() * pool.length)]
+      : { patrolAxis: def.patrolAxis || 'x', x: def.x, y: def.y, min: def.min, max: def.max };
+
+  const axis = chosenCorridor.patrolAxis || 'x';
+  const lo = chosenCorridor.min + 14;
+  const hi = def.id === 'npc-1' ? Math.min(645, chosenCorridor.max - 14) : Math.max(lo + 1, chosenCorridor.max - 14);
+  let x = axis === 'x' ? chosenCorridor.min : chosenCorridor.x;
+  let y = axis === 'x' ? chosenCorridor.y : chosenCorridor.min;
+
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    const along = Math.round(lo + Math.random() * (hi - lo));
+    const latJitter = keepHomeCorridor ? 0 : Math.round((Math.random() - 0.5) * 2);
+    const cx = axis === 'x' ? along : chosenCorridor.x + latJitter;
+    const cy = axis === 'x' ? chosenCorridor.y + latJitter : along;
+    if (!isPointOnSidewalk(cx, cy)) continue;
+    const clearOfOthers = occupied.every((p) => Math.hypot(cx - p.x, cy - p.y) >= 34);
+    if (clearOfOthers || attempt === 23) {
+      x = cx;
+      y = cy;
+      break;
+    }
+  }
+
+  // Fallback to base corridor midpoint if jittered attempts were crowded
+  if (!isPointOnSidewalk(x, y)) {
+    const mid = Math.round((chosenCorridor.min + chosenCorridor.max) * 0.5);
+    x = axis === 'x' ? mid : chosenCorridor.x;
+    y = axis === 'x' ? chosenCorridor.y : mid;
+  }
+
+  const dir = Math.random() < 0.5 ? 1 : -1;
+  const walkPhase = Math.random() * Math.PI * 2;
+  const record = {
+    ...def,
+    patrolAxis: axis,
+    min: chosenCorridor.min,
+    max: chosenCorridor.max,
+    ...(isJogger ? { minX: chosenCorridor.min, maxX: chosenCorridor.max } : {}),
+    x,
+    y,
+    homeX: axis === 'x' ? x : chosenCorridor.x,
+    homeY: axis === 'x' ? chosenCorridor.y : y,
+    dir,
+    walkPhase,
+    isMoving: true,
+    blockedTime: 0,
+    avoidSide: 0
+  };
+  occupied.push({ x: record.x, y: record.y });
+  return record;
+}
+
 export function createInitialNpcs(month = DEFAULT_MONTH) {
   const info = getMonthInfo(month);
   const extras = SEASONAL_CROWD_NPCS.slice(0, Math.max(0, info.crowdExtra || 0));
-  return [...AMBIENT_NPCS, ...extras].map(createNpcRecord);
+  const occupied = [{ x: 950, y: 544 }];
+  return [...AMBIENT_NPCS, ...extras].map((def) => randomizePedestrianPlacement(def, occupied, { isJogger: false }));
 }
 
 export function createInitialJoggers(month = DEFAULT_MONTH) {
   const info = getMonthInfo(month);
   const count = Math.max(0, info.warmJoggersCount || 0);
-  return RIVERSIDE_JOGGERS.slice(0, count).map((j, idx) => ({
-    ...createNpcRecord(j),
-    dir: idx % 2 === 0 ? 1 : -1
-  }));
+  const occupied = [{ x: 950, y: 544 }];
+  return RIVERSIDE_JOGGERS.slice(0, count).map((j) => randomizePedestrianPlacement(j, occupied, { isJogger: true }));
 }
 
 export function recordLog(state, type, summary) {

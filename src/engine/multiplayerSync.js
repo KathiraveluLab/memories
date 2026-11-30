@@ -1041,13 +1041,17 @@ class _Mixin {
 
   setPlayerPosition(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    this.state.player.x = x;
-    this.state.player.y = y;
-    if (this.state.mode === 'overworld') {
+    if (this.state.mode !== 'overworld') {
+      // Never overwrite interior/metro/ferry room coordinates with overworld street coordinates!
       this.state.player.overworldX = x;
       this.state.player.overworldY = y;
-      this.updateNeighborhoodTracking();
+      return;
     }
+    this.state.player.x = x;
+    this.state.player.y = y;
+    this.state.player.overworldX = x;
+    this.state.player.overworldY = y;
+    this.updateNeighborhoodTracking();
   }
 
   triggerEmote(text, durationSeconds = 3.2) {

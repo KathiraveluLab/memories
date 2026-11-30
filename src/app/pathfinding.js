@@ -3,7 +3,8 @@
 
 import {
   isOverworldPositionValid,
-  isPointInVehicleLane
+  isPointInVehicleLane,
+  nudgeToValidOverworldPosition
 } from '../engine.js';
 
 export const HORIZONTAL_SIDEWALKS = [-2494, -2356, -1814, -1676, -1134, -996, -454, -316, 214, 355, 546, 682, 878, 996];
@@ -20,7 +21,7 @@ export function escapeHtml(text) {
 
 function isSegmentWalkable(ax, ay, bx, by, { allowLanes = true } = {}) {
   const dist = Math.hypot(bx - ax, by - ay);
-  const steps = Math.max(2, Math.ceil(dist / 14));
+  const steps = Math.max(2, Math.ceil(dist / 6));
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
     const x = ax + (bx - ax) * t;
@@ -118,9 +119,14 @@ function connectPointToGraph(px, py, baseNodes) {
   return links;
 }
 
-export function buildOverworldPath(sx, sy, tx, ty, finalAction = null) {
+export function buildOverworldPath(sx, sy, rawTx, rawTy, finalAction = null) {
+  const safeStart = isOverworldPositionValid(sx, sy, 13) ? { x: sx, y: sy } : nudgeToValidOverworldPosition(sx, sy, 13);
+  const safeGoal = isOverworldPositionValid(rawTx, rawTy, 13) ? { x: rawTx, y: rawTy } : nudgeToValidOverworldPosition(rawTx, rawTy, 13);
+  const tx = safeGoal.x;
+  const ty = safeGoal.y;
+
   // Fast path: short direct sidewalk walk with zero obstacles and zero vehicle lanes
-  if (isSegmentWalkable(sx, sy, tx, ty, { allowLanes: false })) {
+  if (isSegmentWalkable(safeStart.x, safeStart.y, tx, ty, { allowLanes: false })) {
     return [{ x: tx, y: ty, onArriveAction: finalAction }];
   }
 
@@ -129,7 +135,7 @@ export function buildOverworldPath(sx, sy, tx, ty, finalAction = null) {
   const startId = n;
   const goalId = n + 1;
 
-  const startLinks = connectPointToGraph(sx, sy, nodes);
+  const startLinks = connectPointToGraph(safeStart.x, safeStart.y, nodes);
   const goalLinks = connectPointToGraph(tx, ty, nodes);
 
   // Dijkstra shortest obstacle-free path from startId -> goalId
