@@ -2336,7 +2336,7 @@ test('realistic river/bridge sightline gating and lively Expo 98 Parque das Naco
   const engine3d = new MemoriesGameEngine();
   const s3d = engine3d.getState();
   const r3d = new LisboaStreetView3DRenderer(960, 540);
-  const noop = () => {};
+  const noop = () => { };
   const mockCtx = new Proxy(
     {
       measureText: () => ({ width: 50 }),
@@ -2418,7 +2418,7 @@ test('Cafe A Brasileira anti-trap guard, randomized NPC/jogger spawns, and bespo
   assert.equal(mall.interiorTheme.layout, 'mall');
   assert.equal(ist.interiorTheme.layout, 'university');
 
-  const noop = () => {};
+  const noop = () => { };
   const mockCanvas = {
     width: 960,
     height: 540,
