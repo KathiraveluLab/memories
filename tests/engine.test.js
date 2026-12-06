@@ -1644,6 +1644,27 @@ test('AC-09: location-specific soundscapes (bakery oven, Fado, sardine grill, es
   sound.triggerOvenCrackle();
 
   engine.exitVenue();
+  // Entering Bar da Noite or Tasca do Fado from an outdoor guitar street immediately stops all other background music!
+  state.minutesOfDay = 21 * 60;
+  engine.setPlayerPosition(185, 224); // Outdoor Bairro Alto street party (folk guitar active)
+  sound.update(state);
+  assert.ok(sound.folkBus.gain.value > 0.3, 'Outdoor street guitar should play before entering the bar');
+  assert.equal(sound.fadoBus.gain.value, 0, 'Fado music should not overlap outdoor street guitar');
+
+  engine.enterVenue('bar-bairro-alto');
+  sound.update(state);
+  assert.ok(sound.profile.fadoMusic >= 0.8, 'Fado music should play inside Bar da Noite');
+  assert.equal(sound.profile.folkGuitar, 0, 'Other background folk guitar profile must be 0 inside the bar');
+  assert.equal(sound.folkBus.gain.value, 0, 'Folk guitar bus must stop immediately when Fado plays inside the bar');
+  assert.equal(sound.organBus.gain.value, 0, 'Organ bus must remain 0 when Fado plays inside the bar');
+
+  engine.exitVenue();
+  engine.enterVenue('tasca-do-fado');
+  sound.update(state);
+  assert.equal(sound.folkBus.gain.value, 0, 'Folk guitar bus must stay silent inside Tasca do Fado');
+  assert.equal(sound.organBus.gain.value, 0, 'Organ bus must stay silent inside Tasca do Fado');
+
+  engine.exitVenue();
   engine.setPlayerPosition(1420, 1002);
   sound.update(state); // Tagus Riverfront -> water bed
   assert.ok(sound.riverBus.gain.value > 0.35);

@@ -104,12 +104,34 @@ export function computeSoundscapeProfile(state) {
     if (venue.interiorTheme?.layout === 'bar') {
       return {
         ...EMPTY_PROFILE,
-        fadoMusic: 0.72,
-        folkGuitar: 0.88,
-        cafeSteam: 0.28,
+        fadoMusic: 0.88,
+        folkGuitar: 0,
+        cafeSteam: 0.24,
         rainLevel: indoorRain,
         badgeTone: 'warm',
         activeLabel: 'Bairro Alto Bar & Party'
+      };
+    }
+
+    if (venue.id === 'site-estacao-santa-apolonia-fado') {
+      return {
+        ...EMPTY_PROFILE,
+        fadoMusic: 0.85,
+        folkGuitar: 0,
+        rainLevel: indoorRain,
+        badgeTone: 'warm',
+        activeLabel: 'Museu do Fado'
+      };
+    }
+
+    if (venue.interiorTheme?.layout === 'aquarium') {
+      return {
+        ...EMPTY_PROFILE,
+        riverWater: 0.72,
+        folkGuitar: 0,
+        rainLevel: indoorRain,
+        badgeTone: 'water',
+        activeLabel: 'Oceanario Central Tank'
       };
     }
 
@@ -253,7 +275,7 @@ export function computeSoundscapeProfile(state) {
     return {
       ...EMPTY_PROFILE,
       folkGuitar: Math.max(miradouroGuitar, 0.78),
-      fadoMusic: 0.36,
+      fadoMusic: 0,
       riverWater,
       rainLevel: outdoorRain,
       badgeTone: 'warm',

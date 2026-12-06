@@ -644,7 +644,16 @@ export class LisboaSoundEngine {
 
     if (!this.folkTimer) {
       this.folkTimer = setInterval(() => {
-        if (this.disposed || this.muted || !this.ctx || this.profile.folkGuitar < 0.05) return;
+        if (
+          this.disposed ||
+          this.muted ||
+          !this.ctx ||
+          this.profile.fadoMusic >= 0.05 ||
+          this.profile.cathedralOrgan >= 0.05 ||
+          this.profile.folkGuitar < 0.05
+        ) {
+          return;
+        }
         this.playNextFolkStep();
       }, 460);
       this.folkTimer.unref?.();
@@ -675,7 +684,15 @@ export class LisboaSoundEngine {
 
     if (!this.organTimer) {
       this.organTimer = setInterval(() => {
-        if (this.disposed || this.muted || !this.ctx || this.profile.cathedralOrgan < 0.05) return;
+        if (
+          this.disposed ||
+          this.muted ||
+          !this.ctx ||
+          this.profile.fadoMusic >= 0.05 ||
+          this.profile.cathedralOrgan < 0.05
+        ) {
+          return;
+        }
         this.playNextOrganChord();
       }, 3600);
       this.organTimer.unref?.();
@@ -1014,17 +1031,37 @@ export class LisboaSoundEngine {
       }
     };
 
+    const setMusicGain = (param, value, tc = 0.25) => {
+      if (value <= 0.001) {
+        if (typeof param.cancelScheduledValues === 'function') {
+          param.cancelScheduledValues(now);
+        }
+        if (typeof param.setValueAtTime === 'function') {
+          param.setValueAtTime(0, now);
+        }
+        param.value = 0;
+        return;
+      }
+      ramp(param, value, tc);
+    };
+
+    const fadoActive = this.profile.fadoMusic >= 0.05;
+    const organActive = !fadoActive && this.profile.cathedralOrgan >= 0.05;
+    // Mute procedural Fado synth bus whenever the real 1916-1922 Portuguese Fado MP3 is playing,
+    // and silence all other background music buses whenever Fado or Cathedral Organ plays!
+    const proceduralFadoLevel = !fadoActive || this.isUsingRealFadoAudio() ? 0 : this.profile.fadoMusic * 0.78;
+    const organLevel = organActive ? this.profile.cathedralOrgan * 0.72 : 0;
+    const folkLevel = fadoActive || organActive ? 0 : this.profile.folkGuitar * 0.62;
+
     ramp(this.masterGain.gain, masterTarget, 0.12);
     ramp(this.bakeryBus.gain, this.profile.bakeryFire * 0.62, 0.28);
-    // Mute procedural Fado synth bus whenever the real 1916-1922 Portuguese Fado MP3 is playing
-    const proceduralFadoLevel = this.isUsingRealFadoAudio() ? 0 : this.profile.fadoMusic * 0.78;
-    ramp(this.fadoBus.gain, proceduralFadoLevel, 0.25);
-    ramp(this.folkBus.gain, this.profile.folkGuitar * 0.62, 0.32);
+    setMusicGain(this.fadoBus.gain, proceduralFadoLevel, 0.22);
+    setMusicGain(this.folkBus.gain, folkLevel, 0.25);
     ramp(this.grillBus.gain, this.profile.grillSizzle * 0.58, 0.25);
     ramp(this.cafeBus.gain, this.profile.cafeSteam * 0.68, 0.28);
     ramp(this.metroBus.gain, this.profile.metroRumble * 0.66, 0.3);
     ramp(this.ferryBus.gain, this.profile.ferryEngine * 0.56, 0.32);
-    ramp(this.organBus.gain, this.profile.cathedralOrgan * 0.72, 0.42);
+    setMusicGain(this.organBus.gain, organLevel, 0.38);
     ramp(this.vinylBus.gain, this.profile.vinylCrackle * 0.55, 0.25);
     ramp(this.riverBus.gain, this.profile.riverWater * 0.52, 0.35);
     if (this.rainBus) {
@@ -1051,8 +1088,15 @@ export class LisboaSoundEngine {
 
     const enteredFado = prev.fadoMusic < 0.05 && next.fadoMusic >= 0.3;
     const leftFado = prev.fadoMusic >= 0.05 && next.fadoMusic < 0.05;
-    const enteredFolk = prev.folkGuitar < 0.05 && next.folkGuitar >= 0.25;
-    const enteredOrgan = prev.cathedralOrgan < 0.05 && next.cathedralOrgan >= 0.5;
+    const enteredFolk =
+      next.fadoMusic < 0.05 &&
+      next.cathedralOrgan < 0.05 &&
+      prev.folkGuitar < 0.05 &&
+      next.folkGuitar >= 0.25;
+    const enteredOrgan =
+      next.fadoMusic < 0.05 &&
+      prev.cathedralOrgan < 0.05 &&
+      next.cathedralOrgan >= 0.5;
     const enteredCafe = prev.cafeSteam < 0.05 && next.cafeSteam >= 0.5;
 
     this.profile = next;

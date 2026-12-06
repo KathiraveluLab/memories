@@ -1607,7 +1607,8 @@ function renderActiveContextPanel(state) {
       venue.id === 'tasca-do-fado' ||
       venue.id === 'vinil-do-alto' ||
       venue.id === 'taberna-sardinha' ||
-      venue.id === 'bar-bairro-alto';
+      venue.id === 'bar-bairro-alto' ||
+      venue.id === 'site-estacao-santa-apolonia-fado';
     const currentFado = isFadoVenue ? soundEngine.getCurrentFadoTrack() : null;
     const fadoBarHtml = currentFado
       ? `
