@@ -5,14 +5,16 @@
 import {
   ALL_METRO_STATIONS,
   METRO_NETWORK_LINES,
-  ALL_ENTERABLE_VENUES,
-  findEnterableVenueById
+  SANTA_JUSTA_LIFT,
+  findEnterableVenueById,
+  getNeighborhoodAt
 } from '../data.js';
 import {
   LISBOA_MAP_CENTER,
   METRO_STATION_GEO,
   LISBOA_LANDMARK_GEO_PINS
 } from '../data/lisboaGeo.js';
+import { nudgeToValidOverworldPosition } from '../engine.js';
 import { clamp } from '../shared/geometry.js';
 
 const TILE_SIZE = 256;
@@ -54,6 +56,25 @@ function estimatePlayerGeo(playerX, playerY) {
   return { lat: best.geo.lat + dLat, lon: best.geo.lon + dLon };
 }
 
+// Inverse-map any clicked OpenStreetMap GPS coordinate (lat, lon) onto a valid Lisboa sidewalk position
+export function geoToLisboaWorld(lat, lon) {
+  let best = null;
+  let bestD = Infinity;
+  for (const st of ALL_METRO_STATIONS) {
+    const geo = METRO_STATION_GEO[st.id];
+    if (!geo || !Number.isFinite(st.x)) continue;
+    const d = Math.hypot((lat - geo.lat) * 1.25, lon - geo.lon);
+    if (d < bestD) {
+      bestD = d;
+      best = { st, geo };
+    }
+  }
+  if (!best) return { x: 950, y: 544 };
+  const rawX = Math.round(best.st.x + (lon - best.geo.lon) / 0.000018);
+  const rawY = Math.round(best.st.y - (lat - best.geo.lat) / 0.000014);
+  return nudgeToValidOverworldPosition(rawX, rawY);
+}
+
 export class LisboaOsmMapWidget {
   constructor({ onSelectPlace = null } = {}) {
     this.onSelectPlace = onSelectPlace;
@@ -63,6 +84,7 @@ export class LisboaOsmMapWidget {
     this.tileCache = new Map();
     this.lastPlayerGeo = { lat: 38.7107, lon: -9.1400 };
     this.hoveredPin = null;
+    this.selectedPlace = null;
     this.screenPins = [];
     this.dragging = false;
     this.dragMoved = false;
@@ -120,10 +142,68 @@ export class LisboaOsmMapWidget {
 
     const attrib = document.createElement('div');
     attrib.style.cssText = 'position:absolute;right:4px;bottom:3px;padding:1px 5px;border-radius:3px;background:rgba(255,255,255,0.82);color:#334155;font:600 9px "Segoe UI",sans-serif;pointer-events:none;z-index:3;';
-    attrib.textContent = 'OpenStreetMap contributors | Drag to pan, scroll to zoom, click pin';
+    attrib.textContent = 'OpenStreetMap contributors | Click any point or pin for travel options';
     this.rootEl.appendChild(attrib);
 
+    // Floating 3-Option Travel Choice Menu shown whenever any map point or pin is chosen
+    this.choiceMenuEl = document.createElement('div');
+    this.choiceMenuEl.className = 'osm-travel-choice-menu';
+    this.choiceMenuEl.style.cssText = 'position:absolute;left:8px;right:8px;bottom:20px;padding:8px 9px;border-radius:8px;background:rgba(15,23,42,0.95);border:1px solid #38bdf8;box-shadow:0 6px 18px rgba(0,0,0,0.42);color:#f8fafc;display:none;z-index:6;';
+    this.choiceMenuEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.choiceMenuEl.addEventListener('click', (e) => e.stopPropagation());
+    this.rootEl.appendChild(this.choiceMenuEl);
+
     this.bindEvents();
+  }
+
+  openChoiceMenu(place) {
+    this.selectedPlace = place;
+    this.choiceMenuEl.innerHTML = '';
+
+    const header = document.createElement('div');
+    header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;';
+    const title = document.createElement('div');
+    title.style.cssText = 'font:700 11px "Segoe UI",sans-serif;color:#fde047;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+    title.textContent = place.label;
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = 'x';
+    closeBtn.title = 'Close travel options';
+    closeBtn.style.cssText = 'width:20px;height:20px;border:1px solid #475569;border-radius:4px;background:#1e293b;color:#e2e8f0;font:700 11px monospace;cursor:pointer;line-height:1;';
+    closeBtn.addEventListener('click', () => {
+      this.selectedPlace = null;
+      this.choiceMenuEl.style.display = 'none';
+      this.render();
+    });
+    header.appendChild(title);
+    header.appendChild(closeBtn);
+    this.choiceMenuEl.appendChild(header);
+
+    const btnWrap = document.createElement('div');
+    btnWrap.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
+    const options = [
+      { mode: 'walk', text: '1. Walk there', bg: '#1e3a5f', border: '#60a5fa' },
+      { mode: 'transit', text: '2. Go there by public transport', bg: '#0f5c52', border: '#34d399' },
+      { mode: 'teleport', text: '3. Jump / teleport to the location', bg: '#5b21b6', border: '#c084fc' }
+    ];
+    for (const opt of options) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.travelMode = opt.mode;
+      btn.textContent = opt.text;
+      btn.style.cssText = `width:100%;text-align:left;padding:5px 8px;border-radius:5px;border:1px solid ${opt.border};background:${opt.bg};color:#ffffff;font:600 11px "Segoe UI",sans-serif;cursor:pointer;`;
+      btn.addEventListener('click', () => {
+        this.choiceMenuEl.style.display = 'none';
+        if (this.onSelectPlace) {
+          this.onSelectPlace(place, opt.mode);
+        }
+        this.render();
+      });
+      btnWrap.appendChild(btn);
+    }
+    this.choiceMenuEl.appendChild(btnWrap);
+    this.choiceMenuEl.style.display = 'block';
+    this.render();
   }
 
   mount(containerEl, state) {
@@ -234,8 +314,25 @@ export class LisboaOsmMapWidget {
         const cx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * this.canvas.width;
         const cy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * this.canvas.height;
         const pin = this.findPinAt(cx, cy);
-        if (pin && this.onSelectPlace) {
-          this.onSelectPlace(pin);
+        if (pin) {
+          this.openChoiceMenu(pin);
+        } else {
+          const centerW = latLonToWorldPx(this.centerLat, this.centerLon, this.zoom);
+          const originX = centerW.x - this.canvas.width * 0.5;
+          const originY = centerW.y - this.canvas.height * 0.5;
+          const geo = worldPxToLatLon(originX + cx, originY + cy, this.zoom);
+          const worldPt = geoToLisboaWorld(geo.lat, geo.lon);
+          const hood = getNeighborhoodAt(worldPt.x, worldPt.y);
+          this.openChoiceMenu({
+            type: 'point',
+            id: `map-pt-${worldPt.x}-${worldPt.y}`,
+            label: `Map Point in ${hood.name}`,
+            lat: geo.lat,
+            lon: geo.lon,
+            targetX: worldPt.x,
+            targetY: worldPt.y,
+            finalAction: null
+          });
         }
       }
     };
@@ -323,6 +420,8 @@ export class LisboaOsmMapWidget {
         type: 'metro',
         id: st.id,
         label: `Metro ${st.canonicalStopName} (${st.lines.join(' / ')})`,
+        lat: geo.lat,
+        lon: geo.lon,
         sx,
         sy,
         station: st
@@ -355,6 +454,8 @@ export class LisboaOsmMapWidget {
         type: lm.kind === 'santa-justa' ? 'santa-justa' : 'landmark',
         id: lm.id,
         label: lm.name,
+        lat: lm.lat,
+        lon: lm.lon,
         sx,
         sy,
         venue
@@ -375,6 +476,20 @@ export class LisboaOsmMapWidget {
         ctx.fillStyle = '#0f172a';
         ctx.fillText(lm.name.split(' (')[0], sx, sy + 14);
       }
+    }
+
+    // 3b. Highlight currently chosen map target with a pulsing cyan target ring
+    if (this.selectedPlace && Number.isFinite(this.selectedPlace.lat) && Number.isFinite(this.selectedPlace.lon)) {
+      const sp = toScreen(this.selectedPlace.lat, this.selectedPlace.lon);
+      ctx.beginPath();
+      ctx.arc(sp.sx, sp.sy, 10, 0, Math.PI * 2);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(sp.sx, sp.sy, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fde047';
+      ctx.fill();
     }
 
     // 4. Live pulsing player marker on the real Lisboa map

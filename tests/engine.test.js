@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildOverworldPath } from '../src/app/pathfinding.js';
+import { geoToLisboaWorld } from '../src/app/osmMap.js';
 import { LisboaStreetView3DRenderer } from '../src/streetview3d.js';
 import { computeRiverBridgeVisibility } from '../src/render/street3d/constants.js';
 
@@ -2458,6 +2459,73 @@ test('Cafe A Brasileira anti-trap guard, randomized NPC/jogger spawns, and bespo
     assert.doesNotThrow(() => fullRenderer.render(st, eng.getNearbyInteraction(), 0.05));
     assert.equal(eng.exitVenue().ok, true);
   }
+});
+
+test('OpenStreetMap 3-option travel modes: Walk there, Go there by public transport, and Jump / teleport', () => {
+  // 1) Arbitrary GPS coordinate inverse-mapping onto valid off-lane sidewalks
+  for (const [lat, lon] of [[38.7635, -9.0941], [38.7368, -9.1387], [38.6916, -9.2159]]) {
+    const pt = geoToLisboaWorld(lat, lon);
+    assert.equal(isOverworldPositionValid(pt.x, pt.y), true);
+    assert.equal(isPointInVehicleLane(pt.x, pt.y), false);
+  }
+
+  // 2) Option 3: Jump / teleport to the location (from inside a venue directly onto Oceanario sidewalk facing entrance)
+  const eng = new MemoriesGameEngine();
+  const st = eng.getState();
+  st.player.x = 1151;
+  st.player.y = 546;
+  assert.equal(eng.enterVenue('cafe-do-poeta').ok, true);
+  assert.equal(st.mode, 'interior');
+
+  const oceanario = findEnterableVenueById('site-oceanario-de-lisboa');
+  const tpRes = eng.teleportToLocation(oceanario.spawnOutside.x, oceanario.spawnOutside.y, {
+    lookAtX: oceanario.doorX,
+    lookAtY: oceanario.doorY,
+    label: oceanario.name
+  });
+  assert.equal(tpRes.ok, true);
+  assert.equal(st.mode, 'overworld');
+  assert.equal(isOverworldPositionValid(st.player.x, st.player.y), true);
+  assert.equal(isPointInVehicleLane(st.player.x, st.player.y), false);
+  assert.ok(Math.hypot(st.player.x - oceanario.spawnOutside.x, st.player.y - oceanario.spawnOutside.y) <= 16);
+
+  // 3) Option 2: Go there by public transport (Multi-line Metro journey from Chiado -> Oriente -> Oceanario!)
+  const engMetro = new MemoriesGameEngine();
+  const sm = engMetro.getState();
+  const metroJourney = engMetro.travelByPublicTransport(oceanario.spawnOutside.x, oceanario.spawnOutside.y, {
+    finalAction: { type: 'enterVenue', id: oceanario.id },
+    buildPathFn: buildOverworldPath,
+    label: oceanario.name
+  });
+  assert.equal(metroJourney.ok, true);
+  assert.equal(metroJourney.transitMode, 'metro');
+
+  for (let i = 0; i < 650 && sm.currentVenueId !== oceanario.id; i += 1) {
+    engMetro.tick(0.1, { x: 0, y: 0 });
+  }
+  assert.equal(sm.mode, 'interior', 'Player should arrive inside Oceanario after Metro + last-mile walk');
+  assert.equal(sm.currentVenueId, oceanario.id);
+  assert.ok(sm.stats.metroRides >= 1, 'Expected at least 1 Metro ride during public transport journey');
+
+  // 4) Option 2: Go there by public transport via Carris Tram 15E along Tagus Waterfront (Cais do Sodre -> Torre de Belem)
+  const engTram = new MemoriesGameEngine();
+  const stram = engTram.getState();
+  stram.player.x = 736;
+  stram.player.y = 996;
+  const belem = findEnterableVenueById('belem-torre-15e');
+  const surfJourney = engTram.travelByPublicTransport(belem.spawnOutside.x, belem.spawnOutside.y, {
+    finalAction: { type: 'enterVenue', id: belem.id },
+    buildPathFn: buildOverworldPath,
+    label: belem.name
+  });
+  assert.equal(surfJourney.ok, true);
+  assert.equal(surfJourney.transitMode, 'surface');
+  for (let i = 0; i < 800 && stram.currentVenueId !== belem.id; i += 1) {
+    engTram.tick(0.1, { x: 0, y: 0 });
+  }
+  assert.equal(stram.mode, 'interior', 'Player should arrive inside Torre de Belem after Tram 15E + last-mile walk');
+  assert.equal(stram.currentVenueId, belem.id);
+  assert.ok(stram.stats.tramRides >= 1, 'Expected Tram 15E ride during Belem public transport journey');
 });
 
 test('compliance check: no emojis, no license mentions, and no prohibited internal naming', () => {

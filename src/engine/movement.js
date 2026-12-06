@@ -303,6 +303,14 @@ class _Mixin {
             vehicle.x = vehicle.targetX;
             vehicle.y = vehicle.targetY;
           }
+          if (this.state.ridingVehicleId === vehicle.id && this.state.autoTransit?.mode === 'surface') {
+            const targetStop = getStopById(this.state.autoTransit.alightStopId);
+            if (targetStop && distance(vehicle.x, vehicle.y, targetStop.x, targetStop.y) <= 42) {
+              vehicle.currentStopId = targetStop.stopId;
+              vehicle.currentStopName = targetStop.stopName;
+              this.disembarkTransit();
+            }
+          }
         }
       }
       return;
@@ -349,7 +357,11 @@ class _Mixin {
           vehicle.currentStopName = targetWp.stopName;
           vehicle.dwellRemaining = line.dwellSeconds;
 
-          if (this.state.ridingVehicleId === vehicle.id && this.state.alightAtNextStop) {
+          if (
+            this.state.ridingVehicleId === vehicle.id &&
+            (this.state.alightAtNextStop ||
+              (this.state.autoTransit?.mode === 'surface' && this.state.autoTransit.alightStopId === targetWp.stopId))
+          ) {
             this.disembarkTransit();
           }
         }
@@ -864,6 +876,7 @@ class _Mixin {
       if (this.state.seatedBenchId) {
         this.standUpFromRiversideBench({ silent: true });
       }
+      this.state.autoTransit = null;
       player.walkTarget = null;
       player.walkQueue = [];
       if (this.state.mode === 'overworld') {
@@ -1156,7 +1169,15 @@ class _Mixin {
     if (action.type === 'enterVenue') {
       this.enterVenue(action.id);
     } else if (action.type === 'openMetro') {
-      this.openMetroStation(action.id);
+      this.openMetroStation(action.id, { lineId: action.lineId || null });
+    } else if (action.type === 'boardAutoSurface') {
+      const res = this.boardTransitAtStop(action.stopId, {
+        waitIfApproaching: true,
+        towardStopId: action.alightStopId || null
+      });
+      if (!res.ok) {
+        this.state.autoTransit = null;
+      }
     } else if (action.type === 'boardStop') {
       this.boardTransitAtStop(action.id, { waitIfApproaching: true });
     } else if (action.type === 'restBench') {

@@ -72,10 +72,76 @@ const canvas = document.getElementById('lisboa-canvas');
 const renderer = new LisboaCanvasRenderer(canvas);
 const soundEngine = new LisboaSoundEngine();
 const osmMapWidget = new LisboaOsmMapWidget({
-  onSelectPlace: (pin) => {
+  onSelectPlace: (pin, travelMode = 'walk') => {
+    let targetX = pin.targetX;
+    let targetY = pin.targetY;
+    let lookAtX = null;
+    let lookAtY = null;
+    let finalAction = pin.finalAction || null;
+    let destName = pin.label || 'selected map point';
+
+    if (pin.type === 'metro' && pin.station && pin.station.spawnOutside) {
+      targetX = pin.station.spawnOutside.x;
+      targetY = pin.station.spawnOutside.y;
+      lookAtX = pin.station.doorX;
+      lookAtY = pin.station.doorY;
+      finalAction = { type: 'openMetro', id: pin.station.id };
+      destName = pin.station.name;
+    } else if (pin.type === 'santa-justa') {
+      targetX = SANTA_JUSTA_LIFT.spawnOutside.x;
+      targetY = SANTA_JUSTA_LIFT.spawnOutside.y;
+      lookAtX = SANTA_JUSTA_LIFT.doorX;
+      lookAtY = SANTA_JUSTA_LIFT.doorY;
+      finalAction = { type: 'openSantaJusta' };
+      destName = 'Elevador de Santa Justa (1902)';
+    } else if (pin.venue && pin.venue.spawnOutside) {
+      targetX = pin.venue.spawnOutside.x;
+      targetY = pin.venue.spawnOutside.y;
+      lookAtX = pin.venue.doorX;
+      lookAtY = pin.venue.doorY;
+      finalAction = { type: 'enterVenue', id: pin.venue.id };
+      destName = pin.venue.name;
+    }
+
+    if (!Number.isFinite(targetX) || !Number.isFinite(targetY)) return;
+
+    // Option 3: Jump / teleport directly to the chosen location
+    if (travelMode === 'teleport') {
+      const res = engine.teleportToLocation(targetX, targetY, {
+        lookAtX,
+        lookAtY,
+        label: destName
+      });
+      if (res.ok) {
+        soundEngine.playEffect('metro-chime');
+        setStatusBanner(engine.getState().statusMessage);
+      } else if (res.error) {
+        setStatusBanner(res.error, true);
+      }
+      refreshUi(true);
+      return;
+    }
+
+    // Option 2: Go there by public transport (Metro 4-line network + Carris trams/buses + last-mile walk)
+    if (travelMode === 'transit') {
+      const res = engine.travelByPublicTransport(targetX, targetY, {
+        finalAction,
+        buildPathFn: buildOverworldPath,
+        label: destName
+      });
+      if (res.ok) {
+        setStatusBanner(engine.getState().statusMessage);
+      } else if (res.error) {
+        setStatusBanner(res.error, true);
+      }
+      refreshUi(true);
+      return;
+    }
+
+    // Option 1: Walk there along obstacle-free Lisboa sidewalks
     const st = engine.getState();
     if (st.ridingVehicleId || st.ridingFunicularId) {
-      setStatusBanner('Step off transit before navigating via the Lisboa map.', true);
+      setStatusBanner('Step off transit before walking via the Lisboa map, or pick Jump / teleport.', true);
       return;
     }
     if (st.mode === 'interior') engine.exitVenue();
@@ -83,38 +149,11 @@ const osmMapWidget = new LisboaOsmMapWidget({
     else if (st.mode === 'metro' && st.metro.phase !== 'riding' && st.metro.phase !== 'transferring') {
       engine.exitMetroStation({ immediate: true });
     }
+    engine.getState().autoTransit = null;
     const cur = engine.getState();
-    if (pin.type === 'metro' && pin.station && pin.station.spawnOutside) {
-      const path = buildOverworldPath(
-        cur.player.x,
-        cur.player.y,
-        pin.station.spawnOutside.x,
-        pin.station.spawnOutside.y,
-        { type: 'openMetro', id: pin.station.id }
-      );
-      engine.setWalkPath(path);
-      setStatusBanner(`Routing via Lisboa streets to ${pin.station.name}...`);
-    } else if (pin.type === 'santa-justa') {
-      const path = buildOverworldPath(
-        cur.player.x,
-        cur.player.y,
-        SANTA_JUSTA_LIFT.spawnOutside.x,
-        SANTA_JUSTA_LIFT.spawnOutside.y,
-        { type: 'openSantaJusta' }
-      );
-      engine.setWalkPath(path);
-      setStatusBanner('Routing via Lisboa streets to Elevador de Santa Justa (1902)...');
-    } else if (pin.venue && pin.venue.spawnOutside) {
-      const path = buildOverworldPath(
-        cur.player.x,
-        cur.player.y,
-        pin.venue.spawnOutside.x,
-        pin.venue.spawnOutside.y,
-        { type: 'enterVenue', id: pin.venue.id }
-      );
-      engine.setWalkPath(path);
-      setStatusBanner(`Routing via Lisboa streets to ${pin.venue.name}...`);
-    }
+    const path = buildOverworldPath(cur.player.x, cur.player.y, targetX, targetY, finalAction);
+    engine.setWalkPath(path);
+    setStatusBanner(`Walking via Lisboa streets to ${destName}...`);
     refreshUi(true);
   }
 });
@@ -1791,7 +1830,7 @@ function renderLists(state) {
       <div id="lisboa-osm-map-mount" aria-label="Interactive OpenStreetMap of Lisboa"></div>
       <div class="city-map-legend">
         <span><strong>Here:</strong> ${escapeHtml(getLisboaZoneShortName(curZone))}</span>
-        <span>Zoom (+/- or scroll), drag to pan, click any station or landmark pin</span>
+        <span>Zoom (+/- or scroll), drag to pan, click any point or pin for Walk / Public Transport / Teleport</span>
       </div>
     </div>
   `);

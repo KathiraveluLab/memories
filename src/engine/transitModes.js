@@ -57,7 +57,7 @@ import {
   getNeighborhoodForX
 } from '../data.js';
 import {
-  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
+  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
 } from './constants.js';
 
 class _Mixin {
@@ -591,8 +591,31 @@ class _Mixin {
       return;
     }
 
-    // Platform idle state: gently keep train docked at center
+    // Platform idle state: gently keep train docked at center (or advance active autoTransit journey!)
     m.trainX = 380;
+    if (m.phase === 'platform' && this.state.autoTransit?.mode === 'metro') {
+      const auto = this.state.autoTransit;
+      if (m.stationId === auto.destStationId || auto.legIndex >= (auto.legs?.length || 0)) {
+        this.exitMetroStation();
+      } else {
+        const leg = auto.legs[auto.legIndex];
+        if (m.activeLineId !== leg.lineId) {
+          const xfer = this.transferMetroLine(leg.lineId);
+          if (!xfer.ok) {
+            this.state.autoTransit = null;
+            this.exitMetroStation();
+          }
+        } else {
+          const ride = this.rideMetro(m.stationId, leg.toStationId);
+          if (ride.ok) {
+            auto.legIndex += 1;
+          } else {
+            this.state.autoTransit = null;
+            this.exitMetroStation();
+          }
+        }
+      }
+    }
   }
 
 
@@ -1060,6 +1083,20 @@ class _Mixin {
       player.facing = 'down';
       this.updateNeighborhoodTracking();
       this.state.statusMessage = 'Returned to Lisboa sidewalks.';
+    }
+    if (this.state.autoTransit?.mode === 'metro') {
+      const auto = this.state.autoTransit;
+      this.state.autoTransit = null;
+      const isTargetThisMetro = auto.finalAction?.type === 'openMetro' && auto.finalAction.id === station?.id;
+      if (!isTargetThisMetro && (Math.hypot(player.x - auto.targetX, player.y - auto.targetY) > 16 || auto.finalAction)) {
+        const walkPath = auto.buildPathFn
+          ? auto.buildPathFn(player.x, player.y, auto.targetX, auto.targetY, auto.finalAction)
+          : [{ x: auto.targetX, y: auto.targetY, onArriveAction: auto.finalAction }];
+        this.setWalkPath(walkPath);
+        this.state.statusMessage = `Emerged from ${station ? station.name : 'Metro'} and walking final block to ${auto.label || 'your destination'}...`;
+      } else if (isTargetThisMetro) {
+        this.state.statusMessage = `Arrived by Metropolitano de Lisboa at ${station.name}!`;
+      }
     }
     return { ok: true, station, district, state: this.state };
   }
@@ -1552,7 +1589,7 @@ class _Mixin {
   }
 
 
-  boardTransitAtStop(stopId, { waitIfApproaching = true } = {}) {
+  boardTransitAtStop(stopId, { waitIfApproaching = true, towardStopId = null } = {}) {
     if (this.state.mode !== 'overworld') {
       return { ok: false, error: 'Step outside onto the street before boarding transit.' };
     }
@@ -1622,6 +1659,13 @@ class _Mixin {
     this.state.player.y = vehicle.y;
     this.state.player.overworldX = vehicle.x;
     this.state.player.overworldY = vehicle.y;
+    if (towardStopId && line.loopType !== 'cycle') {
+      const destStop = getStopById(towardStopId);
+      if (destStop && destStop.lineId === line.id && destStop.waypointIndex !== vehicle.waypointIndex) {
+        vehicle.direction = destStop.waypointIndex > vehicle.waypointIndex ? 1 : -1;
+        vehicle.nextStopName = findUpcomingStopName(line, vehicle.waypointIndex, vehicle.direction);
+      }
+    }
     vehicle.dwellRemaining = Math.min(vehicle.dwellRemaining, 1.0);
 
     recordPhrase(this.state, line.phrase, line.name);
@@ -1664,6 +1708,17 @@ class _Mixin {
 
       this.state.statusMessage = `Stepped off ${line.name} onto the sidewalk at ${stop ? stop.stopName : 'stop'}.`;
       recordLog(this.state, 'transit', `Alighted from ${line.name} at ${stop ? stop.stopName : 'stop'}.`);
+      if (this.state.autoTransit?.mode === 'surface') {
+        const auto = this.state.autoTransit;
+        this.state.autoTransit = null;
+        if (Math.hypot(this.state.player.x - auto.targetX, this.state.player.y - auto.targetY) > 16 || auto.finalAction) {
+          const walkPath = auto.buildPathFn
+            ? auto.buildPathFn(this.state.player.x, this.state.player.y, auto.targetX, auto.targetY, auto.finalAction)
+            : [{ x: auto.targetX, y: auto.targetY, onArriveAction: auto.finalAction }];
+          this.setWalkPath(walkPath);
+          this.state.statusMessage = `Stepped off ${line.name} at ${stop ? stop.stopName : 'stop'} and walking final stretch to ${auto.label || 'your destination'}...`;
+        }
+      }
       return { ok: true, alighted: true, stop, state: this.state };
     }
 
@@ -1823,6 +1878,236 @@ class _Mixin {
       this.state.statusMessage = `Stepped off ${fun.shortName} at ${dest.name} (Elevation ${this.state.elevationMeters}m).`;
     }
     return { ok: true, funicular: fun, state: this.state };
+  }
+
+  /**
+   * Option 3 on Lisboa Map: Instantaneously jump / teleport onto a valid sidewalk at (targetX, targetY),
+   * exiting any active venue, Metro station, lift, ferry, or vehicle cleanly first.
+   */
+  teleportToLocation(targetX, targetY, { lookAtX = null, lookAtY = null, label = '' } = {}) {
+    if (!Number.isFinite(targetX) || !Number.isFinite(targetY)) {
+      return { ok: false, error: 'Invalid map coordinates for teleport.' };
+    }
+    if (this.state.ridingVehicleId) {
+      this.state.ridingVehicleId = null;
+      this.state.alightAtNextStop = false;
+    }
+    if (this.state.ridingFunicularId) {
+      this.state.ridingFunicularId = null;
+      this.state.ridingFunicularCarIndex = 0;
+      this.state.ridingFunicularTargetEnd = null;
+    }
+    if (this.state.seatedBenchId) {
+      this.standUpFromRiversideBench({ silent: true });
+    }
+    if (this.state.mode === 'interior') {
+      this.exitVenue();
+    } else if (this.state.mode === 'santa-justa') {
+      this.completeSantaJustaExit({ forceOverworld: true });
+    } else if (this.state.mode === 'metro') {
+      const curSt = getMetroStationById(this.state.metro.stationId);
+      this.completeMetroExitToStreet(curSt, { forceOverworld: true });
+    } else if (this.state.mode === 'ferry') {
+      this.exitFerryTerminal();
+    } else if (this.state.mode === 'city-district') {
+      this.state.mode = 'overworld';
+      this.state.cityDistrictId = null;
+    }
+
+    this.state.autoTransit = null;
+    this.state.seatedDining = null;
+    this.state.indoorActivity = null;
+    this.state.activeMetroStationId = null;
+    this.doorEntryCooldown = 0.55;
+
+    const safe = nudgeToValidOverworldPosition(targetX, targetY);
+    const player = this.state.player;
+    player.x = safe.x;
+    player.y = safe.y;
+    player.overworldX = safe.x;
+    player.overworldY = safe.y;
+    player.walkTarget = null;
+    player.walkQueue = [];
+    player.isMoving = false;
+
+    if (Number.isFinite(lookAtX) && Number.isFinite(lookAtY) && Math.hypot(lookAtX - safe.x, lookAtY - safe.y) > 2) {
+      const dx = lookAtX - safe.x;
+      const dy = lookAtY - safe.y;
+      this.state.cameraYaw = Math.atan2(dy, dx);
+      player.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    } else {
+      player.facing = 'up';
+      this.state.cameraYaw = -Math.PI * 0.5;
+    }
+    this.state.cameraPitch = 0.03;
+    this.updateNeighborhoodTracking();
+
+    const destLabel = label || this.state.currentNeighborhoodName || 'selected map location';
+    this.state.statusMessage = `Teleported directly to ${destLabel} (${this.state.currentNeighborhoodName}, Elev ${this.state.elevationMeters}m).`;
+    recordLog(this.state, 'map', `Jumped via map to ${destLabel}.`);
+    return { ok: true, x: safe.x, y: safe.y, state: this.state };
+  }
+
+  /**
+   * Option 2 on Lisboa Map: Automated multi-modal Public Transport journey (Metropolitano de Lisboa
+   * 4-line network with free Correspondencia transfers, or direct Carris Tram/Bus surface routes)
+   * followed by last-mile sidewalk navigation to (targetX, targetY).
+   */
+  travelByPublicTransport(targetX, targetY, { finalAction = null, buildPathFn = null, label = '' } = {}) {
+    if (!Number.isFinite(targetX) || !Number.isFinite(targetY)) {
+      return { ok: false, error: 'Invalid destination coordinates.' };
+    }
+    if (this.state.ridingVehicleId || this.state.ridingFunicularId) {
+      return { ok: false, error: 'Wait until you step off your current tram, bus, or funicular before starting a new route.' };
+    }
+    if (this.state.seatedBenchId) {
+      this.standUpFromRiversideBench({ silent: true });
+    }
+    if (this.state.mode === 'interior') {
+      this.exitVenue();
+    } else if (this.state.mode === 'santa-justa') {
+      this.completeSantaJustaExit({ forceOverworld: true });
+    } else if (this.state.mode === 'ferry') {
+      this.exitFerryTerminal();
+    } else if (this.state.mode === 'metro' && (this.state.metro.phase === 'riding' || this.state.metro.phase === 'transferring')) {
+      return { ok: false, error: 'Wait until your current Metro ride completes.' };
+    } else if (this.state.mode === 'metro') {
+      const curSt = getMetroStationById(this.state.metro.stationId);
+      this.completeMetroExitToStreet(curSt, { forceOverworld: true });
+    }
+
+    const px = this.state.player.x;
+    const py = this.state.player.y;
+    const safeGoal = nudgeToValidOverworldPosition(targetX, targetY);
+    const makePath = (sx, sy, gx, gy, act) =>
+      buildPathFn ? buildPathFn(sx, sy, gx, gy, act) : [{ x: gx, y: gy, onArriveAction: act }];
+
+    // If destination is already right next door (< 340px), walking directly is faster than descending into transit!
+    if (Math.hypot(safeGoal.x - px, safeGoal.y - py) < 340) {
+      this.state.autoTransit = null;
+      this.setWalkPath(makePath(px, py, safeGoal.x, safeGoal.y, finalAction));
+      this.state.statusMessage = `${label || 'Destination'} is right nearby; walking directly along the sidewalk.`;
+      return { ok: true, transitMode: 'walk-nearby', state: this.state };
+    }
+
+    // 1. Find nearest origin & destination Metropolitano de Lisboa stations
+    let originMetro = null;
+    let originMetroDist = Infinity;
+    let destMetro = null;
+    let destMetroDist = Infinity;
+    for (const st of ALL_METRO_STATIONS) {
+      if (!st.spawnOutside) continue;
+      const dOrig = Math.hypot(st.spawnOutside.x - px, st.spawnOutside.y - py);
+      if (dOrig < originMetroDist) {
+        originMetroDist = dOrig;
+        originMetro = st;
+      }
+      if (finalAction?.type === 'openMetro' && finalAction.id === st.id) {
+        destMetro = st;
+        destMetroDist = 0;
+      } else {
+        const dDest = Math.hypot(st.spawnOutside.x - safeGoal.x, st.spawnOutside.y - safeGoal.y);
+        if (dDest < destMetroDist) {
+          destMetroDist = dDest;
+          destMetro = st;
+        }
+      }
+    }
+
+    // 2. Check if a single direct Carris Tram or Bus line serves this corridor better (e.g. Belem <-> Cais do Sodre on 15E, or Bairro Alto <-> Alfama on 28E)
+    let bestSurface = null;
+    let bestSurfaceScore = Infinity;
+    for (const line of TRANSIT_LINES) {
+      const lineStops = ALL_STOPS.filter((s) => s.lineId === line.id);
+      if (lineStops.length < 2) continue;
+      let nearStart = null;
+      let dStart = Infinity;
+      let nearEnd = null;
+      let dEnd = Infinity;
+      for (const s of lineStops) {
+        const ds = Math.hypot(s.platformX - px, s.platformY - py);
+        if (ds < dStart) {
+          dStart = ds;
+          nearStart = s;
+        }
+        const de = Math.hypot(s.platformX - safeGoal.x, s.platformY - safeGoal.y);
+        if (de < dEnd) {
+          dEnd = de;
+          nearEnd = s;
+        }
+      }
+      if (nearStart && nearEnd && nearStart.stopId !== nearEnd.stopId && dStart + dEnd < bestSurfaceScore) {
+        bestSurfaceScore = dStart + dEnd;
+        bestSurface = { line, originStop: nearStart, destStop: nearEnd, walkDist: dStart + dEnd };
+      }
+    }
+
+    const canUseMetro = originMetro && destMetro && originMetro.id !== destMetro.id && this.state.euros >= METRO_LINE.fareEur;
+    const preferSurface =
+      bestSurface &&
+      this.state.euros >= bestSurface.line.fareEur &&
+      (!canUseMetro || bestSurface.walkDist + 180 < originMetroDist + destMetroDist);
+
+    if (preferSurface) {
+      this.state.autoTransit = {
+        mode: 'surface',
+        lineId: bestSurface.line.id,
+        originStopId: bestSurface.originStop.stopId,
+        alightStopId: bestSurface.destStop.stopId,
+        targetX: safeGoal.x,
+        targetY: safeGoal.y,
+        finalAction,
+        buildPathFn,
+        label
+      };
+      const pathToStop = makePath(px, py, bestSurface.originStop.platformX, bestSurface.originStop.platformY, {
+        type: 'boardAutoSurface',
+        stopId: bestSurface.originStop.stopId,
+        alightStopId: bestSurface.destStop.stopId
+      });
+      this.setWalkPath(pathToStop);
+      this.state.statusMessage = `Public Transport to ${label || 'destination'}: Walking to ${bestSurface.originStop.stopName} to catch ${bestSurface.line.name} -> ${bestSurface.destStop.stopName}.`;
+      recordLog(this.state, 'transit', `Started public transit route via ${bestSurface.line.name} to ${label || bestSurface.destStop.stopName}.`);
+      return { ok: true, transitMode: 'surface', line: bestSurface.line, originStop: bestSurface.originStop, destStop: bestSurface.destStop, state: this.state };
+    }
+
+    if (canUseMetro) {
+      const route = computeMetroNetworkRoute(originMetro.id, destMetro.id);
+      const firstLineId = route.legs[0]?.lineId || getStationLineIds(originMetro)[0];
+      this.state.autoTransit = {
+        mode: 'metro',
+        originStationId: originMetro.id,
+        destStationId: destMetro.id,
+        legs: route.legs,
+        legIndex: 0,
+        targetX: safeGoal.x,
+        targetY: safeGoal.y,
+        finalAction,
+        buildPathFn,
+        label
+      };
+      const pathToMetro = makePath(px, py, originMetro.spawnOutside.x, originMetro.spawnOutside.y, {
+        type: 'openMetro',
+        id: originMetro.id,
+        lineId: firstLineId
+      });
+      this.setWalkPath(pathToMetro);
+      const lineSummary = route.linesUsed.map((l) => l.name).join(' -> ');
+      this.state.statusMessage = `Public Transport to ${label || destMetro.name}: Walking to ${originMetro.name}, riding ${lineSummary} to ${destMetro.name} (${route.hopCount} ${route.hopCount === 1 ? 'stop' : 'stops'}).`;
+      recordLog(this.state, 'metro', `Started Metro journey: ${originMetro.name} -> ${destMetro.name} (${lineSummary}).`);
+      return { ok: true, transitMode: 'metro', originMetro, destMetro, route, state: this.state };
+    }
+
+    if (this.state.euros < METRO_LINE.fareEur) {
+      const msg = `Need ${METRO_LINE.fareEur.toFixed(2)} EUR for public transport (you have ${this.state.euros.toFixed(2)} EUR). Choose Walk or Rest Overnight for a fresh stipend.`;
+      this.state.statusMessage = msg;
+      return { ok: false, error: msg, state: this.state };
+    }
+
+    // Fallback when already right beside the closest transit stop: walk final stretch
+    this.setWalkPath(makePath(px, py, safeGoal.x, safeGoal.y, finalAction));
+    this.state.statusMessage = `Closest transit stop already reached; walking final block to ${label || 'destination'}.`;
+    return { ok: true, transitMode: 'walk-last-mile', state: this.state };
   }
 
 }
