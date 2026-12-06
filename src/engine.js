@@ -2,7 +2,16 @@
 export * from './engine/constants.js';
 
 import { isBairroAltoPartyTime, getMonthInfo } from './data.js';
-import { createInitialState, clamp, getDayPhase, formatClock, computeFunicularCarPose, recordLog } from './engine/constants.js';
+import {
+  createInitialState,
+  clamp,
+  distance,
+  CITY_AVENUE_WALK_DURATION,
+  getDayPhase,
+  formatClock,
+  computeFunicularCarPose,
+  recordLog
+} from './engine/constants.js';
 import { multiplayerSyncMethods } from './engine/multiplayerSync.js';
 import { movementMethods } from './engine/movement.js';
 import { transitModeMethods } from './engine/transitModes.js';

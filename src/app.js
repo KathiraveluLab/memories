@@ -195,6 +195,18 @@ function pickTimeOfDayGreeting(minutesOfDay) {
   return 'Boa noite!';
 }
 
+function flushPendingSpokenDialogue() {
+  const st = engine.getState();
+  if (st.spokenDialogue && st.spokenDialogue.seq > lastSpokenDialogueSeq) {
+    lastSpokenDialogueSeq = st.spokenDialogue.seq;
+    lastSpokenPlayerEmote = st.player.emoteText || '';
+    ensureAudioUnlocked();
+    soundEngine.speakConversation(st.spokenDialogue.turns);
+    return true;
+  }
+  return false;
+}
+
 function performPlayerSpokenGreeting() {
   const st = engine.getState();
   soundEngine.unlock();
@@ -1631,7 +1643,7 @@ function renderActiveContextPanel(state) {
         </div>
         <button type="button" class="btn btn-secondary btn-sm" data-venue-action="exit">Step Outside</button>
       </div>
-      <div class="context-quote">[AUDIO PT-PT] Speak in Portuguese with ${escapeHtml(venue.proprietor)} at the counter [E]</div>
+      <div class="context-quote">[AUDIO PT-PT] Click Order, Buy, or Chat below to speak in Portuguese with ${escapeHtml(venue.proprietor)}</div>
       ${fadoBarHtml}
       <div class="phrase-callout">
         <span class="pt">${escapeHtml(venue.phrase.pt)}</span>
@@ -2788,7 +2800,9 @@ window.addEventListener('keydown', (event) => {
   }
   if (event.code === 'KeyT') {
     if (!event.repeat) {
+      ensureAudioUnlocked();
       const res = engine.triggerSharedToast();
+      flushPendingSpokenDialogue();
       mpClient.syncState(engine.getNetworkSnapshot(), { force: true });
       if (res?.toast) {
         setStatusBanner(res.toast.text);
@@ -2810,8 +2824,9 @@ window.addEventListener('keydown', (event) => {
   }
   if (event.code === 'KeyE' || event.code === 'Space') {
     if (!event.repeat) {
-      soundEngine.unlock();
+      ensureAudioUnlocked();
       const res = engine.triggerNearbyInteraction();
+      flushPendingSpokenDialogue();
       if (res && res.ok && res.soundEffect) {
         soundEngine.playEffect(res.soundEffect);
       } else if (res && res.ok && res.feedback) {
@@ -2824,10 +2839,11 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (event.code === 'Digit1' || event.code === 'Digit2') {
-    soundEngine.unlock();
+    ensureAudioUnlocked();
     if (!event.repeat && engine.getState().mode === 'ferry' && engine.getState().ferry.phase === 'terminal') {
       const idx = event.code === 'Digit1' ? 0 : 1;
       const res = engine.purchaseActiveSouthBankItemByIndex(idx);
+      flushPendingSpokenDialogue();
       if (res && res.ok) {
         soundEngine.playEffect('register');
       } else if (res && !res.ok && res.error) {
@@ -2841,6 +2857,7 @@ window.addEventListener('keydown', (event) => {
       const nearbyCheck = engine.getNearbyInteraction();
       if (engine.getState().mode === 'city-district' || nearbyCheck?.type === 'city-district-spot') {
         const res = engine.purchaseActiveCityDistrictItemByIndex(idx);
+        flushPendingSpokenDialogue();
         if (res && res.ok) {
           soundEngine.playEffect('register');
         } else if (res && !res.ok && res.error) {
@@ -3083,7 +3100,7 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 });
 
 dom.activeContextPanel.addEventListener('click', (event) => {
-  soundEngine.unlock();
+  ensureAudioUnlocked();
   if (event.target.closest('[data-disembark-funicular]')) {
     engine.disembarkFunicular();
     refreshUi(true);
@@ -3106,6 +3123,7 @@ dom.activeContextPanel.addEventListener('click', (event) => {
   const castanhaBtn = event.target.closest('[data-buy-castanha]');
   if (castanhaBtn) {
     const res = engine.buyCastanhaCone(castanhaBtn.dataset.buyCastanha);
+    flushPendingSpokenDialogue();
     if (res.ok) soundEngine.playEffect('register');
     if (!res.ok && res.error) setStatusBanner(res.error, true);
     refreshUi(true);
@@ -3114,6 +3132,7 @@ dom.activeContextPanel.addEventListener('click', (event) => {
   const sbVisitBtn = event.target.closest('[data-sb-visit]');
   if (sbVisitBtn) {
     const res = engine.interactWithSouthBankSpot(sbVisitBtn.dataset.sbVisit);
+    flushPendingSpokenDialogue();
     if (!res.ok && res.error) setStatusBanner(res.error, true);
     refreshUi(true);
     return;
@@ -3122,6 +3141,7 @@ dom.activeContextPanel.addEventListener('click', (event) => {
   if (sbBuyBtn) {
     const [spotId, itemId] = sbBuyBtn.dataset.sbBuy.split('|');
     const res = engine.purchaseSouthBankItem(spotId, itemId);
+    flushPendingSpokenDialogue();
     if (res.ok) soundEngine.playEffect('register');
     if (!res.ok && res.error) setStatusBanner(res.error, true);
     refreshUi(true);
@@ -3154,6 +3174,7 @@ dom.activeContextPanel.addEventListener('click', (event) => {
   const cdVisitBtn = event.target.closest('[data-cd-visit]');
   if (cdVisitBtn) {
     const res = engine.interactWithCityDistrictSpot(cdVisitBtn.dataset.cdVisit);
+    flushPendingSpokenDialogue();
     if (!res.ok && res.error) setStatusBanner(res.error, true);
     refreshUi(true);
     return;
@@ -3162,6 +3183,7 @@ dom.activeContextPanel.addEventListener('click', (event) => {
   if (cdBuyBtn) {
     const [spotId, itemId] = cdBuyBtn.dataset.cdBuy.split('|');
     const res = engine.purchaseCityDistrictItem(spotId, itemId);
+    flushPendingSpokenDialogue();
     if (res.ok) soundEngine.playEffect('register');
     if (!res.ok && res.error) setStatusBanner(res.error, true);
     refreshUi(true);
@@ -3238,6 +3260,7 @@ dom.activeContextPanel.addEventListener('click', (event) => {
   const buyBtn = event.target.closest('[data-buy-item]');
   if (buyBtn) {
     const res = engine.purchaseVenueItem(buyBtn.dataset.buyItem);
+    flushPendingSpokenDialogue();
     if (res.ok) soundEngine.playEffect('register');
     if (!res.ok && res.error) setStatusBanner(res.error, true);
     refreshUi(true);
@@ -3245,7 +3268,7 @@ dom.activeContextPanel.addEventListener('click', (event) => {
   }
   const venueBtn = event.target.closest('[data-venue-action]');
   if (venueBtn) {
-    soundEngine.unlock();
+    ensureAudioUnlocked();
     const act = venueBtn.dataset.venueAction;
     if (act === 'exit') engine.exitVenue();
     else if (act === 'talk') engine.talkToProprietor();
@@ -3259,6 +3282,7 @@ dom.activeContextPanel.addEventListener('click', (event) => {
     } else if (act === 'cathedral-bell') {
       engine.triggerCathedralChime();
     }
+    flushPendingSpokenDialogue();
     refreshUi(true);
     return;
   }
@@ -3791,11 +3815,18 @@ function frame(now) {
     uiTimer = 0;
     refreshUi(false);
   }
+}
 
-  window.requestAnimationFrame(frame);
+function scheduleNextFrame(now) {
+  try {
+    frame(now);
+  } catch (err) {
+    console.error('Frame error:', err);
+  }
+  window.requestAnimationFrame(scheduleNextFrame);
 }
 
 refreshUi(true);
 mpClient.connect();
-window.requestAnimationFrame(frame);
+window.requestAnimationFrame(scheduleNextFrame);
 

@@ -199,9 +199,10 @@ export function hashSpeakerVoiceSeed(nameOrId = '') {
   const s = String(nameOrId || 'Lisboa');
   let h = 7;
   for (let i = 0; i < s.length; i += 1) {
-    h = (h * 31 + s.charCodeAt(i)) % 997;
+    h = (h * 31 + s.charCodeAt(i)) % 499;
   }
-  return Math.max(3, h);
+  // Always return an even seed >= 4 so host voices alternate cleanly against the player's odd seed (1)
+  return Math.max(4, h * 2);
 }
 
 export function toSpokenPortugueseItemName(rawName = '') {

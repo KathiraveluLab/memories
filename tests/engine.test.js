@@ -2711,6 +2711,11 @@ test('spoken Portuguese greetings without typed speech bubbles and randomized wa
   spokenUtterances.length = 0;
   const orderGalao = engine.purchaseVenueItem('item-galao-bolo');
   assert.equal(orderGalao.ok, true);
+  // Regression guard: ticking engine while seatedDining is active must never throw or freeze the frame loop!
+  for (let t = 0; t < 5; t += 1) {
+    engine.tick(0.05, { x: 0, y: 0 });
+  }
+  assert.equal(Boolean(state.seatedDining), true, 'Player should remain seated calmly while enjoying Galao');
   assert.equal(state.spokenDialogue?.turns.length, 3, 'Ordering an item should queue a 3-turn Portuguese dialogue (order -> serve -> Obrigado)');
 
   assert.equal(sound.speakConversation(state.spokenDialogue.turns), true);

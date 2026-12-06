@@ -219,6 +219,13 @@ export class LisboaSoundEngine {
       this.initGraph(ctx);
     }
     this.ensureFadoAudioElement();
+    const synth = this.getSpeechSynth();
+    try {
+      synth?.getVoices?.();
+      if (synth?.paused) synth.resume?.();
+    } catch {
+      // Ignore speechSynthesis warmup errors
+    }
     if (typeof this.ctx.resume === 'function' && this.ctx.state === 'suspended') {
       try {
         this.ctx.resume();
@@ -1509,6 +1516,9 @@ export class LisboaSoundEngine {
 
     if (synth && typeof synth.speak === 'function') {
       try {
+        if (synth.paused && typeof synth.resume === 'function') {
+          synth.resume();
+        }
         if (!priority && synth.speaking) return false;
         if (priority && cancelExisting && typeof synth.cancel === 'function') {
           synth.cancel();
@@ -1526,7 +1536,10 @@ export class LisboaSoundEngine {
         const ptVoices = voices.filter((v) => /^pt[-_]?PT/i.test(v.lang));
         const anyPtVoices = ptVoices.length > 0 ? ptVoices : voices.filter((v) => /^pt/i.test(v.lang));
         if (anyPtVoices.length > 0) {
-          utter.voice = anyPtVoices[seed % anyPtVoices.length];
+          // Prefer local OS voices when installed so playback works offline with zero network latency
+          const localPt = anyPtVoices.filter((v) => v.localService);
+          const pool = localPt.length > 0 ? localPt : anyPtVoices;
+          utter.voice = pool[seed % pool.length];
         }
         synth.speak(utter);
         if (!priority) this.lastAmbientSpeechAt = nowMs;
@@ -1583,6 +1596,26 @@ export class LisboaSoundEngine {
       synth?.cancel?.();
     } catch {
       // Ignore
+    }
+
+    const isNativeBrowserSynth =
+      typeof window !== 'undefined' && Boolean(window.speechSynthesis) && synth === window.speechSynthesis;
+    if (isNativeBrowserSynth) {
+      // Enqueue all conversation turns synchronously inside the active user click/key gesture
+      // so Chromium/Edge native FIFO speechSynthesis plays every turn without 'not-allowed' blocks!
+      let anySpoke = false;
+      for (const turn of validTurns) {
+        const text = String(turn.text || '').trim();
+        if (!text) continue;
+        const ok = this.speakPortuguese(text, {
+          priority: true,
+          voiceSeed: turn.voiceSeed ?? 0,
+          volume: turn.volume ?? 0.9,
+          cancelExisting: false
+        });
+        if (ok) anySpoke = true;
+      }
+      return anySpoke;
     }
 
     const playTurn = (idx) => {
