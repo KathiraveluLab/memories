@@ -14,14 +14,43 @@ import {
 export { computeSoundscapeProfile };
 
 export class LisboaSoundEngine {
-  constructor({ audioContextFactory = null, audioElementFactory = null, speechSynth = null } = {}) {
+  constructor({
+    audioContextFactory = null,
+    audioElementFactory = null,
+    speechAudioFactory = null,
+    speechSynth = null
+  } = {}) {
     this.audioContextFactory = audioContextFactory;
     this.audioElementFactory = audioElementFactory;
+    this.speechAudioFactory = speechAudioFactory;
     this.speechSynth = speechSynth;
     this.lastAmbientSpeechAt = 0;
     this.spokenHistory = [];
     this.dialogueTimer = null;
     this.dialogueSeq = 0;
+    this.speechAudioEl = null;
+    this.serverTtsUnavailable = false;
+    this.cachedPtPtVoices = [];
+    if (!this.speechSynth && typeof window !== 'undefined' && window.speechSynthesis) {
+      const refreshVoices = () => {
+        try {
+          const list = window.speechSynthesis.getVoices?.() || [];
+          this.cachedPtPtVoices = list.filter(
+            (v) =>
+              /^pt[-_]PT$/i.test(String(v.lang || '').trim()) ||
+              /Portuguese\s*\(\s*Portugal\s*\)|portugu[eê]s\s*\(\s*Portugal\s*\)/i.test(String(v.name || ''))
+          );
+        } catch {
+          // Ignore voice enumeration errors
+        }
+      };
+      refreshVoices();
+      try {
+        window.speechSynthesis.addEventListener?.('voiceschanged', refreshVoices);
+      } catch {
+        // Ignore
+      }
+    }
     this.ctx = null;
     this.muted = false;
     this.unlocked = false;
@@ -219,9 +248,17 @@ export class LisboaSoundEngine {
       this.initGraph(ctx);
     }
     this.ensureFadoAudioElement();
+    this.ensureSpeechAudioElement();
     const synth = this.getSpeechSynth();
     try {
-      synth?.getVoices?.();
+      const list = synth?.getVoices?.() || [];
+      if (!this.speechSynth && list.length > 0) {
+        this.cachedPtPtVoices = list.filter(
+          (v) =>
+            /^pt[-_]PT$/i.test(String(v.lang || '').trim()) ||
+            /Portuguese\s*\(\s*Portugal\s*\)|portugu[eê]s\s*\(\s*Portugal\s*\)/i.test(String(v.name || ''))
+        );
+      }
       if (synth?.paused) synth.resume?.();
     } catch {
       // Ignore speechSynthesis warmup errors
@@ -1006,6 +1043,7 @@ export class LisboaSoundEngine {
     this.muted = Boolean(muted);
     if (this.muted) {
       this.clearDialogueQueue();
+      this.stopSpeechAudioElement();
       const synth = this.getSpeechSynth();
       try {
         synth?.cancel?.();
@@ -1420,6 +1458,138 @@ export class LisboaSoundEngine {
     return null;
   }
 
+  ensureSpeechAudioElement() {
+    if (this.speechAudioEl) return this.speechAudioEl;
+    let el = null;
+    if (typeof this.speechAudioFactory === 'function') {
+      el = this.speechAudioFactory();
+    } else if (typeof Audio === 'function') {
+      el = new Audio();
+    }
+    if (!el) return null;
+    el.preload = 'auto';
+    el.loop = false;
+    try {
+      el.referrerPolicy = 'no-referrer';
+    } catch {
+      // Ignore if read-only in mock environment
+    }
+    this.speechAudioEl = el;
+    return el;
+  }
+
+  stopSpeechAudioElement() {
+    if (!this.speechAudioEl) return;
+    try {
+      this.speechAudioEl.onended = null;
+      this.speechAudioEl.onerror = null;
+      this.speechAudioEl.pause?.();
+    } catch {
+      // Ignore
+    }
+  }
+
+  getStrictEuropeanPortugueseVoices(synth) {
+    if (!synth) return [];
+    const list = synth.getVoices?.() || [];
+    if (this.speechSynth) {
+      // Custom/mock speechSynth injected in tests
+      const exact = list.filter((v) => /^pt[-_]?PT/i.test(String(v.lang || '').trim()));
+      return exact.length > 0 ? exact : list.filter((v) => /^pt/i.test(String(v.lang || '').trim()));
+    }
+    const livePtPt = list.filter(
+      (v) =>
+        /^pt[-_]PT$/i.test(String(v.lang || '').trim()) ||
+        /Portuguese\s*\(\s*Portugal\s*\)|portugu[eê]s\s*\(\s*Portugal\s*\)/i.test(String(v.name || ''))
+    );
+    if (livePtPt.length > 0) {
+      this.cachedPtPtVoices = livePtPt;
+      return livePtPt;
+    }
+    return this.cachedPtPtVoices || [];
+  }
+
+  speakViaPortugueseAudioStream(phrase, { voiceSeed = 0, volume = 0.9, onEnd = null } = {}) {
+    const el = this.ensureSpeechAudioElement();
+    if (!el || typeof el.play !== 'function') return false;
+
+    const encoded = encodeURIComponent(phrase.slice(0, 195));
+    const directGooglePtUrl = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=pt-PT&q=${encoded}`;
+    const canTryLocalApi =
+      !this.serverTtsUnavailable &&
+      typeof window !== 'undefined' &&
+      /^https?:$/i.test(window.location?.protocol || '');
+    const primaryUrl = canTryLocalApi ? `./api/tts?q=${encoded}` : directGooglePtUrl;
+
+    this.stopSpeechAudioElement();
+    try {
+      el.referrerPolicy = 'no-referrer';
+    } catch {
+      // Ignore
+    }
+    el.volume = this.muted ? 0 : clamp(volume, 0.1, 1.0);
+    // Subtle pitch-coupled rate shift so traveler (odd seed) and shopkeeper (even seed) have distinct voices!
+    const isTraveler = Math.abs(Math.round(Number(voiceSeed) || 0)) % 2 === 1;
+    const rate = isTraveler ? 0.96 : 1.04;
+    try {
+      if ('preservesPitch' in el) el.preservesPitch = false;
+      if ('mozPreservesPitch' in el) el.mozPreservesPitch = false;
+      if ('webkitPreservesPitch' in el) el.webkitPreservesPitch = false;
+      el.playbackRate = rate;
+    } catch {
+      // Ignore
+    }
+
+    let retriedDirect = false;
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      el.onended = null;
+      el.onerror = null;
+      if (typeof onEnd === 'function') onEnd();
+    };
+
+    el.onended = finish;
+    el.onerror = () => {
+      if (canTryLocalApi && !retriedDirect) {
+        retriedDirect = true;
+        this.serverTtsUnavailable = true;
+        el.src = directGooglePtUrl;
+        try {
+          el.playbackRate = rate;
+          const p2 = el.play();
+          if (p2 && typeof p2.catch === 'function') {
+            p2.catch(() => finish());
+          }
+          return;
+        } catch {
+          finish();
+          return;
+        }
+      }
+      finish();
+    };
+
+    el.src = primaryUrl;
+    try {
+      el.playbackRate = rate;
+      const p = el.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          if (canTryLocalApi && !retriedDirect) {
+            el.onerror?.();
+          } else {
+            finish();
+          }
+        });
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   clearDialogueQueue() {
     this.dialogueSeq += 1;
     if (this.dialogueTimer) {
@@ -1467,12 +1637,47 @@ export class LisboaSoundEngine {
       .replace(/\btradicao\b/gi, 'tradição')
       .replace(/\bseculos\b/gi, 'séculos')
       .replace(/\bhistoria\b/gi, 'história')
+      .replace(/\bhistorica\b/gi, 'histórica')
+      .replace(/\bhistorico\b/gi, 'histórico')
+      .replace(/\bhistoricos\b/gi, 'históricos')
+      .replace(/\bcronicas\b/gi, 'crónicas')
+      .replace(/\blindissimas\b/gi, 'lindíssimas')
+      .replace(/\bestacao\b/gi, 'estação')
+      .replace(/\bcalcada\b/gi, 'calçada')
+      .replace(/\beletrico\b/gi, 'elétrico')
+      .replace(/\bmusica\b/gi, 'música')
+      .replace(/\bmusico\b/gi, 'músico')
+      .replace(/\breune\b/gi, 'reúne')
+      .replace(/\bpecas\b/gi, 'peças')
+      .replace(/\bmemorias\b/gi, 'memórias')
+      .replace(/\bespecies\b/gi, 'espécies')
+      .replace(/\bcientificas\b/gi, 'científicas')
+      .replace(/\bexperiencias\b/gi, 'experiências')
+      .replace(/\bbotanico\b/gi, 'botânico')
+      .replace(/\bpolicromatica\b/gi, 'policromática')
+      .replace(/\bgeometrico\b/gi, 'geométrico')
+      .replace(/\bhamburguer\b/gi, 'hambúrguer')
+      .replace(/\balbum\b/gi, 'álbum')
+      .replace(/\bcalice\b/gi, 'cálice')
+      .replace(/\blatao\b/gi, 'latão')
+      .replace(/\bcolecao\b/gi, 'coleção')
+      .replace(/\blucia-lima\b/gi, 'lúcia-lima')
+      .replace(/\bPraca\b/g, 'Praça')
+      .replace(/\bCamoes\b/g, 'Camões')
+      .replace(/\bLuis\b/g, 'Luís')
+      .replace(/\bNacoes\b/g, 'Nações')
+      .replace(/\bSebastiao\b/g, 'Sebastião')
+      .replace(/\bApolonia\b/g, 'Apolónia')
+      .replace(/\bMarques\b/g, 'Marquês')
+      .replace(/\bSao\b/g, 'São')
+      .replace(/\bJeronimos\b/g, 'Jerónimos')
       .replace(/\bOceanario\b/gi, 'Oceanário')
       .replace(/\bBelem\b/g, 'Belém')
       .replace(/\bDao\b/g, 'Dão')
       .replace(/\ba Bras\b/gi, 'à Brás')
       .replace(/\ba Lagareiro\b/gi, 'à Lagareiro')
       .replace(/\ba Moda\b/gi, 'à Moda')
+      .replace(/\ba pe\b/gi, 'a pé')
       .replace(/\bSe de Lisboa\b/g, 'Sé de Lisboa');
     return s;
   }
@@ -1480,6 +1685,8 @@ export class LisboaSoundEngine {
   /**
    * Speak a Portuguese greeting, toast, or reply out loud (European Portuguese pt-PT)
    * without rendering typed text bubbles over characters' heads.
+   * Strictly uses ONLY genuine European Portuguese (pt-PT) voices or native pt-PT audio streams —
+   * NEVER allows English (en-US/en-GB) OS voices to mispronounce Portuguese!
    */
   speakPortuguese(
     rawText,
@@ -1496,9 +1703,11 @@ export class LisboaSoundEngine {
 
     if (priority && cancelExisting) {
       this.clearDialogueQueue();
+      this.stopSpeechAudioElement();
     }
 
     const synth = this.getSpeechSynth();
+    const ptPtVoices = this.getStrictEuropeanPortugueseVoices(synth);
     const UtterCtor =
       typeof SpeechSynthesisUtterance === 'function'
         ? SpeechSynthesisUtterance
@@ -1514,7 +1723,8 @@ export class LisboaSoundEngine {
     const pitch = clamp(0.88 + ((seed * 37) % 30) * 0.01, 0.85, 1.18);
     const rate = clamp(0.95 + ((seed * 19) % 14) * 0.008, 0.92, 1.06);
 
-    if (synth && typeof synth.speak === 'function') {
+    // Tier 1: Genuine European Portuguese (pt-PT) SpeechSynthesis voice (e.g. Edge Raquel/Duarte, macOS Joana, or test mock)
+    if (synth && typeof synth.speak === 'function' && (ptPtVoices.length > 0 || Boolean(this.speechSynth))) {
       try {
         if (synth.paused && typeof synth.resume === 'function') {
           synth.resume();
@@ -1532,22 +1742,33 @@ export class LisboaSoundEngine {
           utter.onend = onEnd;
           utter.onerror = onEnd;
         }
-        const voices = synth.getVoices?.() || [];
-        const ptVoices = voices.filter((v) => /^pt[-_]?PT/i.test(v.lang));
-        const anyPtVoices = ptVoices.length > 0 ? ptVoices : voices.filter((v) => /^pt/i.test(v.lang));
-        if (anyPtVoices.length > 0) {
-          // Prefer local OS voices when installed so playback works offline with zero network latency
-          const localPt = anyPtVoices.filter((v) => v.localService);
-          const pool = localPt.length > 0 ? localPt : anyPtVoices;
+        if (ptPtVoices.length > 0) {
+          const localPt = ptPtVoices.filter((v) => v.localService);
+          const pool = localPt.length > 0 ? localPt : ptPtVoices;
           utter.voice = pool[seed % pool.length];
         }
         synth.speak(utter);
         if (!priority) this.lastAmbientSpeechAt = nowMs;
-        this.spokenHistory.push({ text: phrase, pitch, rate, priority });
+        this.spokenHistory.push({ text: phrase, pitch, rate, priority, engine: 'synth-pt-PT' });
         if (this.spokenHistory.length > 24) this.spokenHistory.shift();
         return true;
       } catch {
-        // Fall through to subtle WebAudio vocal inflection if speechSynthesis is blocked
+        // Fall through to native pt-PT audio stream
+      }
+    }
+
+    // Tier 2: Genuine European Portuguese (pt-PT) MP3 audio stream (for Firefox, Chrome, Brave, Safari & GitHub Pages
+    // whenever the OS/browser lacks a native pt-PT voice, preventing English SAPI5 voices from reading Portuguese!)
+    if (!this.speechSynth) {
+      if (!priority && this.speechAudioEl && !this.speechAudioEl.paused) {
+        return false;
+      }
+      const streamed = this.speakViaPortugueseAudioStream(phrase, { voiceSeed: seed, volume, onEnd });
+      if (streamed) {
+        if (!priority) this.lastAmbientSpeechAt = nowMs;
+        this.spokenHistory.push({ text: phrase, pitch, rate, priority, engine: 'audio-pt-PT' });
+        if (this.spokenHistory.length > 24) this.spokenHistory.shift();
+        return true;
       }
     }
 
@@ -1590,6 +1811,7 @@ export class LisboaSoundEngine {
     if (validTurns.length === 0 || this.disposed || this.muted) return false;
 
     this.clearDialogueQueue();
+    this.stopSpeechAudioElement();
     const seq = this.dialogueSeq;
     const synth = this.getSpeechSynth();
     try {
@@ -1598,11 +1820,14 @@ export class LisboaSoundEngine {
       // Ignore
     }
 
-    const isNativeBrowserSynth =
-      typeof window !== 'undefined' && Boolean(window.speechSynthesis) && synth === window.speechSynthesis;
-    if (isNativeBrowserSynth) {
-      // Enqueue all conversation turns synchronously inside the active user click/key gesture
-      // so Chromium/Edge native FIFO speechSynthesis plays every turn without 'not-allowed' blocks!
+    const ptPtVoices = this.getStrictEuropeanPortugueseVoices(synth);
+    const isNativePtPtBrowserSynth =
+      typeof window !== 'undefined' &&
+      Boolean(window.speechSynthesis) &&
+      synth === window.speechSynthesis &&
+      ptPtVoices.length > 0;
+    if (isNativePtPtBrowserSynth) {
+      // Enqueue all conversation turns synchronously when genuine pt-PT voices exist in browser speechSynthesis
       let anySpoke = false;
       for (const turn of validTurns) {
         const text = String(turn.text || '').trim();
@@ -1622,7 +1847,7 @@ export class LisboaSoundEngine {
       if (this.disposed || this.muted || this.dialogueSeq !== seq || idx >= validTurns.length) return;
       const turn = validTurns[idx];
       const text = String(turn.text || '').trim();
-      const pauseMs = Number.isFinite(turn.pauseAfterMs) ? turn.pauseAfterMs : 280;
+      const pauseMs = Number.isFinite(turn.pauseAfterMs) ? turn.pauseAfterMs : 220;
       let advanced = false;
       const advance = () => {
         if (advanced || this.disposed || this.muted || this.dialogueSeq !== seq) return;
@@ -1650,8 +1875,10 @@ export class LisboaSoundEngine {
       });
 
       if (spoke && idx + 1 < validTurns.length) {
-        // Safety fallback timer in case browser/headless speechSynthesis never dispatches onend
-        const estMs = Math.max(950, text.length * 64) + pauseMs;
+        // Safety fallback timer (generous enough for full MP3 playback if onended is delayed)
+        const minWait = this.speechSynth ? 950 : 5200;
+        const perChar = this.speechSynth ? 64 : 110;
+        const estMs = Math.max(minWait, text.length * perChar) + pauseMs;
         this.dialogueTimer = setTimeout(advance, estMs);
         this.dialogueTimer.unref?.();
       }
@@ -1670,36 +1897,17 @@ export class LisboaSoundEngine {
       this.playEffect(mode === 'tram' ? 'tram-bell' : 'stop-bell');
     }
 
-    // Spoken European Portuguese onboard Carris stop announcement via native Web Speech API
+    // Spoken European Portuguese onboard Carris stop announcement (never falls back to English OS voices)
     const phrase = `Proxima paragem: ${cleanStop}`;
-    if (
-      typeof window !== 'undefined' &&
-      window.speechSynthesis &&
-      typeof SpeechSynthesisUtterance === 'function'
-    ) {
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(phrase);
-        utter.lang = 'pt-PT';
-        utter.rate = 0.94;
-        utter.pitch = 1.0;
-        utter.volume = 0.85;
-        const voices = window.speechSynthesis.getVoices?.() || [];
-        const ptVoice =
-          voices.find((v) => /^pt-PT/i.test(v.lang)) ||
-          voices.find((v) => /^pt/i.test(v.lang));
-        if (ptVoice) utter.voice = ptVoice;
-        window.speechSynthesis.speak(utter);
-      } catch {
-        // Gracefully fall back to chime-only if browser speech synthesis is restricted
-      }
-    }
+    this.speakPortuguese(phrase, { priority: true, voiceSeed: 4, volume: 0.86 });
     return true;
   }
 
   dispose() {
     this.disposed = true;
     this.clearDialogueQueue();
+    this.stopSpeechAudioElement();
+    this.speechAudioEl = null;
     for (const key of ['crackleTimer', 'fadoTimer', 'folkTimer', 'cafeTimer', 'railTimer', 'organTimer']) {
       if (this[key]) {
         clearInterval(this[key]);

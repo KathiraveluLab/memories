@@ -2731,6 +2731,66 @@ test('spoken Portuguese greetings without typed speech bubbles and randomized wa
   assert.equal(spokenUtterances[2].text, 'Obrigado!');
   sound.dispose();
 
+  // 6) Strict European Portuguese guard: when OS/browser only has English (en-US) or Brazilian (pt-BR) voices
+  //    (e.g. Firefox or Chrome on Windows without pt-PT speech pack), NEVER let English SAPI5 mispronounce
+  //    "por favor" — stream genuine European Portuguese (pt-PT) audio via speechAudioEl instead!
+  let englishSynthCalled = 0;
+  const streamedUrls = [];
+  const mockAudioEl = {
+    paused: true,
+    volume: 1,
+    playbackRate: 1,
+    src: '',
+    onended: null,
+    onerror: null,
+    pause() {
+      this.paused = true;
+    },
+    play() {
+      this.paused = false;
+      streamedUrls.push(this.src);
+      return Promise.resolve();
+    }
+  };
+  const origWin = globalThis.window;
+  try {
+    globalThis.window = {
+      location: { protocol: 'https:' },
+      speechSynthesis: {
+        speaking: false,
+        paused: false,
+        getVoices: () => [
+          { name: 'Microsoft David - English (United States)', lang: 'en-US', localService: true },
+          { name: 'Google portugues do Brasil', lang: 'pt-BR', localService: false }
+        ],
+        speak: () => {
+          englishSynthCalled += 1;
+        },
+        cancel: () => {}
+      }
+    };
+    const firefoxSound = new LisboaSoundEngine({ speechAudioFactory: () => mockAudioEl });
+    firefoxSound.unlock();
+    assert.equal(firefoxSound.speakConversation(state.spokenDialogue.turns), true);
+    assert.equal(englishSynthCalled, 0, 'English/pt-BR OS voices must NEVER be used to pronounce European Portuguese');
+    assert.equal(streamedUrls.length, 1);
+    assert.ok(
+      streamedUrls[0].includes(encodeURIComponent('Um galão quente em copo alto, por favor.')),
+      `Expected native pt-PT audio stream for Turn 1, got ${streamedUrls[0]}`
+    );
+    mockAudioEl.onended?.();
+    await new Promise((r) => setTimeout(r, 260));
+    assert.equal(streamedUrls.length, 2, 'Turn 2 (barista serving) streams native pt-PT audio after Turn 1 ends');
+    mockAudioEl.onended?.();
+    await new Promise((r) => setTimeout(r, 260));
+    assert.equal(streamedUrls.length, 3, 'Turn 3 (Obrigado!) streams native pt-PT audio after Turn 2 ends');
+    assert.ok(streamedUrls[2].includes(encodeURIComponent('Obrigado!')));
+    firefoxSound.dispose();
+  } finally {
+    if (origWin === undefined) delete globalThis.window;
+    else globalThis.window = origWin;
+  }
+
   drawnTexts.length = 0;
   state.viewMode = 'street3d';
   renderer.render(state, engine.getNearbyInteraction(), 0.016);

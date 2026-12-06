@@ -183,6 +183,7 @@ export function createMultiplayerServer({
   let postcardSeq = 0;
   let sharedFadoTrackIndex = 0;
   let sharedCafeToast = null;
+  const ttsCache = new Map();
   let sharedCathedralChime = null;
   let sharedPostcardSnapshot = null;
   let lastChimedHourKey = `${worldClock.day}:${Math.floor(worldClock.minutesOfDay / 60)}`;
@@ -1057,6 +1058,51 @@ export function createMultiplayerServer({
         });
       } catch (err) {
         sendJson(res, 400, { ok: false, error: err.message });
+      }
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/tts') {
+      const rawQ = String(urlObj.searchParams.get('q') || '').trim().slice(0, 195);
+      if (!rawQ) {
+        sendJson(res, 400, { ok: false, error: 'Missing text parameter q.' });
+        return;
+      }
+      if (ttsCache.has(rawQ)) {
+        const cached = ttsCache.get(rawQ);
+        res.writeHead(200, {
+          'Content-Type': 'audio/mpeg',
+          'Content-Length': cached.length,
+          'Cache-Control': 'public, max-age=86400'
+        });
+        res.end(cached);
+        return;
+      }
+      try {
+        const ttsUrl =
+          'https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=pt-PT&q=' +
+          encodeURIComponent(rawQ);
+        const upstream = await fetch(ttsUrl, {
+          headers: { 'User-Agent': 'Mozilla/5.0' }
+        });
+        if (!upstream.ok) {
+          sendJson(res, 502, { ok: false, error: `Upstream TTS returned ${upstream.status}` });
+          return;
+        }
+        const buf = Buffer.from(await upstream.arrayBuffer());
+        if (ttsCache.size >= 160) {
+          const oldestKey = ttsCache.keys().next().value;
+          ttsCache.delete(oldestKey);
+        }
+        ttsCache.set(rawQ, buf);
+        res.writeHead(200, {
+          'Content-Type': 'audio/mpeg',
+          'Content-Length': buf.length,
+          'Cache-Control': 'public, max-age=86400'
+        });
+        res.end(buf);
+      } catch (err) {
+        sendJson(res, 502, { ok: false, error: err.message });
       }
       return;
     }
