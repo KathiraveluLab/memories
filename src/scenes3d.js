@@ -366,14 +366,14 @@ export class LisboaScenes3DRenderer {
       ctx.textAlign = 'center';
       ctx.fillText(opts.label, foot.x, ly + fs + 1.5);
       if (opts.emoteText) {
-        const ew = ctx.measureText(opts.emoteText).width + 14;
-        drawRoundedRect(ctx, foot.x - ew * 0.5, ly - fs - 12, ew, fs + 7, 5);
-        ctx.fillStyle = '#fef3c7';
-        ctx.fill();
-        ctx.strokeStyle = '#d97706';
-        ctx.stroke();
-        ctx.fillStyle = '#78350f';
-        ctx.fillText(opts.emoteText, foot.x, ly - 10);
+        // Subtle acoustic voice-wave arcs (spoken out loud, never typed as text!)
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.5;
+        for (let a = 1; a <= 3; a += 1) {
+          ctx.beginPath();
+          ctx.arc(foot.x + headR * 1.1, head.y + headR * 0.9, headR * (0.45 + a * 0.38), -0.55, 0.55);
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }

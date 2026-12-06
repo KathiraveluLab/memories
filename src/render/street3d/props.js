@@ -587,37 +587,47 @@ class _Mixin {
   }
 
   drawJogger3D(ctx, cam, jog, isEvening) {
-    // Athletic warm-month Tagus riverside jogger with lively running stride, singlet, running shorts & sneakers
-    const foot = this.projectWorldPt(cam, jog.x, jog.y, 0);
-    const head = this.projectWorldPt(cam, jog.x, jog.y, 31);
+    // Athletic warm-month Lisboa jogger with randomized singlet, chest stripe, shorts, sneakers, cap/sweatband & terrain elevation
+    const gz = getTerrainElevation(jog.x, jog.y);
+    const foot = this.projectWorldPt(cam, jog.x, jog.y, gz);
+    const head = this.projectWorldPt(cam, jog.x, jog.y, gz + 31);
     if (!foot || !head) return;
     const h = Math.max(8, foot.y - head.y);
     const w = h * 0.42;
     const stride = Math.sin(jog.walkPhase || 0) * h * 0.16;
     const bounce = Math.abs(Math.cos(jog.walkPhase || 0)) * h * 0.05;
+    const skinTone = jog.skinColor || '#eab996';
+    const sneakerCol = jog.shoesColor || '#f8fafc';
+    const shortsCol = jog.shorts || '#0f172a';
+    const shirtCol = jog.shirt || '#0ea5e9';
+    const trimCol = jog.trimColor || '#ffffff';
+    const bandCol = jog.headbandColor || '#ffffff';
+    const hatType = jog.hatType || 'sweatband';
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
     ctx.beginPath();
     ctx.ellipse(foot.x, foot.y, w * 0.65, w * 0.22, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Dynamic running legs + white sneakers
-    ctx.fillStyle = shadeColor('#eab996', 1, isEvening);
+    // Dynamic running legs + randomized athletic sneakers
+    ctx.fillStyle = shadeColor(skinTone, 1, isEvening);
     ctx.fillRect(foot.x - w * 0.32, foot.y - h * 0.34 - bounce + stride * 0.6, w * 0.22, h * 0.32);
     ctx.fillRect(foot.x + w * 0.1, foot.y - h * 0.34 - bounce - stride * 0.6, w * 0.22, h * 0.32);
-    ctx.fillStyle = '#f8fafc';
+    ctx.fillStyle = shadeColor(sneakerCol, 1, isEvening);
     ctx.fillRect(foot.x - w * 0.36, foot.y - h * 0.06 - bounce + stride * 0.6, w * 0.3, h * 0.07);
     ctx.fillRect(foot.x + w * 0.08, foot.y - h * 0.06 - bounce - stride * 0.6, w * 0.3, h * 0.07);
 
-    // Athletic running shorts & vibrant technical singlet
-    ctx.fillStyle = shadeColor(jog.shorts || '#0f172a', 1, isEvening);
+    // Athletic running shorts & vibrant technical singlet with chest racing stripe
+    ctx.fillStyle = shadeColor(shortsCol, 1, isEvening);
     ctx.fillRect(foot.x - w * 0.36, foot.y - h * 0.44 - bounce, w * 0.72, h * 0.16);
-    ctx.fillStyle = shadeColor(jog.shirt || '#0ea5e9', 1, isEvening);
+    ctx.fillStyle = shadeColor(shirtCol, 1, isEvening);
     drawRoundedRect(ctx, foot.x - w * 0.38, head.y + h * 0.27 - bounce, w * 0.76, h * 0.34, Math.max(2, w * 0.14));
     ctx.fill();
+    ctx.fillStyle = shadeColor(trimCol, 1, isEvening);
+    ctx.fillRect(foot.x - w * 0.34, head.y + h * 0.38 - bounce, w * 0.68, Math.max(1.5, h * 0.055));
 
     // Pumping runner arms
-    ctx.strokeStyle = shadeColor('#eab996', 1, isEvening);
+    ctx.strokeStyle = shadeColor(skinTone, 1, isEvening);
     ctx.lineWidth = Math.max(1.5, w * 0.18);
     ctx.beginPath();
     ctx.moveTo(foot.x - w * 0.36, head.y + h * 0.34 - bounce);
@@ -626,18 +636,32 @@ class _Mixin {
     ctx.lineTo(foot.x + w * 0.56, head.y + h * 0.46 - bounce + stride * 0.5);
     ctx.stroke();
 
-    // Head, hair & white athletic sweatband
+    // Head, hair & optional sweatband or running visor cap
     const headR = h * 0.14;
-    ctx.fillStyle = shadeColor('#f0c4a2', 1, isEvening);
+    ctx.fillStyle = shadeColor(skinTone, 1, isEvening);
     ctx.beginPath();
     ctx.arc(foot.x, head.y + headR - bounce, headR, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = shadeColor(jog.hair || '#3b2b20', 1, isEvening);
+    ctx.fillStyle = shadeColor(jog.hair || jog.hairColor || '#3b2b20', 1, isEvening);
     ctx.beginPath();
     ctx.arc(foot.x, head.y + headR * 0.8 - bounce, headR * 1.04, Math.PI, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(foot.x - headR * 0.96, head.y + headR * 0.62 - bounce, headR * 1.92, Math.max(1.5, headR * 0.24));
+    if (hatType === 'sweatband') {
+      ctx.fillStyle = shadeColor(bandCol, 1, isEvening);
+      ctx.fillRect(foot.x - headR * 0.96, head.y + headR * 0.62 - bounce, headR * 1.92, Math.max(1.5, headR * 0.24));
+    } else if (hatType === 'cap') {
+      ctx.fillStyle = shadeColor(bandCol, 1, isEvening);
+      ctx.beginPath();
+      ctx.arc(foot.x, head.y + headR * 0.72 - bounce, headR * 1.06, Math.PI, Math.PI * 2);
+      ctx.fill();
+      const visorDir = (jog.dir || 1) >= 0 ? 1 : -1;
+      ctx.fillRect(
+        visorDir > 0 ? foot.x - headR * 0.2 : foot.x - headR * 1.45,
+        head.y + headR * 0.56 - bounce,
+        headR * 1.65,
+        Math.max(1.6, headR * 0.24)
+      );
+    }
   }
 
   drawTransitStop3D(ctx, cam, stop, highlighted, isEvening) {
@@ -672,6 +696,14 @@ class _Mixin {
     const h = Math.max(8, foot.y - head.y);
     const w = h * 0.44;
     const outfit = getOutfitById(person.outfitId);
+    const styleType = person.styleType || outfit.styleType;
+    const primaryColor = person.primaryColor || outfit.primaryColor;
+    const secondaryColor = person.secondaryColor || outfit.secondaryColor;
+    const accentColor = person.accentColor || outfit.accentColor || '#eab308';
+    const pantsColor = person.pantsColor || outfit.pantsColor;
+    const skinColor = person.skinColor || outfit.skinColor || '#f1c7a6';
+    const hairColor = person.hairColor || outfit.hairColor || '#3b2b20';
+    const hatType = person.hatType ?? outfit.hatType;
     const stride = person.isMoving ? Math.sin(person.walkPhase || 0) * h * 0.08 : 0;
 
     // Ground shadow
@@ -681,15 +713,15 @@ class _Mixin {
     ctx.fill();
 
     // Legs
-    ctx.fillStyle = shadeColor(outfit.pantsColor, 1, isEvening);
+    ctx.fillStyle = shadeColor(pantsColor, 1, isEvening);
     ctx.fillRect(foot.x - w * 0.34, foot.y - h * 0.36 + stride * 0.5, w * 0.26, h * 0.36 - stride * 0.5);
     ctx.fillRect(foot.x + w * 0.08, foot.y - h * 0.36 - stride * 0.5, w * 0.26, h * 0.36 + stride * 0.5);
 
-    // Distinct cloth silhouette torso (dress / poncho / trench / sailor / overalls / blazer)
+    // Distinct cloth silhouette torso (sundress / poncho / trench / sailor / overalls / blazer)
     const bodyTop = head.y + h * 0.27;
     const bodyH = h * 0.42;
-    ctx.fillStyle = shadeColor(outfit.primaryColor, 1, isEvening);
-    if (outfit.styleType === 'dress' || outfit.styleType === 'poncho') {
+    ctx.fillStyle = shadeColor(primaryColor, 1, isEvening);
+    if (styleType === 'dress' || styleType === 'sundress' || styleType === 'poncho') {
       ctx.beginPath();
       ctx.moveTo(foot.x - w * 0.36, bodyTop);
       ctx.lineTo(foot.x + w * 0.36, bodyTop);
@@ -702,13 +734,31 @@ class _Mixin {
       ctx.fill();
     }
 
-    // Accent trim (scarf / stripes / sash / suspenders)
-    ctx.fillStyle = shadeColor(outfit.secondaryColor, 1, isEvening);
-    ctx.fillRect(foot.x - w * 0.34, bodyTop + bodyH * 0.22, w * 0.68, Math.max(2, bodyH * 0.18));
+    // Style-specific trim (sailor stripes / overalls straps / blazer waistcoat / scarf sash)
+    ctx.fillStyle = shadeColor(secondaryColor, 1, isEvening);
+    if (styleType === 'sailor') {
+      ctx.fillRect(foot.x - w * 0.4, bodyTop + bodyH * 0.18, w * 0.8, Math.max(1.5, bodyH * 0.11));
+      ctx.fillRect(foot.x - w * 0.4, bodyTop + bodyH * 0.48, w * 0.8, Math.max(1.5, bodyH * 0.11));
+      ctx.fillRect(foot.x - w * 0.4, bodyTop + bodyH * 0.76, w * 0.8, Math.max(1.5, bodyH * 0.11));
+    } else if (styleType === 'overalls') {
+      ctx.fillRect(foot.x - w * 0.28, bodyTop, Math.max(1.8, w * 0.15), bodyH * 0.55);
+      ctx.fillRect(foot.x + w * 0.13, bodyTop, Math.max(1.8, w * 0.15), bodyH * 0.55);
+      ctx.fillStyle = shadeColor(accentColor, 1, isEvening);
+      ctx.fillRect(foot.x - w * 0.24, bodyTop + bodyH * 0.38, w * 0.48, bodyH * 0.34);
+    } else if (styleType === 'blazer') {
+      ctx.beginPath();
+      ctx.moveTo(foot.x - w * 0.2, bodyTop);
+      ctx.lineTo(foot.x + w * 0.2, bodyTop);
+      ctx.lineTo(foot.x, bodyTop + bodyH * 0.62);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.fillRect(foot.x - w * 0.34, bodyTop + bodyH * 0.22, w * 0.68, Math.max(2, bodyH * 0.18));
+    }
 
     // Head & friendly facial eyes when close
     const headR = h * 0.14;
-    ctx.fillStyle = shadeColor(outfit.skinColor || '#f1c7a6', 1, isEvening);
+    ctx.fillStyle = shadeColor(skinColor, 1, isEvening);
     ctx.beginPath();
     ctx.arc(foot.x, head.y + headR, headR, 0, Math.PI * 2);
     ctx.fill();
@@ -723,13 +773,24 @@ class _Mixin {
     }
 
     // Hair / Hat silhouette
-    ctx.fillStyle = shadeColor(outfit.hairColor || '#3b2b20', 1, isEvening);
+    ctx.fillStyle = shadeColor(hairColor, 1, isEvening);
     ctx.beginPath();
     ctx.arc(foot.x, head.y + headR * 0.82, headR * 1.04, Math.PI, Math.PI * 2);
     ctx.fill();
-    if (outfit.hatType === 'sunhat' || outfit.hatType === 'fedora') {
-      ctx.fillStyle = outfit.hatType === 'sunhat' ? '#e5c17b' : '#4b3b2f';
+    if (hatType === 'sunhat' || hatType === 'fedora') {
+      ctx.fillStyle = shadeColor(hatType === 'sunhat' ? '#e5c17b' : '#4b3b2f', 1, isEvening);
       ctx.fillRect(foot.x - headR * 1.45, head.y + headR * 0.25, headR * 2.9, Math.max(2, headR * 0.35));
+    } else if (hatType === 'beret') {
+      ctx.fillStyle = shadeColor(secondaryColor, 1, isEvening);
+      ctx.beginPath();
+      ctx.ellipse(foot.x + headR * 0.18, head.y + headR * 0.28, headR * 1.18, headR * 0.45, -0.16, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (hatType === 'flatcap') {
+      ctx.fillStyle = shadeColor('#5c4938', 1, isEvening);
+      ctx.fillRect(foot.x - headR * 1.08, head.y + headR * 0.28, headR * 2.25, Math.max(1.8, headR * 0.32));
+    } else if (hatType === 'headband') {
+      ctx.fillStyle = shadeColor(accentColor, 1, isEvening);
+      ctx.fillRect(foot.x - headR * 0.98, head.y + headR * 0.56, headR * 1.96, Math.max(1.6, headR * 0.26));
     }
 
     // Raised celebratory drink glass / tumbler for Bairro Alto evening street-party revelers!
@@ -738,7 +799,7 @@ class _Mixin {
       const lift = (toastWave > 0.25 ? 0.09 : 0.02) * h;
       const gx = foot.x + w * 0.58;
       const gy = head.y + h * 0.42 - lift;
-      ctx.strokeStyle = shadeColor(outfit.skinColor || '#f1c7a6', 1, isEvening);
+      ctx.strokeStyle = shadeColor(skinColor, 1, isEvening);
       ctx.lineWidth = Math.max(1.5, w * 0.14);
       ctx.beginPath();
       ctx.moveTo(foot.x + w * 0.34, head.y + h * 0.48);
@@ -770,22 +831,17 @@ class _Mixin {
         ctx.lineTo(gx + gw * 0.45, gy - gh * 1.35);
         ctx.stroke();
       }
-      // Show cheerful rotating Portuguese toast bubble ("Saude!", "Ginjinha!", "Viva o Bairro Alto!")
+      // Subtle animated acoustic voice-wave arcs when reveler speaks out loud (zero typed text!)
       const cycleSlot = Math.floor(animTime / 2.6) % 7;
       if (person.emoteText && (person.emoteCycleIndex == null || person.emoteCycleIndex % 3 === cycleSlot % 3) && h > 22) {
-        const fs = clamp(Math.round(h * 0.15), 8, 12);
         ctx.save();
-        ctx.font = `700 ${fs}px "Segoe UI", sans-serif`;
-        const ew = ctx.measureText(person.emoteText).width + 12;
-        drawRoundedRect(ctx, foot.x - ew * 0.5, head.y - fs - 10, ew, fs + 7, 5);
-        ctx.fillStyle = 'rgba(254, 243, 199, 0.94)';
-        ctx.fill();
-        ctx.strokeStyle = '#d946ef';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-        ctx.fillStyle = '#4a1d5e';
-        ctx.textAlign = 'center';
-        ctx.fillText(person.emoteText, foot.x, head.y - 6);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = Math.max(1.2, headR * 0.18);
+        for (let a = 1; a <= 3; a += 1) {
+          ctx.beginPath();
+          ctx.arc(foot.x + headR * 1.15, head.y + headR * 0.85, headR * (0.45 + a * 0.36), -0.55, 0.55);
+          ctx.stroke();
+        }
         ctx.restore();
       }
     }
@@ -824,15 +880,13 @@ class _Mixin {
       ctx.textAlign = 'center';
       ctx.fillText(person.label, foot.x, head.y - 8);
       if (person.emoteText) {
-        const ew = ctx.measureText(person.emoteText).width + 14;
-        drawRoundedRect(ctx, foot.x - ew * 0.5, head.y - fs * 2 - 20, ew, fs + 8, 6);
-        ctx.fillStyle = '#fef3c7';
-        ctx.fill();
-        ctx.strokeStyle = '#d97706';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-        ctx.fillStyle = '#78350f';
-        ctx.fillText(person.emoteText, foot.x, head.y - fs - 16);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.4;
+        for (let a = 1; a <= 3; a += 1) {
+          ctx.beginPath();
+          ctx.arc(foot.x + headR * 1.15, head.y + headR * 0.85, headR * (0.45 + a * 0.36), -0.55, 0.55);
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }

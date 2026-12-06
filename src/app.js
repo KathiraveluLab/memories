@@ -31,6 +31,8 @@ import {
   CASTANHA_VENDORS,
   CASTANHA_CONE_ITEM,
   FUNICULAR_LINES,
+  BAIRRO_ALTO_PARTY_REVELERS,
+  isBairroAltoPartyTime,
   PLAYER_OUTFITS,
   LISBOA_MONTHS,
   getMonthInfo,
@@ -178,8 +180,82 @@ let lastStatusText = '';
 let lastGameOverSignature = '';
 let mpStatusInfo = { status: 'connecting', lanUrls: [], playerCount: 1 };
 
-const QUICK_GREETINGS = ['Ola!', 'Bom dia!', 'Vamos ao cafe!', 'Espera por mim!'];
+const QUICK_GREETINGS = ['Ola!', 'Bom dia!', 'Boa tarde!', 'Boa noite!', 'Vamos ao cafe!', 'A nossa!'];
 let greetingIndex = 0;
+let lastSpokenPlayerEmote = '';
+const lastSpokenRemoteEmotes = new Map();
+let ambientVoiceTimer = 0;
+let ambientVoiceCursor = 0;
+
+function pickTimeOfDayGreeting(minutesOfDay) {
+  const phase = getDayPhase(minutesOfDay);
+  if (phase.id === 'morning') return 'Bom dia!';
+  if (phase.id === 'afternoon') return 'Boa tarde!';
+  return 'Boa noite!';
+}
+
+function performPlayerSpokenGreeting() {
+  const st = engine.getState();
+  soundEngine.unlock();
+  const timeGreet = pickTimeOfDayGreeting(st.minutesOfDay);
+  const pool = ['Ola!', timeGreet, 'Vamos ao cafe!', 'A nossa!', 'Saude!'];
+  const text = pool[greetingIndex % pool.length];
+  greetingIndex += 1;
+  lastSpokenPlayerEmote = text;
+  engine.triggerEmote(text);
+  soundEngine.speakPortuguese(text, { priority: true, voiceSeed: 1 });
+  mpClient.syncState(engine.getNetworkSnapshot(), { force: true });
+  setStatusBanner(`You greeted out loud: "${text}"`);
+
+  // Have the nearest person in earshot greet you back out loud ~900ms later!
+  if (st.mode === 'interior') {
+    const venue = engine.getCurrentVenue();
+    if (venue) {
+      const reply = venue.interiorTheme?.layout === 'bar' ? 'Boa noite! A nossa!' : `${timeGreet} Bem-vindo!`;
+      setTimeout(() => {
+        if (!soundEngine.isMuted()) {
+          soundEngine.speakPortuguese(reply, { priority: true, voiceSeed: venue.id.length + 5 });
+        }
+      }, 920);
+    }
+    return;
+  }
+
+  if (st.mode === 'overworld' && !st.ridingVehicleId) {
+    let nearest = null;
+    let bestD = 220;
+    if (isBairroAltoPartyTime(st.minutesOfDay)) {
+      for (const [idx, rev] of BAIRRO_ALTO_PARTY_REVELERS.entries()) {
+        const d = Math.hypot(rev.x - st.player.x, rev.y - st.player.y);
+        if (d < bestD) {
+          bestD = d;
+          nearest = { reply: rev.toastPhrase || 'A nossa!', seed: 11 + idx };
+        }
+      }
+    }
+    for (const [idx, npc] of (st.npcs || []).entries()) {
+      const d = Math.hypot(npc.x - st.player.x, npc.y - st.player.y);
+      if (d < bestD) {
+        bestD = d;
+        nearest = { reply: `Ola! ${timeGreet}`, seed: 23 + idx };
+      }
+    }
+    for (const [idx, jog] of (st.joggers || []).entries()) {
+      const d = Math.hypot(jog.x - st.player.x, jog.y - st.player.y);
+      if (d < bestD) {
+        bestD = d;
+        nearest = { reply: timeGreet, seed: 41 + idx };
+      }
+    }
+    if (nearest) {
+      setTimeout(() => {
+        if (!soundEngine.isMuted()) {
+          soundEngine.speakPortuguese(nearest.reply, { priority: true, voiceSeed: nearest.seed });
+        }
+      }, 900);
+    }
+  }
+}
 
 const dom = {
   euros: document.getElementById('hud-euros'),
@@ -2704,11 +2780,7 @@ window.addEventListener('keydown', (event) => {
   }
   if (event.code === 'KeyG') {
     if (!event.repeat) {
-      const text = QUICK_GREETINGS[greetingIndex % QUICK_GREETINGS.length];
-      greetingIndex += 1;
-      engine.triggerEmote(text);
-      mpClient.syncState(engine.getNetworkSnapshot(), { force: true });
-      setStatusBanner(`You waved: "${text}"`);
+      performPlayerSpokenGreeting();
     }
     return;
   }
@@ -3447,11 +3519,7 @@ if (dom.monthSelect) {
 
 if (dom.btnWave) {
   dom.btnWave.addEventListener('click', () => {
-    const text = QUICK_GREETINGS[greetingIndex % QUICK_GREETINGS.length];
-    greetingIndex += 1;
-    engine.triggerEmote(text);
-    mpClient.syncState(engine.getNetworkSnapshot(), { force: true });
-    setStatusBanner(`You waved: "${text}"`);
+    performPlayerSpokenGreeting();
   });
 }
 
@@ -3628,6 +3696,78 @@ function frame(now) {
   prevAudioVenueId = state.currentVenueId;
   prevAudioRidingId = state.ridingVehicleId;
   soundEngine.update(state);
+
+  // Speak player emotes triggered by interactions (proprietor chats, toasts, castanhas) out loud!
+  const curPlayerEmote = state.player.emoteText || '';
+  if (curPlayerEmote && curPlayerEmote !== lastSpokenPlayerEmote) {
+    lastSpokenPlayerEmote = curPlayerEmote;
+    soundEngine.speakPortuguese(curPlayerEmote, { priority: true, voiceSeed: 1 });
+  } else if (!curPlayerEmote) {
+    lastSpokenPlayerEmote = '';
+  }
+
+  // Speak remote multiplayer greetings out loud when another player greets nearby!
+  for (const rp of state.remotePlayers || []) {
+    const prev = lastSpokenRemoteEmotes.get(rp.id) || '';
+    const cur = rp.emoteText || '';
+    if (cur && cur !== prev) {
+      lastSpokenRemoteEmotes.set(rp.id, cur);
+      soundEngine.speakPortuguese(cur, { priority: true, voiceSeed: (rp.slot || 2) * 7 });
+    } else if (!cur && prev) {
+      lastSpokenRemoteEmotes.delete(rp.id);
+    }
+  }
+
+  // Natural ambient spoken Portuguese from nearby Bairro Alto revelers, bar patrons, vendors & walkers!
+  ambientVoiceTimer += dt;
+  if (ambientVoiceTimer >= 3.2) {
+    ambientVoiceTimer = 0;
+    if (state.mode === 'interior' && state.currentVenueId === 'bar-bairro-alto') {
+      const barLines = ['Saude!', 'Ginjinha!', 'Boa noite!', 'Que festa!', 'A nossa!'];
+      const line = barLines[ambientVoiceCursor % barLines.length];
+      ambientVoiceCursor += 1;
+      soundEngine.speakPortuguese(line, { priority: false, voiceSeed: 10 + ambientVoiceCursor });
+    } else if (state.mode === 'overworld' && !state.ridingVehicleId) {
+      let spoken = false;
+      if (isBairroAltoPartyTime(state.minutesOfDay)) {
+        const nearbyRev = BAIRRO_ALTO_PARTY_REVELERS.filter(
+          (r) => Math.hypot(r.x - state.player.x, r.y - state.player.y) <= 185
+        );
+        if (nearbyRev.length > 0) {
+          const rev = nearbyRev[ambientVoiceCursor % nearbyRev.length];
+          ambientVoiceCursor += 1;
+          spoken = soundEngine.speakPortuguese(rev.toastPhrase, {
+            priority: false,
+            voiceSeed: 15 + ambientVoiceCursor
+          });
+        }
+      }
+      if (!spoken && getMonthInfo(state.month).hasCastanhaVendors) {
+        const nearVendor = CASTANHA_VENDORS.find(
+          (v) => Math.hypot(v.x - state.player.x, v.y - state.player.y) <= 135
+        );
+        if (nearVendor) {
+          ambientVoiceCursor += 1;
+          spoken = soundEngine.speakPortuguese(nearVendor.cry || 'Castanhas quentinhas!', {
+            priority: false,
+            voiceSeed: 31
+          });
+        }
+      }
+      if (!spoken) {
+        const nearWalker = (state.npcs || []).find(
+          (n) => Math.hypot(n.x - state.player.x, n.y - state.player.y) <= 68
+        );
+        if (nearWalker) {
+          ambientVoiceCursor += 1;
+          soundEngine.speakPortuguese(pickTimeOfDayGreeting(state.minutesOfDay), {
+            priority: false,
+            voiceSeed: 40 + ambientVoiceCursor
+          });
+        }
+      }
+    }
+  }
 
   mpClient.syncState(engine.getNetworkSnapshot());
   const nearby = engine.getNearbyInteraction();

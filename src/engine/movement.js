@@ -696,9 +696,15 @@ class _Mixin {
       let maxY = base;
       while (minY > base - 45 && isPointOnSidewalk(x, minY - 1)) minY -= 1;
       while (maxY < base + 45 && isPointOnSidewalk(x, maxY + 1)) maxY += 1;
+      if (base >= 970) {
+        return {
+          minY: Math.max(973, minY + 1),
+          maxY: Math.min(1012, maxY - 1)
+        };
+      }
       return {
-        minY: Math.max(973, minY + 1),
-        maxY: Math.min(1012, maxY - 1)
+        minY: minY + 1,
+        maxY: maxY - 1
       };
     };
 

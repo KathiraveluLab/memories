@@ -475,7 +475,10 @@ test('AC-03 & AC-04: entering Cafe A Brasileira & shops, walking interiors, eati
   // Verify polite riverside jogger collision avoidance around pedestrians (never running through people!)
   engine.setMonth(7, { silent: true }); // July has warm-month joggers active
   assert.ok(state.joggers.length >= 2, 'Expected warm-month riverside joggers in July');
-  const jog = state.joggers[1]; // Tejo Runner (min: 855, max: 1380)
+  const jog = state.joggers[1];
+  jog.patrolAxis = 'x';
+  jog.min = 855;
+  jog.max = 1380;
   jog.x = 1100;
   jog.y = 992;
   jog.homeY = 992;
@@ -1027,7 +1030,11 @@ test('AC-07: pedestrian & vehicle collision safety (no walking into vehicles, ve
 
   // Case 5: Blocked villager curves AROUND the player and continues in the EXACT SAME direction (never reverses!)
   engine.setRemotePlayers([]);
-  const strollNpc = state.npcs[0]; // patrols x: 590..805 on north Tram Ave sidewalk (y: 538..575)
+  const strollNpc = state.npcs[0];
+  strollNpc.patrolAxis = 'x';
+  strollNpc.min = 590;
+  strollNpc.max = 805;
+  strollNpc.homeY = 544;
   for (const scenario of [
     { label: 'building-side homeY', startY: 544, playerY: 544 },
     { label: 'dead-center sidewalk', startY: 556, playerY: 556 },
@@ -2526,6 +2533,131 @@ test('OpenStreetMap 3-option travel modes: Walk there, Go there by public transp
   assert.equal(stram.mode, 'interior', 'Player should arrive inside Torre de Belem after Tram 15E + last-mile walk');
   assert.equal(stram.currentVenueId, belem.id);
   assert.ok(stram.stats.tramRides >= 1, 'Expected Tram 15E ride during Belem public transport journey');
+});
+
+test('spoken Portuguese greetings without typed speech bubbles and randomized walker/jogger outfits & locations', () => {
+  // 1) Spoken European Portuguese synthesis (pt-PT), accent normalization, voice variation & mute cancellation
+  const spokenUtterances = [];
+  let cancelledCount = 0;
+  const mockSpeechSynth = {
+    speaking: false,
+    getVoices: () => [
+      { name: 'Joana', lang: 'pt-PT' },
+      { name: 'Cristiano', lang: 'pt-PT' }
+    ],
+    speak: (u) => {
+      spokenUtterances.push(u);
+    },
+    cancel: () => {
+      cancelledCount += 1;
+    }
+  };
+  const sound = new LisboaSoundEngine({ speechSynth: mockSpeechSynth });
+  assert.equal(sound.speakPortuguese('A nossa!', { priority: true, voiceSeed: 3 }), true);
+  assert.equal(sound.speakPortuguese('Boa noite!', { priority: true, voiceSeed: 14 }), true);
+  assert.equal(sound.speakPortuguese('Saude!', { priority: true, voiceSeed: 27 }), true);
+  assert.equal(spokenUtterances.length, 3);
+  assert.equal(spokenUtterances[0].lang, 'pt-PT');
+  assert.equal(spokenUtterances[0].text, 'À nossa!');
+  assert.equal(spokenUtterances[1].text, 'Boa noite!');
+  assert.equal(spokenUtterances[2].text, 'Saúde!');
+  assert.notEqual(spokenUtterances[0].pitch, spokenUtterances[1].pitch, 'Different speakers should have varied vocal pitch');
+
+  sound.setMuted(true);
+  assert.ok(cancelledCount >= 3, 'Muting audio should cancel active speech synthesis');
+  assert.equal(sound.speakPortuguese('Bom dia!', { priority: true }), false, 'Muted sound engine must not speak');
+
+  // 2) Zero floating typed speech bubbles rendered on canvas for player greetings or Bairro Alto evening revelers
+  const engine = new MemoriesGameEngine();
+  engine.setMonth(7, { silent: true });
+  const state = engine.getState();
+  state.minutesOfDay = 21 * 60; // Evening party time in Bairro Alto
+  state.bairroAltoPartyActive = true;
+  engine.setPlayerPosition(185, 224); // Right next to Bairro Alto revelers
+  engine.triggerEmote('Boa noite!', 3.0);
+  engine.setRemotePlayers([
+    {
+      id: 'peer-greet',
+      slot: 2,
+      name: 'Traveler 2',
+      outfitId: 'alfama-dress',
+      x: 205,
+      y: 224,
+      facing: 'left',
+      walkPhase: 0,
+      isMoving: false,
+      mode: 'overworld',
+      emoteText: 'A nossa!'
+    }
+  ]);
+
+  const drawnTexts = [];
+  const noop = () => {};
+  const recordingCanvas = {
+    width: 960,
+    height: 540,
+    getContext: () =>
+      new Proxy(
+        {
+          fillText: (txt) => {
+            drawnTexts.push(String(txt));
+          },
+          measureText: (txt) => ({ width: String(txt).length * 6 }),
+          createLinearGradient: () => ({ addColorStop: noop }),
+          createRadialGradient: () => ({ addColorStop: noop })
+        },
+        {
+          get(target, prop) {
+            if (prop in target) return target[prop];
+            return noop;
+          },
+          set(target, prop, val) {
+            target[prop] = val;
+            return true;
+          }
+        }
+      )
+  };
+  const renderer = new LisboaCanvasRenderer(recordingCanvas);
+  state.viewMode = 'street3d';
+  renderer.render(state, engine.getNearbyInteraction(), 0.016);
+  state.viewMode = 'overhead';
+  renderer.render(state, engine.getNearbyInteraction(), 0.016);
+
+  const forbiddenSpokenPhrases = ['Boa noite!', 'A nossa!', 'Saude!', 'Viva o Bairro Alto!', 'Mais uma imperial!', 'Que festa!'];
+  for (const phrase of forbiddenSpokenPhrases) {
+    assert.equal(
+      drawnTexts.includes(phrase),
+      false,
+      `Spoken phrase "${phrase}" must be spoken out loud, never typed as a canvas speech bubble`
+    );
+  }
+
+  // 3) Randomized walker & jogger locations, corridors, speeds, and clothes across sessions, month switches & overnight rests
+  const walkerColors = new Set(state.npcs.map((n) => n.primaryColor));
+  const walkerStyles = new Set(state.npcs.map((n) => n.styleType));
+  const walkerCorridors = new Set(state.npcs.map((n) => `${n.patrolAxis}:${n.y}:${n.min}:${n.max}`));
+  assert.ok(walkerColors.size >= 5, `Expected diverse randomized walker clothes colors, got ${walkerColors.size}`);
+  assert.ok(walkerStyles.size >= 3, `Expected diverse randomized walker garment silhouettes, got ${walkerStyles.size}`);
+  assert.equal(walkerCorridors.size, state.npcs.length, 'Every walker in a session should spawn on a distinct sidewalk corridor');
+
+  const jogShirtsAcrossRuns = new Set();
+  const jogCorridorsAcrossRuns = new Set();
+  for (let i = 0; i < 6; i += 1) {
+    engine.setMonth(7, { silent: true });
+    for (const j of engine.getState().joggers) {
+      jogShirtsAcrossRuns.add(`${j.shirt}|${j.shorts}|${j.shoesColor}|${j.hatType}`);
+      jogCorridorsAcrossRuns.add(`${j.y}:${j.min}:${j.max}`);
+      assert.equal(isPointOnSidewalk(j.x, j.y), true, `Randomized jogger ${j.id} must be on a walkable sidewalk`);
+    }
+  }
+  assert.ok(jogShirtsAcrossRuns.size >= 5, 'Joggers should wear varied randomized athletic outfits across runs');
+  assert.ok(jogCorridorsAcrossRuns.size >= 4, 'Joggers should appear in varied corridors across Lisbon');
+
+  const beforeRestSnapshot = engine.getState().npcs.map((n) => `${n.x},${n.y},${n.primaryColor}`).join(';');
+  engine.restOvernight();
+  const afterRestSnapshot = engine.getState().npcs.map((n) => `${n.x},${n.y},${n.primaryColor}`).join(';');
+  assert.notEqual(afterRestSnapshot, beforeRestSnapshot, 'Resting overnight should refresh pedestrian locations and wardrobes');
 });
 
 test('compliance check: no emojis, no license mentions, and no prohibited internal naming', () => {

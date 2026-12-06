@@ -335,9 +335,14 @@ class _Mixin {
         walkPhase: npc.walkPhase,
         isMoving: npc.isMoving !== false,
         outfitId: npc.outfitId,
-        tunicColor: npc.shirt,
-        scarfColor: '#e6dcc8',
-        hairColor: npc.hair,
+        styleType: npc.styleType,
+        primaryColor: npc.primaryColor || npc.shirt,
+        secondaryColor: npc.secondaryColor,
+        accentColor: npc.accentColor,
+        pantsColor: npc.pantsColor,
+        skinColor: npc.skinColor,
+        hairColor: npc.hairColor || npc.hair,
+        hatType: npc.hatType,
         hasUmbrella: carryingUmbrella,
         isPlayer: false
       });
@@ -366,10 +371,15 @@ class _Mixin {
         facing: jog.dir > 0 ? 'right' : 'left',
         walkPhase: jog.walkPhase,
         isMoving: true,
-        outfitId: 'maritime-striped',
-        tunicColor: jog.shirt,
-        scarfColor: '#ffffff',
-        hairColor: jog.hair,
+        styleType: 'sailor',
+        primaryColor: jog.shirt,
+        secondaryColor: jog.trimColor || '#ffffff',
+        accentColor: jog.headbandColor || '#ffffff',
+        pantsColor: jog.shorts || '#0f172a',
+        shoesColor: jog.shoesColor,
+        skinColor: jog.skinColor,
+        hairColor: jog.hair || jog.hairColor,
+        hatType: jog.hatType || 'sweatband',
         label: '',
         isPlayer: false
       });
@@ -1768,15 +1778,16 @@ class _Mixin {
 
   drawCharacterSprite(ctx, x, y, opts) {
     const outfit = opts.outfitId ? getOutfitById(opts.outfitId) : null;
-    const styleType = outfit ? outfit.styleType : 'trench';
-    const primary = outfit ? outfit.primaryColor : (opts.tunicColor || '#1b4d89');
-    const secondary = outfit ? outfit.secondaryColor : (opts.scarfColor || '#d4583b');
-    const accent = outfit ? outfit.accentColor : '#eab308';
-    const pantsColor = outfit ? outfit.pantsColor : '#3b2b22';
-    const hairColor = outfit ? outfit.hairColor : (opts.hairColor || '#2d211b');
-    const skinColor = outfit ? outfit.skinColor : '#f2cfb2';
+    const styleType = opts.styleType || (outfit ? outfit.styleType : 'trench');
+    const primary = opts.primaryColor || opts.tunicColor || (outfit ? outfit.primaryColor : '#1b4d89');
+    const secondary = opts.secondaryColor || opts.scarfColor || (outfit ? outfit.secondaryColor : '#d4583b');
+    const accent = opts.accentColor || (outfit ? outfit.accentColor : '#eab308');
+    const pantsColor = opts.pantsColor || (outfit ? outfit.pantsColor : '#3b2b22');
+    const shoesColor = opts.shoesColor || pantsColor;
+    const hairColor = opts.hairColor || (outfit ? outfit.hairColor : '#2d211b');
+    const skinColor = opts.skinColor || (outfit ? outfit.skinColor : '#f2cfb2');
     const ringColor = outfit ? outfit.ringColor : '#d4583b';
-    const hatType = outfit ? outfit.hatType : 'none';
+    const hatType = opts.hatType ?? (outfit ? outfit.hatType : 'none');
     const isTraveler = Boolean(opts.isPlayer || opts.isRemotePlayer);
 
     const bob = opts.isMoving ? Math.sin(opts.walkPhase) * 2.5 : 0;
@@ -1802,7 +1813,7 @@ class _Mixin {
     }
 
     // Shoes / boots / legs
-    ctx.fillStyle = pantsColor;
+    ctx.fillStyle = shoesColor;
     ctx.beginPath();
     ctx.arc(x - 4, y + 8 + legSwing * 0.45, 3.4, 0, Math.PI * 2);
     ctx.arc(x + 4, y + 8 - legSwing * 0.45, 3.4, 0, Math.PI * 2);
@@ -2037,6 +2048,16 @@ class _Mixin {
       ctx.fill();
       ctx.fillStyle = accent;
       ctx.fillRect(x - 6, y - 20.8 + bob, 12, 2);
+    } else if (hatType === 'sweatband') {
+      ctx.fillStyle = accent;
+      ctx.fillRect(x - 7, y - 18.2 + bob, 14, 2.4);
+    } else if (hatType === 'cap') {
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 19.2 + bob, 7.8, 3.6, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+      const visorX = opts.facing === 'left' ? x - 11.5 : x - 2;
+      ctx.fillRect(visorX, y - 19.2 + bob, 13.5, 2.2);
     }
 
     // Eyes
@@ -2081,20 +2102,15 @@ class _Mixin {
       ctx.fillText(opts.label, x, pillY + 10.5);
     }
 
-    // Floating quick greeting / speech bubble
+    // Subtle wordless voice-wave ripple when speaking out loud (never typed text!)
     if (opts.emoteText) {
-      ctx.font = '600 9.5px "Segoe UI", sans-serif';
-      const bubbleW = Math.ceil(ctx.measureText(opts.emoteText).width) + 16;
-      const bubbleY = (opts.label ? hatTopY - 36 : hatTopY - 22);
-      drawRoundedRect(ctx, x - bubbleW / 2, bubbleY, bubbleW, 18, 6);
-      ctx.fillStyle = '#fffbeb';
-      ctx.fill();
-      ctx.strokeStyle = '#d97706';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#78350f';
-      ctx.fillText(opts.emoteText, x, bubbleY + 12);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.5;
+      for (let a = 1; a <= 3; a += 1) {
+        ctx.beginPath();
+        ctx.arc(x + 9, y - 14 + bob, 3 + a * 3.2, -0.6, 0.6);
+        ctx.stroke();
+      }
     }
 
     ctx.restore();

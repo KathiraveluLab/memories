@@ -699,8 +699,8 @@ class _Mixin {
     if (Array.isArray(transit.npcs)) {
       const serverIds = new Set(transit.npcs.map((n) => n.id));
       const allDefs = new Map([...AMBIENT_NPCS, ...SEASONAL_CROWD_NPCS].map((d) => [d.id, d]));
-      // Keep base NPCs and active server seasonal NPCs aligned cleanly
-      this.state.npcs = this.state.npcs.filter((n) => !n.seasonal || serverIds.has(n.id));
+      // Keep active server NPCs aligned cleanly
+      this.state.npcs = this.state.npcs.filter((n) => serverIds.has(n.id));
       for (const sn of transit.npcs) {
         let localNpc = this.state.npcs.find((n) => n.id === sn.id);
         if (!localNpc) {
@@ -709,6 +709,20 @@ class _Mixin {
           localNpc = createNpcRecord(def);
           this.state.npcs.push(localNpc);
         }
+        if (sn.styleType) localNpc.styleType = sn.styleType;
+        if (sn.primaryColor) {
+          localNpc.primaryColor = sn.primaryColor;
+          localNpc.shirt = sn.primaryColor;
+        }
+        if (sn.secondaryColor) localNpc.secondaryColor = sn.secondaryColor;
+        if (sn.accentColor) localNpc.accentColor = sn.accentColor;
+        if (sn.pantsColor) localNpc.pantsColor = sn.pantsColor;
+        if (sn.skinColor) localNpc.skinColor = sn.skinColor;
+        if (sn.hairColor) {
+          localNpc.hairColor = sn.hairColor;
+          localNpc.hair = sn.hairColor;
+        }
+        if (sn.hatType) localNpc.hatType = sn.hatType;
         localNpc.targetX = sn.x;
         localNpc.targetY = sn.y;
         const jumpDist = Math.hypot((sn.x ?? localNpc.x) - localNpc.x, (sn.y ?? localNpc.y) - localNpc.y);
@@ -721,7 +735,7 @@ class _Mixin {
       }
     }
 
-    // 4b. Authoritative Warm-Month Tagus Riverside Joggers
+    // 4b. Authoritative Warm-Month Lisboa Joggers
     if (Array.isArray(transit.joggers)) {
       const joggerDefs = new Map(RIVERSIDE_JOGGERS.map((j) => [j.id, j]));
       const serverJoggerIds = new Set(transit.joggers.map((j) => j.id));
@@ -734,6 +748,17 @@ class _Mixin {
           localJog = createNpcRecord(def);
           this.state.joggers.push(localJog);
         }
+        if (sj.shirt) localJog.shirt = sj.shirt;
+        if (sj.shorts) localJog.shorts = sj.shorts;
+        if (sj.trimColor) localJog.trimColor = sj.trimColor;
+        if (sj.shoesColor) localJog.shoesColor = sj.shoesColor;
+        if (sj.headbandColor) localJog.headbandColor = sj.headbandColor;
+        if (sj.skinColor) localJog.skinColor = sj.skinColor;
+        if (sj.hair) {
+          localJog.hair = sj.hair;
+          localJog.hairColor = sj.hair;
+        }
+        if (sj.hatType) localJog.hatType = sj.hatType;
         localJog.targetX = sj.x;
         localJog.targetY = sj.y;
         const jumpDist = Math.hypot((sj.x ?? localJog.x) - localJog.x, (sj.y ?? localJog.y) - localJog.y);
@@ -928,32 +953,17 @@ class _Mixin {
     this.state.month = info.month;
     this.state.monthInfo = info;
 
-    // Adjust active seasonal sidewalk crowds cleanly while keeping the 6 core Lisbon locals in place
-    const baseIds = new Set(AMBIENT_NPCS.map((n) => n.id));
-    const targetExtras = SEASONAL_CROWD_NPCS.slice(0, Math.max(0, info.crowdExtra || 0));
-    const targetExtraIds = new Set(targetExtras.map((n) => n.id));
-    const existingById = new Map(this.state.npcs.map((n) => [n.id, n]));
-
-    const nextNpcs = [];
-    for (const baseDef of AMBIENT_NPCS) {
-      nextNpcs.push(existingById.get(baseDef.id) || createNpcRecord(baseDef));
-    }
-    for (const extraDef of targetExtras) {
-      if (baseIds.has(extraDef.id)) continue;
-      if (targetExtraIds.has(extraDef.id)) {
-        nextNpcs.push(existingById.get(extraDef.id) || createNpcRecord(extraDef));
+    // Re-randomize pedestrian locations and seasonal wardrobes whenever conditions/month change
+    if (!this.globalTransitSynced) {
+      const playerOcc = this.state.player ? [{ x: this.state.player.x, y: this.state.player.y }] : [];
+      this.state.npcs = createInitialNpcs(info.month, playerOcc);
+      this.state.joggers = createInitialJoggers(info.month, playerOcc);
+    } else {
+      const targetJoggerCount = Math.max(0, info.warmJoggersCount || 0);
+      if (targetJoggerCount === 0) {
+        this.state.joggers = [];
       }
     }
-    this.state.npcs = nextNpcs;
-
-    // Warm-month riverside joggers appear ONLY in warmer Lisboa months (May - Oct)
-    const targetJoggerCount = Math.max(0, info.warmJoggersCount || 0);
-    const existingJoggers = new Map((this.state.joggers || []).map((j) => [j.id, j]));
-    this.state.joggers = RIVERSIDE_JOGGERS.slice(0, targetJoggerCount).map((def, idx) => {
-      const prev = existingJoggers.get(def.id);
-      if (prev) return prev;
-      return { ...createNpcRecord(def), dir: idx % 2 === 0 ? 1 : -1 };
-    });
 
     if (!silent) {
       this.state.statusMessage =

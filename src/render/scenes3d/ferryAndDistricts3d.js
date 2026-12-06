@@ -389,15 +389,13 @@ class _Mixin {
         ctx.textAlign = 'center';
         ctx.fillText(rp.name, px, py - 62);
         if (rp.emoteText) {
-          const ew = ctx.measureText(rp.emoteText).width + 12;
-          drawRoundedRect(ctx, px - ew * 0.5, py - 94, ew, 16, 4);
-          ctx.fillStyle = 'rgba(255, 251, 235, 0.94)';
-          ctx.fill();
-          ctx.strokeStyle = '#d97706';
-          ctx.lineWidth = 1.1;
-          ctx.stroke();
-          ctx.fillStyle = '#1e293b';
-          ctx.fillText(rp.emoteText, px, py - 82);
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1.4;
+          for (let a = 1; a <= 3; a += 1) {
+            ctx.beginPath();
+            ctx.arc(px + 12, py - 52, 4 + a * 3.5, -0.55, 0.55);
+            ctx.stroke();
+          }
         }
       });
 

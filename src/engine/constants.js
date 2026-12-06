@@ -471,31 +471,148 @@ export function createNpcRecord(npc) {
   };
 }
 
-/**
- * Randomize an NPC or jogger's sidewalk corridor, starting point, travel direction, and stride phase
- * while guaranteeing strict sidewalk walkability and minimum separation from existing pedestrians.
- */
-export function randomizePedestrianPlacement(def, occupied = [], { isJogger = Boolean(def.isJogger) } = {}) {
-  const keepHomeCorridor = def.id === 'npc-1' || def.id === 'jogger-2';
-  const isParqueNacoes = (def.x || 0) >= 2850;
-  const pool = isJogger
-    ? LISBOA_RANDOM_JOGGER_CORRIDORS.filter((c) => (isParqueNacoes ? c.min >= 2850 : c.max < 2850))
-    : LISBOA_RANDOM_NPC_CORRIDORS.filter((c) => (isParqueNacoes ? (c.x ?? c.min) >= 2850 : (c.x ?? c.max) < 2850));
+const RANDOM_SKIN_TONES = [
+  '#f5dcc4', '#edd0b4', '#e3be9a', '#d4a373', '#c68b59', '#a46b43', '#845232', '#633b22'
+];
 
+const RANDOM_HAIR_COLORS = [
+  '#1c1613', '#2c221e', '#3d2b1f', '#5a3d28', '#78492a', '#8c3b2b', '#b07d48', '#c9a26b', '#4b5563', '#9ca3af'
+];
+
+const RANDOM_WALKER_PRIMARIES = [
+  '#1e4b7a', '#9f3228', '#156552', '#b45309', '#6d28d9', '#be185d', '#0f766e', '#c2410c',
+  '#1d4ed8', '#4338ca', '#b91c1c', '#0369a1', '#15803d', '#a16207', '#7e22ce', '#334155',
+  '#9a3412', '#0e7490', '#4d7c0f', '#be123c', '#d97706', '#2563eb', '#5b21b6', '#f4efe4'
+];
+
+const RANDOM_WALKER_SECONDARIES = [
+  '#f59e0b', '#fde68a', '#38bdf8', '#fb7185', '#34d399', '#e2e8f0', '#f97316',
+  '#a78bfa', '#facc15', '#2dd4bf', '#fda4af', '#cbd5e1', '#fef08a', '#6ee7b7'
+];
+
+const RANDOM_WALKER_ACCENTS = [
+  '#ef4444', '#f59e0b', '#10b981', '#06b6d4', '#ec4899', '#eab308', '#8b5cf6', '#f97316', '#14b8a6', '#e11d48'
+];
+
+const RANDOM_WALKER_PANTS = [
+  '#1e293b', '#334155', '#1f2937', '#3f3f46', '#44403c', '#1e3a5f', '#3b2f2f', '#27272a', '#475569', '#292524'
+];
+
+const RANDOM_JOGGER_SHIRTS = [
+  '#0ea5e9', '#ef4444', '#10b981', '#f97316', '#8b5cf6', '#ec4899', '#eab308', '#06b6d4',
+  '#22c55e', '#f43f5e', '#3b82f6', '#14b8a6', '#a855f7', '#fb923c', '#84cc16', '#e11d48'
+];
+
+const RANDOM_JOGGER_SHORTS = [
+  '#0f172a', '#1e293b', '#334155', '#18181b', '#1e1b4b', '#14532d', '#312e81', '#3f3f46', '#1f2937', '#4c0519'
+];
+
+const RANDOM_JOGGER_SNEAKERS = [
+  '#f8fafc', '#facc15', '#38bdf8', '#fb7185', '#4ade80', '#fb923c', '#e2e8f0', '#a3e635'
+];
+
+function pickRandom(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+function shuffleList(items) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+export function generateRandomPedestrianWardrobe({ isJogger = false, month = DEFAULT_MONTH } = {}) {
+  const skinColor = pickRandom(RANDOM_SKIN_TONES);
+  const hairColor = pickRandom(RANDOM_HAIR_COLORS);
+  const isCoolMonth = month <= 3 || month >= 11;
+
+  if (isJogger) {
+    const shirt = pickRandom(RANDOM_JOGGER_SHIRTS);
+    const shorts = pickRandom(RANDOM_JOGGER_SHORTS);
+    const trimChoices = RANDOM_JOGGER_SNEAKERS.filter((c) => c !== shirt);
+    const trimColor = pickRandom(trimChoices.length > 0 ? trimChoices : RANDOM_JOGGER_SNEAKERS);
+    const shoesColor = pickRandom(RANDOM_JOGGER_SNEAKERS);
+    const headbandColor = pickRandom(RANDOM_WALKER_ACCENTS);
+    const hatType = pickRandom(['sweatband', 'cap', 'none', 'sweatband', 'cap']);
+    const speed = Math.round((73 + Math.random() * 15) * 10) / 10;
+    return {
+      shirt,
+      shorts,
+      trimColor,
+      shoesColor,
+      headbandColor,
+      skinColor,
+      hair: hairColor,
+      hairColor,
+      hatType,
+      speed
+    };
+  }
+
+  const styleChoices = isCoolMonth
+    ? ['trench', 'poncho', 'blazer', 'overalls', 'sailor', 'trench', 'poncho']
+    : ['trench', 'sundress', 'poncho', 'sailor', 'overalls', 'blazer', 'sundress'];
+  const styleType = pickRandom(styleChoices);
+  const primaryColor = pickRandom(RANDOM_WALKER_PRIMARIES);
+  const secChoices = RANDOM_WALKER_SECONDARIES.filter((c) => c !== primaryColor);
+  const secondaryColor = pickRandom(secChoices.length > 0 ? secChoices : RANDOM_WALKER_SECONDARIES);
+  const accentColor = pickRandom(RANDOM_WALKER_ACCENTS);
+  const pantsColor = pickRandom(RANDOM_WALKER_PANTS);
+  const hatChoices = isCoolMonth
+    ? ['none', 'beret', 'flatcap', 'fedora', 'none']
+    : ['none', 'none', 'sunhat', 'beret', 'headband', 'flatcap', 'fedora'];
+  const hatType = pickRandom(hatChoices);
+  const speed = Math.round((14.5 + Math.random() * 8.0) * 10) / 10;
+
+  return {
+    styleType,
+    primaryColor,
+    secondaryColor,
+    accentColor,
+    pantsColor,
+    skinColor,
+    hairColor,
+    hair: hairColor,
+    shirt: primaryColor,
+    hatType,
+    speed
+  };
+}
+
+/**
+ * Randomize an NPC or jogger's sidewalk corridor, starting point, travel direction, stride phase,
+ * and procedural wardrobe while guaranteeing strict sidewalk walkability and minimum separation.
+ */
+export function randomizePedestrianPlacement(
+  def,
+  occupied = [],
+  { isJogger = Boolean(def.isJogger), month = DEFAULT_MONTH, corridorOverride = null } = {}
+) {
+  const basePool = isJogger ? LISBOA_RANDOM_JOGGER_CORRIDORS : LISBOA_RANDOM_NPC_CORRIDORS;
+  const eligiblePool = def.id === 'npc-1'
+    ? basePool.filter((c) => (c.patrolAxis || 'x') === 'x')
+    : basePool;
   const chosenCorridor =
-    !keepHomeCorridor && pool.length > 0 && Math.random() < 0.72
-      ? pool[Math.floor(Math.random() * pool.length)]
-      : { patrolAxis: def.patrolAxis || 'x', x: def.x, y: def.y, min: def.min, max: def.max };
+    corridorOverride && (def.id !== 'npc-1' || (corridorOverride.patrolAxis || 'x') === 'x')
+      ? corridorOverride
+      : eligiblePool.length > 0
+        ? pickRandom(eligiblePool)
+        : { patrolAxis: def.patrolAxis || 'x', x: def.x, y: def.y, min: def.min, max: def.max };
 
   const axis = chosenCorridor.patrolAxis || 'x';
   const lo = chosenCorridor.min + 14;
-  const hi = def.id === 'npc-1' ? Math.min(645, chosenCorridor.max - 14) : Math.max(lo + 1, chosenCorridor.max - 14);
+  const hi = Math.max(lo + 1, chosenCorridor.max - 14);
   let x = axis === 'x' ? chosenCorridor.min : chosenCorridor.x;
   let y = axis === 'x' ? chosenCorridor.y : chosenCorridor.min;
 
   for (let attempt = 0; attempt < 24; attempt += 1) {
     const along = Math.round(lo + Math.random() * (hi - lo));
-    const latJitter = keepHomeCorridor ? 0 : Math.round((Math.random() - 0.5) * 2);
+    const latJitter = Math.round((Math.random() - 0.5) * 2);
     const cx = axis === 'x' ? along : chosenCorridor.x + latJitter;
     const cy = axis === 'x' ? chosenCorridor.y + latJitter : along;
     if (!isPointOnSidewalk(cx, cy)) continue;
@@ -516,8 +633,10 @@ export function randomizePedestrianPlacement(def, occupied = [], { isJogger = Bo
 
   const dir = Math.random() < 0.5 ? 1 : -1;
   const walkPhase = Math.random() * Math.PI * 2;
+  const wardrobe = generateRandomPedestrianWardrobe({ isJogger, month });
   const record = {
     ...def,
+    ...wardrobe,
     patrolAxis: axis,
     min: chosenCorridor.min,
     max: chosenCorridor.max,
@@ -536,18 +655,37 @@ export function randomizePedestrianPlacement(def, occupied = [], { isJogger = Bo
   return record;
 }
 
-export function createInitialNpcs(month = DEFAULT_MONTH) {
+export function createInitialNpcs(month = DEFAULT_MONTH, extraOccupied = []) {
   const info = getMonthInfo(month);
-  const extras = SEASONAL_CROWD_NPCS.slice(0, Math.max(0, info.crowdExtra || 0));
-  const occupied = [{ x: 950, y: 544 }];
-  return [...AMBIENT_NPCS, ...extras].map((def) => randomizePedestrianPlacement(def, occupied, { isJogger: false }));
+  const extras = shuffleList(SEASONAL_CROWD_NPCS).slice(0, Math.max(0, info.crowdExtra || 0));
+  const occupied = [{ x: 950, y: 544 }, ...extraOccupied];
+  const shuffledCorridors = shuffleList(LISBOA_RANDOM_NPC_CORRIDORS);
+  return [...AMBIENT_NPCS, ...extras].map((def, idx) => {
+    let corridor = shuffledCorridors[idx % shuffledCorridors.length];
+    if (def.id === 'npc-1' && (corridor.patrolAxis || 'x') !== 'x') {
+      corridor = shuffledCorridors.find((c) => (c.patrolAxis || 'x') === 'x') || corridor;
+    }
+    return randomizePedestrianPlacement(def, occupied, {
+      isJogger: false,
+      month: info.month,
+      corridorOverride: corridor
+    });
+  });
 }
 
-export function createInitialJoggers(month = DEFAULT_MONTH) {
+export function createInitialJoggers(month = DEFAULT_MONTH, extraOccupied = []) {
   const info = getMonthInfo(month);
   const count = Math.max(0, info.warmJoggersCount || 0);
-  const occupied = [{ x: 950, y: 544 }];
-  return RIVERSIDE_JOGGERS.slice(0, count).map((j) => randomizePedestrianPlacement(j, occupied, { isJogger: true }));
+  const occupied = [{ x: 950, y: 544 }, ...extraOccupied];
+  const shuffledCorridors = shuffleList(LISBOA_RANDOM_JOGGER_CORRIDORS);
+  const shuffledDefs = shuffleList(RIVERSIDE_JOGGERS).slice(0, count);
+  return shuffledDefs.map((j, idx) =>
+    randomizePedestrianPlacement(j, occupied, {
+      isJogger: true,
+      month: info.month,
+      corridorOverride: shuffledCorridors[idx % shuffledCorridors.length]
+    })
+  );
 }
 
 export function recordLog(state, type, summary) {

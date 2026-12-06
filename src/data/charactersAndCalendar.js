@@ -129,15 +129,24 @@ export const LISBOA_RANDOM_NPC_CORRIDORS = [
   { patrolAxis: 'x', y: -1134, min: 1020, max: 1340 },
   { patrolAxis: 'x', y: -1814, min: 1020, max: 1340 },
   { patrolAxis: 'x', y: -316, min: 1820, max: 2120 },
+  { patrolAxis: 'x', y: -1134, min: 1820, max: 2120 },
+  { patrolAxis: 'x', y: -1814, min: 1820, max: 2120 },
+  { patrolAxis: 'x', y: -1134, min: -480, max: -120 },
+  { patrolAxis: 'x', y: -1814, min: -480, max: -120 },
+  { patrolAxis: 'x', y: -454, min: 580, max: 860 },
+  { patrolAxis: 'x', y: -996, min: 580, max: 860 },
+  { patrolAxis: 'x', y: -1676, min: 580, max: 860 },
+  { patrolAxis: 'x', y: 878, min: 580, max: 860 },
   { patrolAxis: 'x', y: -316, min: 3440, max: 3960 },
   { patrolAxis: 'y', x: 3426, min: -120, max: 210 },
   { patrolAxis: 'x', y: 542, min: 3445, max: 3980 },
   { patrolAxis: 'x', y: -460, min: 3440, max: 3830 },
   { patrolAxis: 'x', y: 678, min: 3445, max: 3980 },
-  { patrolAxis: 'x', y: 996, min: 2940, max: 4020 }
+  { patrolAxis: 'x', y: 996, min: 2940, max: 4020 },
+  { patrolAxis: 'x', y: 214, min: 2960, max: 3295 }
 ];
 
-// Verified continuous Tagus Waterfront & Parque Tejo promenade corridors for randomized jogger placement
+// Verified continuous Tagus Waterfront, Parque Tejo, Parque Eduardo VII, Estrela & Campo Grande corridors for randomized jogger placement
 export const LISBOA_RANDOM_JOGGER_CORRIDORS = [
   { patrolAxis: 'x', y: 992, min: -1220, max: -640 },
   { patrolAxis: 'x', y: 992, min: 235, max: 585 },
@@ -145,7 +154,12 @@ export const LISBOA_RANDOM_JOGGER_CORRIDORS = [
   { patrolAxis: 'x', y: 992, min: 1465, max: 2115 },
   { patrolAxis: 'x', y: 992, min: 2260, max: 2820 },
   { patrolAxis: 'x', y: 992, min: 2940, max: 3520 },
-  { patrolAxis: 'x', y: 992, min: 3560, max: 4040 }
+  { patrolAxis: 'x', y: 992, min: 3560, max: 4040 },
+  { patrolAxis: 'x', y: -1134, min: 580, max: 860 },
+  { patrolAxis: 'x', y: -1814, min: 580, max: 860 },
+  { patrolAxis: 'x', y: -1134, min: -480, max: -120 },
+  { patrolAxis: 'x', y: -316, min: 3440, max: 3960 },
+  { patrolAxis: 'x', y: 214, min: 2960, max: 3295 }
 ];
 
 export function getOutfitById(id) {

@@ -14,9 +14,12 @@ import {
 export { computeSoundscapeProfile };
 
 export class LisboaSoundEngine {
-  constructor({ audioContextFactory = null, audioElementFactory = null } = {}) {
+  constructor({ audioContextFactory = null, audioElementFactory = null, speechSynth = null } = {}) {
     this.audioContextFactory = audioContextFactory;
     this.audioElementFactory = audioElementFactory;
+    this.speechSynth = speechSynth;
+    this.lastAmbientSpeechAt = 0;
+    this.spokenHistory = [];
     this.ctx = null;
     this.muted = false;
     this.unlocked = false;
@@ -975,6 +978,14 @@ export class LisboaSoundEngine {
 
   setMuted(muted) {
     this.muted = Boolean(muted);
+    if (this.muted) {
+      const synth = this.getSpeechSynth();
+      try {
+        synth?.cancel?.();
+      } catch {
+        // Ignore
+      }
+    }
     this.syncFadoMediaElement();
     this.applyGains();
     return this.muted;
@@ -1347,6 +1358,108 @@ export class LisboaSoundEngine {
         osc.stop(t + 0.35);
       }
     }
+  }
+
+  getSpeechSynth() {
+    if (this.speechSynth) return this.speechSynth;
+    if (typeof window !== 'undefined' && window.speechSynthesis) return window.speechSynthesis;
+    return null;
+  }
+
+  normalizePortugueseSpeech(rawText) {
+    let s = String(rawText || '').trim();
+    if (!s) return '';
+    s = s
+      .replace(/\bA nossa\b/gi, 'À nossa')
+      .replace(/\bSaude\b/gi, 'Saúde')
+      .replace(/\bOla\b/gi, 'Olá')
+      .replace(/\bcafe\b/gi, 'café')
+      .replace(/\bAgua\b/gi, 'Água')
+      .replace(/\bProxima\b/gi, 'Próxima');
+    return s;
+  }
+
+  /**
+   * Speak a Portuguese greeting, toast, or reply out loud (European Portuguese pt-PT)
+   * without rendering typed text bubbles over characters' heads.
+   */
+  speakPortuguese(rawText, { priority = false, voiceSeed = 0, volume = 0.88 } = {}) {
+    const phrase = this.normalizePortugueseSpeech(rawText);
+    if (!phrase || this.disposed || this.muted) return false;
+    if (!this.unlocked && !priority && !this.speechSynth) return false;
+
+    const nowMs = Date.now();
+    if (!priority && nowMs - this.lastAmbientSpeechAt < 6800) {
+      return false;
+    }
+
+    const synth = this.getSpeechSynth();
+    const UtterCtor =
+      typeof SpeechSynthesisUtterance === 'function'
+        ? SpeechSynthesisUtterance
+        : function FallbackUtterance(t) {
+            this.text = t;
+            this.lang = 'pt-PT';
+            this.rate = 1;
+            this.pitch = 1;
+            this.volume = 1;
+          };
+
+    const seed = Math.abs(Math.round(Number(voiceSeed) || 0));
+    const pitch = clamp(0.88 + ((seed * 37) % 30) * 0.01, 0.85, 1.18);
+    const rate = clamp(0.95 + ((seed * 19) % 14) * 0.008, 0.92, 1.06);
+
+    if (synth && typeof synth.speak === 'function') {
+      try {
+        if (!priority && synth.speaking) return false;
+        if (priority && typeof synth.cancel === 'function') {
+          synth.cancel();
+        }
+        const utter = new UtterCtor(phrase);
+        utter.lang = 'pt-PT';
+        utter.rate = rate;
+        utter.pitch = pitch;
+        utter.volume = clamp(volume, 0.1, 1.0);
+        const voices = synth.getVoices?.() || [];
+        const ptVoices = voices.filter((v) => /^pt[-_]?PT/i.test(v.lang));
+        const anyPtVoices = ptVoices.length > 0 ? ptVoices : voices.filter((v) => /^pt/i.test(v.lang));
+        if (anyPtVoices.length > 0) {
+          utter.voice = anyPtVoices[seed % anyPtVoices.length];
+        }
+        synth.speak(utter);
+        if (!priority) this.lastAmbientSpeechAt = nowMs;
+        this.spokenHistory.push({ text: phrase, pitch, rate, priority });
+        if (this.spokenHistory.length > 24) this.spokenHistory.shift();
+        return true;
+      } catch {
+        // Fall through to subtle WebAudio vocal inflection if speechSynthesis is blocked
+      }
+    }
+
+    // Gentle WebAudio two-syllable vocal inflection fallback when speechSynthesis is unavailable
+    if (this.ctx && this.sfxBus && this.unlocked) {
+      const now = this.ctx.currentTime;
+      const baseFreq = 195 * pitch;
+      for (const [idx, mult] of [1.0, 1.18].entries()) {
+        const t = now + idx * 0.11;
+        const osc = this.ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq * mult, t);
+        const env = this.ctx.createGain();
+        env.gain.setValueAtTime(0.0001, t);
+        env.gain.linearRampToValueAtTime(0.06, t + 0.02);
+        env.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+        osc.connect(env);
+        env.connect(this.sfxBus);
+        osc.start(t);
+        osc.stop(t + 0.16);
+      }
+      if (!priority) this.lastAmbientSpeechAt = nowMs;
+      this.spokenHistory.push({ text: phrase, pitch, rate, priority });
+      if (this.spokenHistory.length > 24) this.spokenHistory.shift();
+      return true;
+    }
+    return false;
   }
 
   announceNextStop(stopName, { mode = 'bus', ringBell = true } = {}) {

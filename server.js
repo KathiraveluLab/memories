@@ -20,7 +20,12 @@ import {
   DEFAULT_MONTH,
   getMonthInfo
 } from './src/data.js';
-import { isPointOnSidewalk, randomizePedestrianPlacement } from './src/engine.js';
+import {
+  isPointOnSidewalk,
+  randomizePedestrianPlacement,
+  createInitialNpcs,
+  createInitialJoggers
+} from './src/engine.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -302,16 +307,8 @@ export function createMultiplayerServer({
 
   // Authoritative server-owned Ambient Lisboa Villagers & Seasonal Crowds patrolling strictly on sidewalks (randomized per server boot!)
   const initialOccupied = [...MULTIPLAYER_SPAWN_POINTS.map((p) => ({ x: p.x, y: p.y }))];
-  const createServerNpc = (npc, isJogger = false) =>
-    randomizePedestrianPlacement(npc, initialOccupied, { isJogger });
-  let sharedNpcs = [
-    ...AMBIENT_NPCS,
-    ...SEASONAL_CROWD_NPCS.slice(0, Math.max(0, getMonthInfo(worldClock.month).crowdExtra || 0))
-  ].map((n) => createServerNpc(n, false));
-  let sharedJoggers = RIVERSIDE_JOGGERS.slice(
-    0,
-    Math.max(0, getMonthInfo(worldClock.month).warmJoggersCount || 0)
-  ).map((j) => createServerNpc(j, true));
+  let sharedNpcs = createInitialNpcs(worldClock.month, initialOccupied);
+  let sharedJoggers = createInitialJoggers(worldClock.month, initialOccupied);
   const sharedFuniculars = FUNICULAR_LINES.map((f, idx) => ({
     ...f,
     progress: idx === 0 ? 0.22 : 0.72,
@@ -320,18 +317,9 @@ export function createMultiplayerServer({
   }));
 
   function syncServerCrowdForMonth(monthNum) {
-    const info = getMonthInfo(monthNum);
-    const extras = SEASONAL_CROWD_NPCS.slice(0, Math.max(0, info.crowdExtra || 0));
-    const occupied = sharedNpcs.map((n) => ({ x: n.x, y: n.y }));
-    const existingById = new Map(sharedNpcs.map((n) => [n.id, n]));
-    sharedNpcs = [...AMBIENT_NPCS, ...extras].map(
-      (def) => existingById.get(def.id) || randomizePedestrianPlacement(def, occupied, { isJogger: false })
-    );
-
-    const existingJoggers = new Map(sharedJoggers.map((j) => [j.id, j]));
-    sharedJoggers = RIVERSIDE_JOGGERS.slice(0, Math.max(0, info.warmJoggersCount || 0)).map(
-      (def) => existingJoggers.get(def.id) || randomizePedestrianPlacement(def, occupied, { isJogger: true })
-    );
+    const occupied = [...MULTIPLAYER_SPAWN_POINTS.map((p) => ({ x: p.x, y: p.y }))];
+    sharedNpcs = createInitialNpcs(monthNum, occupied);
+    sharedJoggers = createInitialJoggers(monthNum, occupied);
   }
 
   function getServerSidewalkSpanY(x, refY) {
@@ -718,7 +706,15 @@ export function createMultiplayerServer({
         y: Math.round(n.y * 10) / 10,
         dir: n.dir,
         walkPhase: Math.round(n.walkPhase * 100) / 100,
-        isMoving: n.isMoving
+        isMoving: n.isMoving,
+        styleType: n.styleType,
+        primaryColor: n.primaryColor,
+        secondaryColor: n.secondaryColor,
+        accentColor: n.accentColor,
+        pantsColor: n.pantsColor,
+        skinColor: n.skinColor,
+        hairColor: n.hairColor,
+        hatType: n.hatType
       })),
       joggers: sharedJoggers.map((j) => ({
         id: j.id,
@@ -726,7 +722,15 @@ export function createMultiplayerServer({
         y: Math.round(j.y * 10) / 10,
         dir: j.dir,
         walkPhase: Math.round(j.walkPhase * 100) / 100,
-        isMoving: j.isMoving
+        isMoving: j.isMoving,
+        shirt: j.shirt,
+        shorts: j.shorts,
+        trimColor: j.trimColor,
+        shoesColor: j.shoesColor,
+        headbandColor: j.headbandColor,
+        skinColor: j.skinColor,
+        hair: j.hair,
+        hatType: j.hatType
       })),
       funiculars: sharedFuniculars.map((f) => ({
         id: f.id,

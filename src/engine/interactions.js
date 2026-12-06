@@ -1488,6 +1488,11 @@ class _Mixin {
     this.state.needsMealToRecoverSpeed = false;
     this.computeWalkSpeedMultiplier();
     this.state.stats.restsTaken += 1;
+    if (!this.globalTransitSynced) {
+      const playerOcc = this.state.player ? [{ x: this.state.player.x, y: this.state.player.y }] : [];
+      this.state.npcs = createInitialNpcs(this.state.month, playerOcc);
+      this.state.joggers = createInitialJoggers(this.state.month, playerOcc);
+    }
 
     const costText = paid > 0 ? `-${paid.toFixed(2)} EUR pensao stay` : 'complimentary neighborhood host stay';
     const stipendText = stipendAdded > 0 ? ` +${stipendAdded.toFixed(2)} EUR travel stipend received.` : '';
