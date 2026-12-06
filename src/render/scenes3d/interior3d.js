@@ -1270,19 +1270,13 @@ class _Mixin {
 
     // 7. Top-left Room HUD & Top-right Room Mini-Map
     const peersInRoom = (state.remotePlayers || []).filter((r) => r.mode === 'interior' && r.currentVenueId === state.currentVenueId);
-    const activeRoomToast =
-      state.sharedToast && state.sharedToast.locationKey === `venue:${venue.id}`
-        ? state.sharedToast
-        : null;
     this.drawSceneHud(
       ctx,
       cam,
       `3D INTERIOR  -  ${venue.name}`,
       seatedMeal
         ? `SEATED AT DINING TABLE: Enjoying ${seatedMeal.itemName} (+${seatedMeal.fullnessDelta} Fullness, +${seatedMeal.energyDelta} Energy)`
-        : activeRoomToast
-          ? `${(activeRoomToast.speakerName || 'COMPANION').toUpperCase()} TOAST: "${activeRoomToast.text}"`
-          : `${venue.memory.neighborhood}  |  Walk/Click Counter, Display, or Exit`,
+        : `${venue.memory.neighborhood}  |  Walk/Click Counter, Display, or Exit`,
       {
         floorRect: { x: xMin, y: yMin, w: xMax - xMin, h: yMax - yMin },
         floorColor: 'rgba(235, 224, 200, 0.24)',
@@ -1591,7 +1585,7 @@ class _Mixin {
       return;
     }
 
-    if (!activeAct) return;
+    if (!activeAct || activeAct.type === 'dialogue' || activeAct.type === 'toast') return;
 
     // 2. Visible Outcome Cards for Inspect Display, Souvenir Purchase, Proprietor Dialogue, Toast & Cathedral Bell
     ctx.save();

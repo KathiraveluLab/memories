@@ -183,6 +183,7 @@ let mpStatusInfo = { status: 'connecting', lanUrls: [], playerCount: 1 };
 const QUICK_GREETINGS = ['Ola!', 'Bom dia!', 'Boa tarde!', 'Boa noite!', 'Vamos ao cafe!', 'A nossa!'];
 let greetingIndex = 0;
 let lastSpokenPlayerEmote = '';
+let lastSpokenDialogueSeq = 0;
 const lastSpokenRemoteEmotes = new Map();
 let ambientVoiceTimer = 0;
 let ambientVoiceCursor = 0;
@@ -1630,7 +1631,7 @@ function renderActiveContextPanel(state) {
         </div>
         <button type="button" class="btn btn-secondary btn-sm" data-venue-action="exit">Step Outside</button>
       </div>
-      <div class="context-quote">"${escapeHtml(venue.greeting)}"</div>
+      <div class="context-quote">[AUDIO PT-PT] Speak in Portuguese with ${escapeHtml(venue.proprietor)} at the counter [E]</div>
       ${fadoBarHtml}
       <div class="phrase-callout">
         <span class="pt">${escapeHtml(venue.phrase.pt)}</span>
@@ -1682,7 +1683,7 @@ function renderActiveContextPanel(state) {
         </div>
         <span class="badge badge-tram">SEASONAL</span>
       </div>
-      <div class="context-quote">"${escapeHtml(cv.cry)}"</div>
+      <div class="context-quote">[AUDIO PT-PT] Speak in Portuguese with ${escapeHtml(cv.vendorName)} [E]</div>
       <div class="phrase-callout">
         <span class="pt">${escapeHtml(cv.phrase.pt)}</span>
         <span class="pron">${escapeHtml(cv.phrase.pronunciation)}</span>
@@ -2809,6 +2810,7 @@ window.addEventListener('keydown', (event) => {
   }
   if (event.code === 'KeyE' || event.code === 'Space') {
     if (!event.repeat) {
+      soundEngine.unlock();
       const res = engine.triggerNearbyInteraction();
       if (res && res.ok && res.soundEffect) {
         soundEngine.playEffect(res.soundEffect);
@@ -3241,6 +3243,7 @@ dom.activeContextPanel.addEventListener('click', (event) => {
   }
   const venueBtn = event.target.closest('[data-venue-action]');
   if (venueBtn) {
+    soundEngine.unlock();
     const act = venueBtn.dataset.venueAction;
     if (act === 'exit') engine.exitVenue();
     else if (act === 'talk') engine.talkToProprietor();
@@ -3698,7 +3701,14 @@ function frame(now) {
   prevAudioRidingId = state.ridingVehicleId;
   soundEngine.update(state);
 
-  // Speak player emotes triggered by interactions (proprietor chats, toasts, castanhas) out loud!
+  // Speak multi-turn Portuguese conversations (bartenders, shopkeepers, hosts & vendors) out loud!
+  if (state.spokenDialogue && state.spokenDialogue.seq > lastSpokenDialogueSeq) {
+    lastSpokenDialogueSeq = state.spokenDialogue.seq;
+    lastSpokenPlayerEmote = state.player.emoteText || '';
+    soundEngine.speakConversation(state.spokenDialogue.turns);
+  }
+
+  // Speak standalone player emotes triggered outside multi-turn conversations out loud!
   const curPlayerEmote = state.player.emoteText || '';
   if (curPlayerEmote && curPlayerEmote !== lastSpokenPlayerEmote) {
     lastSpokenPlayerEmote = curPlayerEmote;

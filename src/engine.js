@@ -35,6 +35,20 @@ export class MemoriesGameEngine {
     this.lastLocalCathedralChimeAt = 0;
     this.lastServerPostcardId = 0;
     this.lastLocalPostcardAt = 0;
+    this.dialogueSeq = 0;
+  }
+
+  queueSpokenDialogue(turns = [], { speaker = '', venueId = null } = {}) {
+    const cleanTurns = (Array.isArray(turns) ? turns : []).filter((t) => t && String(t.text || '').trim());
+    if (cleanTurns.length === 0) return null;
+    this.dialogueSeq += 1;
+    this.state.spokenDialogue = {
+      seq: this.dialogueSeq,
+      speaker,
+      venueId,
+      turns: cleanTurns
+    };
+    return this.state.spokenDialogue;
   }
 
 

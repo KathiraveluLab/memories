@@ -20,6 +20,8 @@ export class LisboaSoundEngine {
     this.speechSynth = speechSynth;
     this.lastAmbientSpeechAt = 0;
     this.spokenHistory = [];
+    this.dialogueTimer = null;
+    this.dialogueSeq = 0;
     this.ctx = null;
     this.muted = false;
     this.unlocked = false;
@@ -996,6 +998,7 @@ export class LisboaSoundEngine {
   setMuted(muted) {
     this.muted = Boolean(muted);
     if (this.muted) {
+      this.clearDialogueQueue();
       const synth = this.getSpeechSynth();
       try {
         synth?.cancel?.();
@@ -1410,6 +1413,14 @@ export class LisboaSoundEngine {
     return null;
   }
 
+  clearDialogueQueue() {
+    this.dialogueSeq += 1;
+    if (this.dialogueTimer) {
+      clearTimeout(this.dialogueTimer);
+      this.dialogueTimer = null;
+    }
+  }
+
   normalizePortugueseSpeech(rawText) {
     let s = String(rawText || '').trim();
     if (!s) return '';
@@ -1419,7 +1430,20 @@ export class LisboaSoundEngine {
       .replace(/\bOla\b/gi, 'Olá')
       .replace(/\bcafe\b/gi, 'café')
       .replace(/\bAgua\b/gi, 'Água')
-      .replace(/\bProxima\b/gi, 'Próxima');
+      .replace(/\bProxima\b/gi, 'Próxima')
+      .replace(/\bpao\b/gi, 'pão')
+      .replace(/\bpasteis\b/gi, 'pastéis')
+      .replace(/\bestao\b/gi, 'estão')
+      .replace(/\bestaladico\b/gi, 'estaladiço')
+      .replace(/\bja\b/gi, 'já')
+      .replace(/\bpensao\b/gi, 'pensão')
+      .replace(/\bgravacao\b/gi, 'gravação')
+      .replace(/\bedicoes\b/gi, 'edições')
+      .replace(/\btradicao\b/gi, 'tradição')
+      .replace(/\bseculos\b/gi, 'séculos')
+      .replace(/\bhistoria\b/gi, 'história')
+      .replace(/\bOceanario\b/gi, 'Oceanário')
+      .replace(/\bSe de Lisboa\b/g, 'Sé de Lisboa');
     return s;
   }
 
@@ -1427,7 +1451,10 @@ export class LisboaSoundEngine {
    * Speak a Portuguese greeting, toast, or reply out loud (European Portuguese pt-PT)
    * without rendering typed text bubbles over characters' heads.
    */
-  speakPortuguese(rawText, { priority = false, voiceSeed = 0, volume = 0.88 } = {}) {
+  speakPortuguese(
+    rawText,
+    { priority = false, voiceSeed = 0, volume = 0.88, cancelExisting = true, onEnd = null } = {}
+  ) {
     const phrase = this.normalizePortugueseSpeech(rawText);
     if (!phrase || this.disposed || this.muted) return false;
     if (!this.unlocked && !priority && !this.speechSynth) return false;
@@ -1435,6 +1462,10 @@ export class LisboaSoundEngine {
     const nowMs = Date.now();
     if (!priority && nowMs - this.lastAmbientSpeechAt < 6800) {
       return false;
+    }
+
+    if (priority && cancelExisting) {
+      this.clearDialogueQueue();
     }
 
     const synth = this.getSpeechSynth();
@@ -1456,7 +1487,7 @@ export class LisboaSoundEngine {
     if (synth && typeof synth.speak === 'function') {
       try {
         if (!priority && synth.speaking) return false;
-        if (priority && typeof synth.cancel === 'function') {
+        if (priority && cancelExisting && typeof synth.cancel === 'function') {
           synth.cancel();
         }
         const utter = new UtterCtor(phrase);
@@ -1464,6 +1495,10 @@ export class LisboaSoundEngine {
         utter.rate = rate;
         utter.pitch = pitch;
         utter.volume = clamp(volume, 0.1, 1.0);
+        if (typeof onEnd === 'function') {
+          utter.onend = onEnd;
+          utter.onerror = onEnd;
+        }
         const voices = synth.getVoices?.() || [];
         const ptVoices = voices.filter((v) => /^pt[-_]?PT/i.test(v.lang));
         const anyPtVoices = ptVoices.length > 0 ? ptVoices : voices.filter((v) => /^pt/i.test(v.lang));
@@ -1501,9 +1536,73 @@ export class LisboaSoundEngine {
       if (!priority) this.lastAmbientSpeechAt = nowMs;
       this.spokenHistory.push({ text: phrase, pitch, rate, priority });
       if (this.spokenHistory.length > 24) this.spokenHistory.shift();
+      if (typeof onEnd === 'function') {
+        this.dialogueTimer = setTimeout(onEnd, 340);
+        this.dialogueTimer.unref?.();
+      }
       return true;
     }
     return false;
+  }
+
+  /**
+   * Speak a multi-turn Portuguese conversation out loud (e.g., Traveler -> Bartender / Shopkeeper reply)
+   * without cutting off earlier turns mid-sentence.
+   */
+  speakConversation(turns = []) {
+    const validTurns = (Array.isArray(turns) ? turns : []).filter((t) => t && String(t.text || '').trim());
+    if (validTurns.length === 0 || this.disposed || this.muted) return false;
+
+    this.clearDialogueQueue();
+    const seq = this.dialogueSeq;
+    const synth = this.getSpeechSynth();
+    try {
+      synth?.cancel?.();
+    } catch {
+      // Ignore
+    }
+
+    const playTurn = (idx) => {
+      if (this.disposed || this.muted || this.dialogueSeq !== seq || idx >= validTurns.length) return;
+      const turn = validTurns[idx];
+      const text = String(turn.text || '').trim();
+      const pauseMs = Number.isFinite(turn.pauseAfterMs) ? turn.pauseAfterMs : 280;
+      let advanced = false;
+      const advance = () => {
+        if (advanced || this.disposed || this.muted || this.dialogueSeq !== seq) return;
+        advanced = true;
+        if (this.dialogueTimer) {
+          clearTimeout(this.dialogueTimer);
+          this.dialogueTimer = null;
+        }
+        if (idx + 1 < validTurns.length) {
+          if (pauseMs <= 0) {
+            playTurn(idx + 1);
+          } else {
+            this.dialogueTimer = setTimeout(() => playTurn(idx + 1), pauseMs);
+            this.dialogueTimer.unref?.();
+          }
+        }
+      };
+
+      const spoke = this.speakPortuguese(text, {
+        priority: true,
+        voiceSeed: turn.voiceSeed ?? 0,
+        volume: turn.volume ?? 0.9,
+        cancelExisting: false,
+        onEnd: idx + 1 < validTurns.length ? advance : null
+      });
+
+      if (spoke && idx + 1 < validTurns.length) {
+        // Safety fallback timer in case browser/headless speechSynthesis never dispatches onend
+        const estMs = Math.max(950, text.length * 64) + pauseMs;
+        this.dialogueTimer = setTimeout(advance, estMs);
+        this.dialogueTimer.unref?.();
+      }
+    };
+
+    playTurn(0);
+    return true;
   }
 
   announceNextStop(stopName, { mode = 'bus', ringBell = true } = {}) {
@@ -1544,6 +1643,7 @@ export class LisboaSoundEngine {
 
   dispose() {
     this.disposed = true;
+    this.clearDialogueQueue();
     for (const key of ['crackleTimer', 'fadoTimer', 'folkTimer', 'cafeTimer', 'railTimer', 'organTimer']) {
       if (this[key]) {
         clearInterval(this[key]);

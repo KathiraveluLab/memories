@@ -1289,21 +1289,18 @@ class _Mixin {
       ctx.textAlign = 'left';
       ctx.fillText(label, Math.max(12, 130 - lw * 0.3) + 8, 189);
       ctx.restore();
-    } else if (activeAct?.type === 'dialogue') {
-      // Speech bubble directly over the proprietor behind the counter
+    } else if (activeAct?.type === 'dialogue' || activeAct?.type === 'toast') {
+      // Wordless golden acoustic sound-wave arcs beside the bartender/shopkeeper while speaking Portuguese out loud (no text bubble!)
       ctx.save();
-      ctx.font = '700 9.5px "Segoe UI", sans-serif';
-      const label = `${activeAct.proprietor}: "${activeAct.phrasePt}"`;
-      const lw = Math.min(340, Math.ceil(ctx.measureText(label).width) + 18);
-      drawRoundedRect(ctx, primaryStaffX - lw * 0.5, 68, lw, 20, 6);
-      ctx.fillStyle = '#fffbeb';
-      ctx.fill();
       ctx.strokeStyle = '#d97706';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.fillStyle = '#78350f';
-      ctx.textAlign = 'center';
-      ctx.fillText(label, primaryStaffX, 81, lw - 12);
+      ctx.lineWidth = 1.6;
+      for (let a = 1; a <= 3; a += 1) {
+        const pulse = (Math.sin(this.animTime * 6 - a * 0.9) + 1) * 0.5;
+        ctx.globalAlpha = 0.35 + pulse * 0.6;
+        ctx.beginPath();
+        ctx.arc(primaryStaffX + 12, 118, 4 + a * 4, -0.6, 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 

@@ -57,7 +57,7 @@ import {
   getNeighborhoodForX
 } from '../data.js';
 import {
-  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
+  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getPortugueseTimeSalutation, hashSpeakerVoiceSeed, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
 } from './constants.js';
 
 class _Mixin {
@@ -871,13 +871,25 @@ class _Mixin {
       };
       recordLog(this.state, 'rest', `Visited ${spot.name} across the Tagus in ${dest.shortName} (+25 Energy).`);
     } else {
+      const salutation = getPortugueseTimeSalutation(this.state.minutesOfDay);
+      this.queueSpokenDialogue?.(
+        [
+          { text: `${salutation}!`, voiceSeed: 1, pauseAfterMs: 260 },
+          {
+            text: `${salutation}! Seja muito bem-vindo a ${spot.name} em ${dest.shortName}! O que vai desejar hoje?`,
+            voiceSeed: hashSpeakerVoiceSeed(spot.host)
+          }
+        ],
+        { speaker: spot.host }
+      );
       const menuLine = (spot.items || [])
         .map((it, idx) => `[${idx + 1}] ${it.name} (${it.costEur.toFixed(2)} EUR)`)
         .join('   |   ');
-      this.state.statusMessage = `${spot.host} at ${spot.name} (${dest.shortName}): "${spot.note}" Press [1] or [2] to order/buy, or use the right panel.`;
+      this.state.statusMessage = `Spoke in Portuguese with ${spot.host} at ${spot.name} (${dest.shortName}). Press [1] or [2] to order/buy, or use the right panel.`;
       this.state.southBankFeedback = {
         id: this.announcementSeq,
         spotId: spot.id,
+        isSpokenDialogue: true,
         title: `${spot.name}  -  Host: ${spot.host}`,
         speaker: spot.host,
         badge: spot.badge,
@@ -1185,13 +1197,25 @@ class _Mixin {
       };
       recordLog(this.state, 'rest', `Visited ${spot.name} in ${district.shortName} (+25 Energy).`);
     } else {
+      const salutation = getPortugueseTimeSalutation(this.state.minutesOfDay);
+      this.queueSpokenDialogue?.(
+        [
+          { text: district.phrase?.pt || `${salutation}!`, voiceSeed: 1, pauseAfterMs: 260 },
+          {
+            text: `${salutation}! Seja muito bem-vindo a ${spot.name}! O que vai desejar hoje?`,
+            voiceSeed: hashSpeakerVoiceSeed(spot.host)
+          }
+        ],
+        { speaker: spot.host }
+      );
       const menuLine = (spot.items || [])
         .map((it, idx) => `[${idx + 1}] ${it.name} (${it.costEur.toFixed(2)} EUR)`)
         .join('   |   ');
-      this.state.statusMessage = `${spot.host} at ${spot.name} (${district.shortName}): "${spot.note}" Press [1] or [2] to order/buy, or use the right panel.`;
+      this.state.statusMessage = `Spoke in Portuguese with ${spot.host} at ${spot.name} (${district.shortName}). Press [1] or [2] to order/buy, or use the right panel.`;
       this.state.cityDistrictFeedback = {
         id: this.announcementSeq,
         spotId: spot.id,
+        isSpokenDialogue: true,
         title: `${spot.name}  -  Host: ${spot.host}`,
         speaker: spot.host,
         badge: spot.badge,

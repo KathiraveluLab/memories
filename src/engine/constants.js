@@ -188,6 +188,94 @@ export function getDayPhase(minutesOfDay) {
   return { id: 'evening', label: 'EVENING' };
 }
 
+export function getPortugueseTimeSalutation(minutesOfDay) {
+  const phase = getDayPhase(minutesOfDay);
+  if (phase.id === 'morning') return 'Bom dia';
+  if (phase.id === 'afternoon') return 'Boa tarde';
+  return 'Boa noite';
+}
+
+export function hashSpeakerVoiceSeed(nameOrId = '') {
+  const s = String(nameOrId || 'Lisboa');
+  let h = 7;
+  for (let i = 0; i < s.length; i += 1) {
+    h = (h * 31 + s.charCodeAt(i)) % 997;
+  }
+  return Math.max(3, h);
+}
+
+export function buildPortugueseProprietorReply(venue, kind = 'talk', { minutesOfDay = 540, itemName = '' } = {}) {
+  const salutation = getPortugueseTimeSalutation(minutesOfDay);
+  const layout = venue?.interiorTheme?.layout || '';
+  const cleanItem = String(itemName || '').trim();
+
+  if (kind === 'enter') {
+    if (layout === 'bar') return 'Boa noite! Seja muito bem-vindo ao Bairro Alto! Entre e sinta-se em casa.';
+    if (layout === 'bakery') return `${salutation}! Entre, o pao e os pasteis acabaram de sair do forno!`;
+    if (layout === 'cafe') return `${salutation}! Seja bem-vindo ao nosso cafe! Sente-se onde preferir.`;
+    if (layout === 'restaurant') return `${salutation}! Seja muito bem-vindo a nossa tasca!`;
+    if (layout === 'vinyl') return `${salutation}! Temos discos de fado historicos para descobrir.`;
+    if (layout === 'bookshop') return `${salutation}! Seja bem-vindo a nossa livraria em Lisboa.`;
+    if (layout === 'cathedral') return `${salutation}. Seja bem-vindo a Se de Lisboa.`;
+    if (layout === 'aquarium') return `${salutation}! Bem-vindo ao Oceanario de Lisboa!`;
+    if (layout === 'mall') return `${salutation}! Bem-vindo ao centro comercial!`;
+    if (layout === 'university') return `${salutation}! Bem-vindo a universidade em Lisboa!`;
+    return `${salutation}! Seja muito bem-vindo!`;
+  }
+
+  if (kind === 'purchase-drink') {
+    return cleanItem
+      ? `Aqui tem o seu copo de ${cleanItem}. Saude! A nossa!`
+      : 'Aqui tem a sua bebida bem fresquinha. Saude!';
+  }
+  if (kind === 'purchase-food') {
+    return cleanItem
+      ? `Aqui tem o seu prato de ${cleanItem}, acabado de fazer. Bom apetite!`
+      : 'Aqui tem o seu prato quentinho. Bom apetite!';
+  }
+  if (kind === 'purchase-souvenir') {
+    return cleanItem
+      ? `Muito obrigado! Embrulhei ${cleanItem} com todo o cuidado para si.`
+      : 'Muito obrigado pela visita! Volte sempre!';
+  }
+  if (kind === 'toast') {
+    return layout === 'bar' ? 'Saude! A nossa! Viva o Bairro Alto!' : 'Saude! Viva Lisboa!';
+  }
+
+  // kind === 'talk' (conversational reply from bartender / shopkeeper / curator in European Portuguese)
+  if (layout === 'bar') {
+    return 'Com todo o gosto! Duas imperiais bem fresquinhas e uma ginjinha a sair. A nossa!';
+  }
+  if (layout === 'bakery') {
+    return `${salutation}! Claro que sim, acabaram de sair do forno bem quentinhos com canela. Bom proveito!`;
+  }
+  if (layout === 'cafe') {
+    return `${salutation}! Com certeza, um cafe bem tirado e um pastel de nata estaladico ja a sair!`;
+  }
+  if (venue?.id === 'tasca-do-fado') {
+    return `${salutation}! Uma tigela de caldo verde fumegante enquanto escuta o fado. Bom apetite!`;
+  }
+  if (layout === 'restaurant') {
+    return `${salutation}! Sardinhas assadas na brasa com pimentos, ja a sair para a sua mesa!`;
+  }
+  if (layout === 'pensao') {
+    return `${salutation}! Seja muito bem-vindo a nossa pensao, descanse bem em Lisboa.`;
+  }
+  if (layout === 'vinyl') {
+    return `${salutation}! Excelente escolha, este disco de fado tem uma gravacao portuguesa maravilhosa.`;
+  }
+  if (layout === 'bookshop') {
+    return `${salutation}! Temos edicoes lindissimas de Fernando Pessoa e cronicas de Lisboa. Boa leitura!`;
+  }
+  if (layout === 'azulejo') {
+    return `${salutation}! Pintamos cada azulejo a mao segundo a tradicao historica de Lisboa.`;
+  }
+  if (layout === 'cathedral') {
+    return `${salutation}. Esta catedral guarda seculos da historia de Lisboa.`;
+  }
+  return `${salutation}! Muito gosto em conversar consigo aqui em Lisboa!`;
+}
+
 export function getVenueById(venueId) {
   return VENUE_MAP.get(venueId) || null;
 }
@@ -865,6 +953,7 @@ export function createInitialState() {
     seatedBench: null,
     seatedDining: null,
     indoorActivity: null,
+    spokenDialogue: null,
     holdingConeTimer: 0,
     vehicles: createInitialVehicles(),
     funiculars: createInitialFuniculars(),

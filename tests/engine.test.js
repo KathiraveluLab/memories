@@ -2556,7 +2556,7 @@ test('OpenStreetMap 3-option travel modes: Walk there, Go there by public transp
   assert.ok(stram.stats.tramRides >= 1, 'Expected Tram 15E ride during Belem public transport journey');
 });
 
-test('spoken Portuguese greetings without typed speech bubbles and randomized walker/jogger outfits & locations', () => {
+test('spoken Portuguese greetings without typed speech bubbles and randomized walker/jogger outfits & locations', async () => {
   // 1) Spoken European Portuguese synthesis (pt-PT), accent normalization, voice variation & mute cancellation
   const spokenUtterances = [];
   let cancelledCount = 0;
@@ -2679,6 +2679,47 @@ test('spoken Portuguese greetings without typed speech bubbles and randomized wa
   engine.restOvernight();
   const afterRestSnapshot = engine.getState().npcs.map((n) => `${n.x},${n.y},${n.primaryColor}`).join(';');
   assert.notEqual(afterRestSnapshot, beforeRestSnapshot, 'Resting overnight should refresh pedestrian locations and wardrobes');
+
+  // 4) Speaking with bartenders & shopkeepers plays multi-turn European Portuguese audio with ZERO text bubbles
+  sound.setMuted(false);
+  spokenUtterances.length = 0;
+
+  const enterBar = engine.enterVenue('bar-bairro-alto');
+  assert.equal(enterBar.ok, true);
+  assert.ok(state.spokenDialogue?.turns.length >= 1, 'Entering the bar should queue a Portuguese welcome from the bartender');
+  const talkBar = engine.talkToProprietor();
+  assert.equal(talkBar.ok, true);
+  assert.equal(state.spokenDialogue?.speaker, 'Diogo');
+  assert.equal(state.spokenDialogue?.turns.length, 2, 'Talking to the bartender should queue player + bartender Portuguese turns');
+
+  assert.equal(sound.speakConversation(state.spokenDialogue.turns), true);
+  assert.equal(spokenUtterances.length, 1, 'First turn (player) speaks immediately without overlapping the bartender');
+  assert.equal(spokenUtterances[0].lang, 'pt-PT');
+  assert.ok(spokenUtterances[0].text.includes('imperiais'), 'Player speaks the bar Portuguese phrase out loud');
+  // Simulate end of player utterance -> bartender replies automatically in Portuguese!
+  spokenUtterances[0].onend?.();
+  await new Promise((r) => setTimeout(r, 320));
+  assert.equal(spokenUtterances.length, 2, 'Bartender replies out loud in Portuguese once player finishes speaking');
+  assert.equal(spokenUtterances[1].lang, 'pt-PT');
+  assert.ok(spokenUtterances[1].text.includes('imperiais'), 'Bartender reply is in European Portuguese');
+  assert.notEqual(spokenUtterances[0].pitch, spokenUtterances[1].pitch, 'Bartender has a distinct voice pitch from the player');
+  sound.dispose();
+
+  drawnTexts.length = 0;
+  state.viewMode = 'street3d';
+  renderer.render(state, engine.getNearbyInteraction(), 0.016);
+  state.viewMode = 'overhead';
+  renderer.render(state, engine.getNearbyInteraction(), 0.016);
+
+  for (const txt of drawnTexts) {
+    assert.equal(
+      txt.includes('CONVERSATION WITH') ||
+        txt.includes(enterBar.venue.greeting) ||
+        txt.includes(enterBar.venue.phrase.pt),
+      false,
+      `Bartender/shopkeeper dialogue must be spoken Portuguese audio, never rendered as canvas text bubble ("${txt}")`
+    );
+  }
 });
 
 test('compliance check: no emojis, no license mentions, and no prohibited internal naming', () => {

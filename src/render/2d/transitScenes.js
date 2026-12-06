@@ -2564,7 +2564,7 @@ class _Mixin {
   }
 
   drawSouthBankFeedbackCard(ctx, fb) {
-    if (!fb) return;
+    if (!fb || fb.isSpokenDialogue) return;
     ctx.save();
     const w = 720;
     const h = 76;
