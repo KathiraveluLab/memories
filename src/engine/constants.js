@@ -204,10 +204,134 @@ export function hashSpeakerVoiceSeed(nameOrId = '') {
   return Math.max(3, h);
 }
 
+export function toSpokenPortugueseItemName(rawName = '') {
+  let s = String(rawName || '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\s*&\s*/g, ' e ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!s) return 'especialidade da casa';
+
+  const exactMap = [
+    [/\bVisitor Guide$/i, 'guia de visita'],
+    [/^Bairro Alto Illustrated Map$/i, 'mapa ilustrado do Bairro Alto'],
+    [/^1755 Lisbon Etching Print$/i, 'gravura historica de Lisboa'],
+    [/^Ceramic Andorinha Swallow$/i, 'andorinha de ceramica portuguesa'],
+    [/^Tram 28E Linocut Print$/i, 'gravura do eletrico vinte e oito'],
+    [/^Fado em Lisboa 7-inch Vinyl$/i, 'disco de vinil de fado em Lisboa'],
+    [/^Pocket Book of Lisbon Verse$/i, 'livro de poesia de Lisboa'],
+    [/^Chiado Linen Sketchbook$/i, 'caderno de desenho do Chiado'],
+    [/^Pombaline Architecture Folio$/i, 'album de arquitetura pombalina'],
+    [/^Calcada Wave Stone Coaster$/i, 'base de copo em calcada portuguesa'],
+    [/^Tin of Convent Almond Sweets$/i, 'caixa de doces conventuais de amendoa'],
+    [/^Cork Travel Journal$/i, 'diario de viagem em cortica'],
+    [/^Navegante Cork Sleeve$/i, 'porta-passe de cortica'],
+    [/^Cloister e Treasury Visit Pass$/i, 'bilhete para o claustro e tesouro'],
+    [/^Illustrated Se de Lisboa Guide$/i, 'guia ilustrado da Se de Lisboa'],
+    [/^Cobalt Azulejo Tile$/i, 'azulejo azul pintado a mao'],
+    [/^Hand-Painted Azulejo Tile$/i, 'azulejo pintado a mao'],
+    [/^Tagus Caravel Mini-Panel$/i, 'painel de azulejos da caravela do Tejo'],
+    [/^Illustrated Sardine Conserva$/i, 'lata ilustrada de conserva de sardinha'],
+    [/^Fig e Almond Sweet Pack$/i, 'pacote de doces de figo e amendoa'],
+    [/^Lisboa Citrus e Mint Refreshment$/i, 'refresco de citrinos e hortela'],
+    [/^Lioz Limestone Torre de Belem$/i, 'miniatura da Torre de Belem'],
+    [/^Brass Armillary Sphere Charm$/i, 'esfera armilar em latao'],
+    [/^Pombaline Brass Tram e Lift Pin Set$/i, 'conjunto de emblemas do eletrico'],
+    [/^Estacao do Rossio Horseshoe Arch Print$/i, 'gravura da Estacao do Rossio'],
+    [/^Estufa Fria Botanical Folio$/i, 'album botanico da Estufa Fria'],
+    [/^Avenida Floral Calcada Plaque$/i, 'placa de calcada portuguesa da Avenida'],
+    [/^Cargaleiro Geometric Azulejo Panel$/i, 'painel geometrico de azulejos'],
+    [/^Aqueduto das Aguas Livres Arch Print$/i, 'gravura do Aqueduto das Aguas Livres'],
+    [/^Concert Tour T-Shirt$/i, 'camisola do concerto'],
+    [/^Premio Valmor Lisbon Mansions Guide$/i, 'guia de palacetes de Lisboa'],
+    [/^Almada Negreiros Geometric Line Print$/i, 'gravura de Almada Negreiros'],
+    [/^Jacaranda Seed Packet$/i, 'saqueta de sementes de jacaranda'],
+    [/^Lemon Verbena Tea$/i, 'cha de lucia-lima'],
+    [/^Rene Lalique Enamel Dragonfly Replica$/i, 'libelinha de esmalte da colecao Lalique'],
+    [/^Julio Pomar Zoo Fauna Ceramic Coaster$/i, 'base de ceramica de Julio Pomar'],
+    [/^University Hoodie$/i, 'camisola da universidade'],
+    [/^Eduardo Nery Baroque Sentinel Plaque$/i, 'placa de azulejo de Eduardo Nery'],
+    [/^Cidade Universitaria Crest Journal$/i, 'caderno da Cidade Universitaria'],
+    [/^Olaias Polychrome Vault Art Print$/i, 'gravura policromatica das Olaias'],
+    [/^Fonte Luminosa Bas-Relief Coaster$/i, 'base de copo da Fonte Luminosa'],
+    [/^Alfa Pendular Ticket Stub$/i, 'bilhete recordacao do Alfa Pendular'],
+    [/^Platform Bica e Pastel$/i, 'bica e pastel de nata'],
+    [/^Oceanario Sea Otter Ceramic Figure$/i, 'figura de ceramica da lontra marinha'],
+    [/^Ponte Vasco da Gama e Calatrava Print$/i, 'gravura da Ponte Vasco da Gama'],
+    [/^Terminal 1 Gate Espresso e Pastel$/i, 'bica e pastel de nata'],
+    [/^Aeroporto LIS Aviation Tag$/i, 'etiqueta de viagem de Lisboa'],
+    [/^Alentejo Cork Luggage Tag e Passport Case$/i, 'porta-passaporte de cortica alentejana'],
+    [/^Metro Aeroporto Lisbon Icons Postcard Pack$/i, 'colecao de postais de Lisboa'],
+    [/^Salon Tea e Queijada$/i, 'cha e queijada'],
+    [/^Bag of Algarve Oranges$/i, 'saco de laranjas do Algarve'],
+    [/^Bunch of Market Flowers$/i, 'ramo de flores frescas do mercado'],
+    [/^Vintage Playbill Programme$/i, 'programa historico do teatro'],
+    [/^Interval Glass of Porto$/i, 'calice de vinho do Porto'],
+    [/^Pocket Experiment Kit$/i, 'estojo de experiencias cientificas'],
+    [/^Freeze-Dried Astronaut Ice Cream$/i, 'gelado espacial crocante'],
+    [/^Lisboa Boutique Shopping Bag$/i, 'saco de compras de Lisboa'],
+    [/^Food Court Bifana e Sumol$/i, 'bifana no pao e Sumol'],
+    [/^Cinema Ticket e Pipocas$/i, 'bilhete de cinema e pipocas'],
+    [/^Sea Otter Plush$/i, 'lontra marinha de peluche'],
+    [/^Global Ocean Day Ticket$/i, 'bilhete do Oceanario'],
+    [/^Seaside Pastel e Lemonade$/i, 'pastel de nata e limonada'],
+    [/^Reader Card$/i, 'cartao de leitor da biblioteca'],
+    [/^Pessoa Poetry Volume$/i, 'livro de poesia de Fernando Pessoa'],
+    [/^Legendary Lisboa Burger e Fries$/i, 'hamburguer artesanal com batata frita'],
+    [/^Avenida Citrus Cooler$/i, 'refresco fresco de citrinos']
+  ];
+
+  for (const [rx, pt] of exactMap) {
+    if (rx.test(s)) {
+      if (rx.source === '\\bVisitor Guide$') {
+        s = `guia de visita de ${s.replace(rx, '').trim()}`;
+      } else {
+        s = pt;
+      }
+      break;
+    }
+  }
+  return s;
+}
+
+export function buildPortugueseOrderRequest(item) {
+  const rawName = typeof item === 'string' ? item : item?.name || '';
+  const ptItem = toSpokenPortugueseItemName(rawName);
+  const firstWord = ptItem.split(/\s+/)[0].toLowerCase();
+
+  const pluralWords = new Set(['pasteis', 'sardinhas', 'empadas', 'gambas', 'croquetes']);
+  const feminineWords = new Set([
+    'ginjinha', 'imperial', 'arena', 'caipirinha', 'sangria', 'limonada', 'tosta', 'bifana',
+    'queijada', 'bica', 'salada', 'quiche', 'flute', 'tarte', 'andorinha', 'gravura', 'base',
+    'caixa', 'lata', 'miniatura', 'esfera', 'placa', 'camisola', 'saqueta', 'libelinha',
+    'figura', 'etiqueta', 'colecao', 'lontra'
+  ]);
+  const properNouns = new Set([
+    'lisboa', 'chiado', 'alfama', 'belem', 'rossio', 'alentejano', 'algarve',
+    'acores', 'dao', 'porto', 'alvarinho', 'gorreana', 'sumol', 'pessoa', 'fernando', 'tejo',
+    'serra', 'bras', 'lagareiro', 'berlim', 'mafra', 'oceanario', 'estufa', 'fria', 'lalique',
+    'pomar', 'julio', 'almada', 'negreiros', 'eduardo', 'nery', 'olaias', 'calatrava', 'vasco',
+    'gama', 'alfa', 'pendular', 'se'
+  ]);
+  const formattedItem = ptItem
+    .split(/\s+/)
+    .map((w) => (properNouns.has(w.toLowerCase()) ? w : w.toLowerCase()))
+    .join(' ')
+    .replace(/\bbairro alto\b/gi, 'Bairro Alto');
+
+  if (pluralWords.has(firstWord)) {
+    return `Queria ${formattedItem}, por favor.`;
+  }
+  if (feminineWords.has(firstWord)) {
+    return `Uma ${formattedItem}, por favor.`;
+  }
+  return `Um ${formattedItem}, por favor.`;
+}
+
 export function buildPortugueseProprietorReply(venue, kind = 'talk', { minutesOfDay = 540, itemName = '' } = {}) {
   const salutation = getPortugueseTimeSalutation(minutesOfDay);
   const layout = venue?.interiorTheme?.layout || '';
-  const cleanItem = String(itemName || '').trim();
+  const cleanItem = itemName ? toSpokenPortugueseItemName(itemName) : '';
 
   if (kind === 'enter') {
     if (layout === 'bar') return 'Boa noite! Seja muito bem-vindo ao Bairro Alto! Entre e sinta-se em casa.';
@@ -225,18 +349,24 @@ export function buildPortugueseProprietorReply(venue, kind = 'talk', { minutesOf
 
   if (kind === 'purchase-drink') {
     return cleanItem
-      ? `Aqui tem o seu copo de ${cleanItem}. Saude! A nossa!`
+      ? `Com certeza! Aqui tem, ${cleanItem}. Bom proveito!`
       : 'Aqui tem a sua bebida bem fresquinha. Saude!';
   }
   if (kind === 'purchase-food') {
     return cleanItem
-      ? `Aqui tem o seu prato de ${cleanItem}, acabado de fazer. Bom apetite!`
+      ? `Com todo o gosto! Aqui tem, ${cleanItem}, acabado de servir. Bom apetite!`
       : 'Aqui tem o seu prato quentinho. Bom apetite!';
   }
   if (kind === 'purchase-souvenir') {
     return cleanItem
-      ? `Muito obrigado! Embrulhei ${cleanItem} com todo o cuidado para si.`
-      : 'Muito obrigado pela visita! Volte sempre!';
+      ? `Com certeza! Aqui tem, ${cleanItem}, embrulhado com todo o cuidado.`
+      : 'Aqui tem, embrulhado com todo o cuidado!';
+  }
+  if (kind === 'inspect') {
+    if (layout === 'cathedral') return 'Repare na pedra antiga e nos claustros historicos da nossa catedral.';
+    if (layout === 'aquarium') return 'Observe de perto as especies marinhas de todos os oceanos neste grande tanque.';
+    if (layout === 'bakery' || layout === 'cafe') return 'Preparamos tudo todos os dias segundo a receita tradicional de Lisboa.';
+    return 'Esta montra reune pecas tradicionais e memorias da historia de Lisboa.';
   }
   if (kind === 'toast') {
     return layout === 'bar' ? 'Saude! A nossa! Viva o Bairro Alto!' : 'Saude! Viva Lisboa!';

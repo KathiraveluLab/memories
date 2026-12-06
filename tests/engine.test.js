@@ -2703,6 +2703,27 @@ test('spoken Portuguese greetings without typed speech bubbles and randomized wa
   assert.equal(spokenUtterances[1].lang, 'pt-PT');
   assert.ok(spokenUtterances[1].text.includes('imperiais'), 'Bartender reply is in European Portuguese');
   assert.notEqual(spokenUtterances[0].pitch, spokenUtterances[1].pitch, 'Bartender has a distinct voice pitch from the player');
+
+  // 5) Ordering "Galao Quente em Copo Alto" triggers 3-turn Portuguese audio:
+  //    1. "Um Galao Quente em Copo Alto, por favor." -> 2. Barista serves in Portuguese -> 3. "Obrigado!"
+  engine.exitVenue();
+  assert.equal(engine.enterVenue('cafe-do-poeta').ok, true);
+  spokenUtterances.length = 0;
+  const orderGalao = engine.purchaseVenueItem('item-galao-bolo');
+  assert.equal(orderGalao.ok, true);
+  assert.equal(state.spokenDialogue?.turns.length, 3, 'Ordering an item should queue a 3-turn Portuguese dialogue (order -> serve -> Obrigado)');
+
+  assert.equal(sound.speakConversation(state.spokenDialogue.turns), true);
+  assert.equal(spokenUtterances.length, 1);
+  assert.equal(spokenUtterances[0].text, 'Um galão quente em copo alto, por favor.');
+  spokenUtterances[0].onend?.();
+  await new Promise((r) => setTimeout(r, 290));
+  assert.equal(spokenUtterances.length, 2, 'Barista serves the Galao in Portuguese after player orders');
+  assert.ok(spokenUtterances[1].text.toLowerCase().includes('galão quente em copo alto'), 'Barista names the served Galao in Portuguese');
+  spokenUtterances[1].onend?.();
+  await new Promise((r) => setTimeout(r, 270));
+  assert.equal(spokenUtterances.length, 3, 'Player replies in audio after receiving the item');
+  assert.equal(spokenUtterances[2].text, 'Obrigado!');
   sound.dispose();
 
   drawnTexts.length = 0;
@@ -2711,13 +2732,26 @@ test('spoken Portuguese greetings without typed speech bubbles and randomized wa
   state.viewMode = 'overhead';
   renderer.render(state, engine.getNearbyInteraction(), 0.016);
 
+  engine.inspectVenueDisplay();
+  state.viewMode = 'street3d';
+  renderer.render(state, engine.getNearbyInteraction(), 0.016);
+  state.viewMode = 'overhead';
+  renderer.render(state, engine.getNearbyInteraction(), 0.016);
+
   for (const txt of drawnTexts) {
     assert.equal(
       txt.includes('CONVERSATION WITH') ||
+        txt.includes('SEATED WITH') ||
+        txt.includes('GLASS:') ||
+        txt.includes('PLATE:') ||
+        txt.includes('SATCHEL +1') ||
+        txt.includes('KEEPSAKE WRAPPED') ||
+        txt.includes('INSPECTING:') ||
+        txt.includes('DISPLAY SHOWCASE') ||
         txt.includes(enterBar.venue.greeting) ||
         txt.includes(enterBar.venue.phrase.pt),
       false,
-      `Bartender/shopkeeper dialogue must be spoken Portuguese audio, never rendered as canvas text bubble ("${txt}")`
+      `Indoor interactions & orders must be spoken Portuguese audio, never rendered as canvas text bubbles ("${txt}")`
     );
   }
 });

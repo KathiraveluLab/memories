@@ -1233,22 +1233,18 @@ class _Mixin {
         ctx.stroke();
       }
 
-      // Floating table badge above Table 1 distinguishing GLASS vs PLATE
-      ctx.font = '700 9.5px "Segoe UI", sans-serif';
-      const label = `${isGlass ? 'GLASS' : 'PLATE'}: ${seatedMeal.itemName}`;
-      const lw = Math.ceil(ctx.measureText(label).width) + 16;
-      drawRoundedRect(ctx, 636 - lw * 0.5, 198, lw, 19, 5);
-      ctx.fillStyle = 'rgba(20, 50, 88, 0.94)';
-      ctx.fill();
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 1.3;
-      ctx.stroke();
-      ctx.fillStyle = '#fef08a';
-      ctx.textAlign = 'center';
-      ctx.fillText(label, 636, 211);
+      // Wordless golden acoustic sound-wave arcs beside the proprietor while serving & thanking in Portuguese (no text bubble!)
+      for (let a = 1; a <= 3; a += 1) {
+        const pulse = (Math.sin(this.animTime * 6 - a * 0.9) + 1) * 0.5;
+        ctx.strokeStyle = `rgba(217, 119, 6, ${0.3 + pulse * 0.55})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(primaryStaffX + 12, 118, 4 + a * 4, -0.6, 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     } else if (activeAct?.type === 'souvenir') {
-      // Ribbon-wrapped souvenir box glowing on the counter
+      // Ribbon-wrapped souvenir box glowing on the counter + wordless acoustic sound-wave arcs (no text bubble!)
       ctx.save();
       drawRoundedRect(ctx, 368, 152, 24, 18, 3);
       ctx.fillStyle = '#fef3c7';
@@ -1256,38 +1252,36 @@ class _Mixin {
       ctx.strokeStyle = '#dc2626';
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.font = '700 9.5px "Segoe UI", sans-serif';
-      const label = `SATCHEL +1: ${activeAct.itemName}`;
-      const lw = Math.ceil(ctx.measureText(label).width) + 16;
-      drawRoundedRect(ctx, 380 - lw * 0.5, 194, lw, 19, 5);
-      ctx.fillStyle = 'rgba(120, 53, 15, 0.94)';
-      ctx.fill();
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(380, 152);
+      ctx.lineTo(380, 170);
+      ctx.moveTo(368, 161);
+      ctx.lineTo(392, 161);
       ctx.stroke();
-      ctx.fillStyle = '#fef08a';
-      ctx.textAlign = 'center';
-      ctx.fillText(label, 380, 207);
+      for (let a = 1; a <= 3; a += 1) {
+        const pulse = (Math.sin(this.animTime * 6 - a * 0.9) + 1) * 0.5;
+        ctx.strokeStyle = `rgba(217, 119, 6, ${0.35 + pulse * 0.6})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(primaryStaffX + 12, 118, 4 + a * 4, -0.6, 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     } else if (activeAct?.type === 'inspect') {
-      // Golden museum spotlight halo around the left display vitrine + exhibit note banner
+      // Golden museum spotlight halo around the left display vitrine + wordless acoustic sound-wave arcs (no text bubble!)
       ctx.save();
       ctx.strokeStyle = '#facc15';
       ctx.lineWidth = 3;
       drawRoundedRect(ctx, 59, 201, 78, 124, 8);
       ctx.stroke();
-      ctx.font = '700 9.5px "Segoe UI", sans-serif';
-      const label = `INSPECTING: ${venue.displayNote.slice(0, 54)}...`;
-      const lw = Math.ceil(ctx.measureText(label).width) + 16;
-      drawRoundedRect(ctx, Math.max(12, 130 - lw * 0.3), 176, lw, 19, 5);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
-      ctx.fill();
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      ctx.fillStyle = '#e0f2fe';
-      ctx.textAlign = 'left';
-      ctx.fillText(label, Math.max(12, 130 - lw * 0.3) + 8, 189);
+      for (let a = 1; a <= 3; a += 1) {
+        const pulse = (Math.sin(this.animTime * 6 - a * 0.9) + 1) * 0.5;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${0.35 + pulse * 0.6})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(primaryStaffX + 12, 118, 4 + a * 4, -0.6, 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     } else if (activeAct?.type === 'dialogue' || activeAct?.type === 'toast') {
       // Wordless golden acoustic sound-wave arcs beside the bartender/shopkeeper while speaking Portuguese out loud (no text bubble!)

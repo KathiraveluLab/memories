@@ -2824,6 +2824,7 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (event.code === 'Digit1' || event.code === 'Digit2') {
+    soundEngine.unlock();
     if (!event.repeat && engine.getState().mode === 'ferry' && engine.getState().ferry.phase === 'terminal') {
       const idx = event.code === 'Digit1' ? 0 : 1;
       const res = engine.purchaseActiveSouthBankItemByIndex(idx);
@@ -3082,6 +3083,7 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 });
 
 dom.activeContextPanel.addEventListener('click', (event) => {
+  soundEngine.unlock();
   if (event.target.closest('[data-disembark-funicular]')) {
     engine.disembarkFunicular();
     refreshUi(true);

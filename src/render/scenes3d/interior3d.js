@@ -692,17 +692,8 @@ class _Mixin {
         apron: layout === 'bakery' || layout === 'restaurant' || layout === 'cafe',
         chefHat: layout === 'bakery' || layout === 'restaurant',
         behindCounter: true,
-        waveArm: activeAct?.type === 'dialogue' || activeAct?.type === 'souvenir' || activeAct?.type === 'toast',
-        emoteText:
-          activeAct?.type === 'dialogue'
-            ? `"${venue.phrase?.pt || venue.greeting}"`
-            : activeAct?.type === 'souvenir'
-              ? `Wrapped: ${activeAct.itemName}!`
-              : activeAct?.type === 'dining'
-                ? `Bom apetite!`
-                : activeAct?.type === 'toast'
-                  ? 'Saude!'
-                  : '',
+        waveArm: Boolean(activeAct),
+        emoteText: activeAct ? 'audio' : '',
         label: `${venue.proprietor} (${venue.proprietorRole})`
       })
     });
@@ -1274,9 +1265,7 @@ class _Mixin {
       ctx,
       cam,
       `3D INTERIOR  -  ${venue.name}`,
-      seatedMeal
-        ? `SEATED AT DINING TABLE: Enjoying ${seatedMeal.itemName} (+${seatedMeal.fullnessDelta} Fullness, +${seatedMeal.energyDelta} Energy)`
-        : `${venue.memory.neighborhood}  |  Walk/Click Counter, Display, or Exit`,
+      `${venue.memory.neighborhood}  |  Walk/Click Counter, Display, or Exit`,
       {
         floorRect: { x: xMin, y: yMin, w: xMax - xMin, h: yMax - yMin },
         floorColor: 'rgba(235, 224, 200, 0.24)',
@@ -1316,7 +1305,7 @@ class _Mixin {
       ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      drawRoundedRect(ctx, trayX + 12, trayY + 28, trayW - 24, trayH - 36, 8);
+      drawRoundedRect(ctx, trayX + 12, trayY + 12, trayW - 24, trayH - 24, 8);
       ctx.fillStyle =
         venue.interiorTheme?.layout === 'bar'
           ? '#3b0764'
@@ -1327,17 +1316,6 @@ class _Mixin {
       ctx.strokeStyle = 'rgba(254, 243, 199, 0.55)';
       ctx.lineWidth = 1.2;
       ctx.stroke();
-
-      // Header pill on dining table mat (strictly distinguishes GLASS vs PLATE)
-      ctx.fillStyle = '#fde047';
-      ctx.font = '700 11px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(
-        `${isGlass ? 'SEATED WITH A GLASS' : 'SEATED WITH A PLATE'}  -  ${seatedMeal.itemName.toUpperCase()}`,
-        w * 0.5,
-        trayY + 19,
-        trayW - 24
-      );
 
       if (isGlass) {
         // DRINK ORDER FOREGROUND: Crystal Glass on a Portuguese Cork/Azulejo Coaster (NO plate, NO fork/knife!)
@@ -1575,128 +1553,35 @@ class _Mixin {
         }
       }
 
-      // Vitals boost badge on right edge of placemat
-      ctx.fillStyle = '#86efac';
-      ctx.font = '700 10px "Segoe UI", sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText(`+${seatedMeal.fullnessDelta} Fullness  |  +${seatedMeal.energyDelta} Energy`, trayX + trayW - 18, trayY + trayH - 12);
-      ctx.textAlign = 'left';
       ctx.restore();
       return;
     }
 
-    if (!activeAct || activeAct.type === 'dialogue' || activeAct.type === 'toast') return;
-
-    // 2. Visible Outcome Cards for Inspect Display, Souvenir Purchase, Proprietor Dialogue, Toast & Cathedral Bell
-    ctx.save();
-    const cardW = 470;
-    const cardH = 78;
-    const cardX = Math.round(w * 0.5 - cardW * 0.5);
-    const cardY = h - cardH - bottomClearance;
-
-    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 10);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.93)';
-    ctx.fill();
-    ctx.strokeStyle =
-      activeAct.type === 'inspect' ? '#38bdf8'
-        : activeAct.type === 'souvenir' ? '#f59e0b'
-          : activeAct.type === 'cathedral-bell' ? '#eab308'
-            : '#fde047';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-
-    // Left icon medallion inside card
-    const icX = cardX + 38;
-    const icY = cardY + cardH * 0.5;
-    ctx.fillStyle =
-      activeAct.type === 'inspect' ? '#0284c7'
-        : activeAct.type === 'souvenir' ? '#d97706'
-          : activeAct.type === 'cathedral-bell' ? '#ca8a04'
-            : '#1d4ed8';
-    ctx.beginPath();
-    ctx.arc(icX, icY, 22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-
-    if (activeAct.type === 'souvenir') {
-      // Gift box icon with ribbon
+    // Visual-only ribbon-wrapped keepsake package on the foreground counter edge when buying a souvenir (zero text bubbles; audio speaks out loud!)
+    if (activeAct?.type === 'souvenir') {
+      ctx.save();
+      const bx = Math.round(w * 0.5);
+      const by = h - bottomClearance - 42;
+      drawRoundedRect(ctx, bx - 32, by - 22, 64, 44, 6);
       ctx.fillStyle = '#fef3c7';
-      ctx.fillRect(icX - 11, icY - 9, 22, 18);
-      ctx.strokeStyle = '#dc2626';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(icX, icY - 9);
-      ctx.lineTo(icX, icY + 9);
-      ctx.moveTo(icX - 11, icY);
-      ctx.lineTo(icX + 11, icY);
-      ctx.stroke();
-    } else if (activeAct.type === 'inspect') {
-      // Magnifying lens over azulejo tile icon
-      ctx.strokeStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#d97706';
       ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(icX - 2, icY - 2, 8, 0, Math.PI * 2);
-      ctx.moveTo(icX + 4, icY + 4);
-      ctx.lineTo(icX + 11, icY + 11);
       ctx.stroke();
-    } else if (activeAct.type === 'cathedral-bell') {
-      // Golden bronze cathedral bell icon with acoustic rings
-      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.arc(icX, icY - 2, 8, Math.PI, 0);
-      ctx.lineTo(icX + 11, icY + 8);
-      ctx.lineTo(icX - 11, icY + 8);
-      ctx.closePath();
-      ctx.fill();
-    } else {
-      // Speech / Toast chalice icon
-      ctx.fillStyle = '#fef08a';
+      ctx.moveTo(bx, by - 22);
+      ctx.lineTo(bx, by + 22);
+      ctx.moveTo(bx - 32, by);
+      ctx.lineTo(bx + 32, by);
+      ctx.stroke();
       ctx.beginPath();
-      ctx.arc(icX, icY, 9, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(bx - 7, by - 25, 6, 0, Math.PI * 2);
+      ctx.arc(bx + 7, by - 25, 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#fde047';
-    ctx.font = '700 11.5px Georgia, serif';
-    const titleTxt =
-      activeAct.type === 'souvenir'
-        ? `KEEPSAKE WRAPPED & ADDED TO SATCHEL: ${activeAct.itemName.toUpperCase()}`
-        : activeAct.type === 'inspect'
-          ? `DISPLAY SHOWCASE INSPECTED: ${(activeAct.title || venue.name).toUpperCase()}`
-          : activeAct.type === 'dialogue'
-            ? `CONVERSATION WITH ${activeAct.proprietor.toUpperCase()} (${activeAct.role.toUpperCase()})`
-            : activeAct.type === 'cathedral-bell'
-              ? `SE DE LISBOA (1147) BRONZE BELL CHIME (${activeAct.clockLabel})`
-              : `SHARED LISBOA TOAST AT ${venue.name.toUpperCase()}`;
-    ctx.fillText(titleTxt, cardX + 72, cardY + 25, cardW - 86);
-
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '600 11px "Segoe UI", sans-serif';
-    const line1 =
-      activeAct.type === 'souvenir'
-        ? `Hand-wrapped by ${activeAct.proprietor} at ${venue.name} (-${Number(activeAct.costEur || 0).toFixed(2)} EUR).`
-        : activeAct.type === 'inspect'
-          ? activeAct.note
-          : activeAct.type === 'dialogue'
-            ? `"${activeAct.greeting}"`
-            : activeAct.text;
-    ctx.fillText(line1, cardX + 72, cardY + 45, cardW - 86);
-
-    ctx.fillStyle = '#93c5fd';
-    ctx.font = '600 10px "Segoe UI", sans-serif';
-    const line2 =
-      activeAct.type === 'dialogue'
-        ? `Phrase: "${activeAct.phrasePt}" (${activeAct.phraseEn})`
-        : activeAct.type === 'souvenir'
-          ? 'Open your Satchel panel anytime to admire your Lisboa keepsakes.'
-          : activeAct.type === 'inspect'
-            ? `Cultural heritage exhibit inside ${venue.name} (${venue.memory.neighborhood}).`
-            : 'Visible indoor action active in room.';
-    ctx.fillText(line2, cardX + 72, cardY + 64, cardW - 86);
-    ctx.restore();
   }
 
 }

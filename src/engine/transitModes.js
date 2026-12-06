@@ -57,7 +57,7 @@ import {
   getNeighborhoodForX
 } from '../data.js';
 import {
-  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getPortugueseTimeSalutation, hashSpeakerVoiceSeed, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
+  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getPortugueseTimeSalutation, hashSpeakerVoiceSeed, toSpokenPortugueseItemName, buildPortugueseOrderRequest, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
 } from './constants.js';
 
 class _Mixin {
@@ -970,6 +970,22 @@ class _Mixin {
       recordLog(this.state, 'shop', `Bought ${item.name} at ${spot.name} in ${dest.shortName} (-${item.costEur.toFixed(2)} EUR).`);
     }
 
+    const orderPt = buildPortugueseOrderRequest(item);
+    const ptItem = toSpokenPortugueseItemName(item.name);
+    const servePt =
+      item.kind === 'food'
+        ? `Com todo o gosto! Aqui tem, ${ptItem}. Bom apetite!`
+        : `Com certeza! Aqui tem, ${ptItem}, embrulhado com cuidado.`;
+    this.triggerEmote(orderPt, 4.2);
+    this.queueSpokenDialogue?.(
+      [
+        { text: orderPt, voiceSeed: 1, pauseAfterMs: 260 },
+        { text: servePt, voiceSeed: hashSpeakerVoiceSeed(spot.host), pauseAfterMs: 240 },
+        { text: 'Obrigado!', voiceSeed: 1 }
+      ],
+      { speaker: spot.host }
+    );
+
     this.computeWalkSpeedMultiplier();
     this.checkWalletGameOver();
     return { ok: true, dest, spot, item, state: this.state };
@@ -1326,7 +1342,21 @@ class _Mixin {
       const purchaseMsg = isGlass
         ? `Received a glass of ${item.name} and sat at the terrace table in ${spot.name} (${district.shortName}) (-${item.costEur.toFixed(2)} EUR, +${item.fullnessDelta} Fullness, +${item.energyDelta} Energy).`
         : `Received a plate of ${item.name} and sat at the dining table in ${spot.name} (${district.shortName}) (-${item.costEur.toFixed(2)} EUR, +${item.fullnessDelta} Fullness, +${item.energyDelta} Energy).`;
-      this.triggerSharedToast({ itemName: item.name, preserveIndoorActivity: true });
+      this.triggerSharedToast({ itemName: item.name, preserveIndoorActivity: true, silentSpeech: true });
+      const orderPt = buildPortugueseOrderRequest(item);
+      const ptItem = toSpokenPortugueseItemName(item.name);
+      const servePt = isGlass
+        ? `Com certeza! Aqui tem, ${ptItem}. Bom proveito!`
+        : `Com todo o gosto! Aqui tem, ${ptItem}, acabado de servir. Bom apetite!`;
+      this.triggerEmote(orderPt, 4.2);
+      this.queueSpokenDialogue?.(
+        [
+          { text: orderPt, voiceSeed: 1, pauseAfterMs: 260 },
+          { text: servePt, voiceSeed: hashSpeakerVoiceSeed(spot.host), pauseAfterMs: 240 },
+          { text: 'Obrigado!', voiceSeed: 1 }
+        ],
+        { speaker: spot.host, venueId: spot.id }
+      );
       this.state.statusMessage = purchaseMsg;
       recordLog(
         this.state,
@@ -1356,6 +1386,21 @@ class _Mixin {
       };
       this.advanceMinutes(10);
       unlockMemory(this.state, MILESTONE_MEMORIES.keepsake);
+      const orderPt = buildPortugueseOrderRequest(item);
+      const ptItem = toSpokenPortugueseItemName(item.name);
+      this.triggerEmote(orderPt, 4.2);
+      this.queueSpokenDialogue?.(
+        [
+          { text: orderPt, voiceSeed: 1, pauseAfterMs: 260 },
+          {
+            text: `Com certeza! Aqui tem, ${ptItem}, embrulhado com todo o cuidado.`,
+            voiceSeed: hashSpeakerVoiceSeed(spot.host),
+            pauseAfterMs: 240
+          },
+          { text: 'Obrigado!', voiceSeed: 1 }
+        ],
+        { speaker: spot.host, venueId: spot.id }
+      );
       this.state.statusMessage = `Wrapped ${item.name} at ${spot.name} (${district.shortName}) and added it to your satchel (-${item.costEur.toFixed(2)} EUR).`;
       recordLog(this.state, 'shop', `Bought ${item.name} at ${spot.name} in ${district.shortName} (-${item.costEur.toFixed(2)} EUR).`);
     }

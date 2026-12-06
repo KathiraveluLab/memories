@@ -59,7 +59,7 @@ import {
   getNeighborhoodForX
 } from '../data.js';
 import {
-  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getPortugueseTimeSalutation, hashSpeakerVoiceSeed, buildPortugueseProprietorReply, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
+  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getPortugueseTimeSalutation, hashSpeakerVoiceSeed, toSpokenPortugueseItemName, buildPortugueseOrderRequest, buildPortugueseProprietorReply, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
 } from './constants.js';
 
 class _Mixin {
@@ -887,7 +887,20 @@ class _Mixin {
       note: venue.displayNote,
       timer: 10.0
     };
-    this.state.statusMessage = `${venue.name}: ${venue.displayNote}`;
+    const inspectAskPt = 'Que montra tao bonita!';
+    const inspectReplyPt = buildPortugueseProprietorReply(venue, 'inspect', {
+      minutesOfDay: this.state.minutesOfDay
+    });
+    this.triggerEmote(inspectAskPt, 3.6);
+    this.queueSpokenDialogue(
+      [
+        { text: inspectAskPt, voiceSeed: 1, pauseAfterMs: 260 },
+        { text: inspectReplyPt, voiceSeed: hashSpeakerVoiceSeed(venue.proprietor), pauseAfterMs: 240 },
+        { text: 'Obrigado!', voiceSeed: 1 }
+      ],
+      { speaker: venue.proprietor, venueId: venue.id }
+    );
+    this.state.statusMessage = `Inspected showcase at ${venue.name} with ${venue.proprietor} in Portuguese.`;
     return { ok: true, venue, note: venue.displayNote, indoorActivity: this.state.indoorActivity, state: this.state };
   }
 
@@ -976,13 +989,19 @@ class _Mixin {
         ? `Received a glass of ${item.name} and sat at the table in ${venue.name} (-${item.costEur.toFixed(2)} EUR, +${item.fullnessDelta} Fullness, +${item.energyDelta} Energy).`
         : `Received a plate of ${item.name} and sat at the dining table in ${venue.name} (-${item.costEur.toFixed(2)} EUR, +${item.fullnessDelta} Fullness, +${item.energyDelta} Energy).`;
       this.triggerSharedToast({ itemName: item.name, preserveIndoorActivity: true, silentSpeech: true });
+      const orderPt = buildPortugueseOrderRequest(item);
       const servePt = buildPortugueseProprietorReply(
         venue,
         isGlass ? 'purchase-drink' : 'purchase-food',
         { minutesOfDay: this.state.minutesOfDay, itemName: item.name }
       );
+      this.triggerEmote(orderPt, 4.2);
       this.queueSpokenDialogue(
-        [{ text: servePt, voiceSeed: hashSpeakerVoiceSeed(venue.proprietor) }],
+        [
+          { text: orderPt, voiceSeed: 1, pauseAfterMs: 260 },
+          { text: servePt, voiceSeed: hashSpeakerVoiceSeed(venue.proprietor), pauseAfterMs: 240 },
+          { text: 'Obrigado!', voiceSeed: 1 }
+        ],
         { speaker: venue.proprietor, venueId: venue.id }
       );
       this.state.statusMessage = purchaseMsg;
@@ -1022,12 +1041,18 @@ class _Mixin {
       };
       this.advanceMinutes(10);
       unlockedMilestone = unlockMemory(this.state, MILESTONE_MEMORIES.keepsake);
+      const orderPt = buildPortugueseOrderRequest(item);
       const wrapPt = buildPortugueseProprietorReply(venue, 'purchase-souvenir', {
         minutesOfDay: this.state.minutesOfDay,
         itemName: item.name
       });
+      this.triggerEmote(orderPt, 4.2);
       this.queueSpokenDialogue(
-        [{ text: wrapPt, voiceSeed: hashSpeakerVoiceSeed(venue.proprietor) }],
+        [
+          { text: orderPt, voiceSeed: 1, pauseAfterMs: 260 },
+          { text: wrapPt, voiceSeed: hashSpeakerVoiceSeed(venue.proprietor), pauseAfterMs: 240 },
+          { text: 'Obrigado!', voiceSeed: 1 }
+        ],
         { speaker: venue.proprietor, venueId: venue.id }
       );
       this.state.statusMessage = `Wrapped ${item.name} at the counter and added it to your satchel from ${venue.name} (-${item.costEur.toFixed(2)} EUR).`;
@@ -1132,15 +1157,17 @@ class _Mixin {
     }
     const newPhrase = recordPhrase(this.state, vendor.phrase, `${vendor.vendorName} - ${vendor.locationName}`);
     const unlockedMilestone = unlockMemory(this.state, MILESTONE_MEMORIES.taste);
-    const askCastanhaPt = vendor.phrase?.pt || 'Um cartucho de castanhas quentinhas, faz favor!';
-    this.triggerEmote(askCastanhaPt, 3.6);
+    const askCastanhaPt = vendor.phrase?.pt || 'Um cartucho de castanhas quentinhas, por favor.';
+    this.triggerEmote(askCastanhaPt, 4.2);
     this.queueSpokenDialogue(
       [
         { text: askCastanhaPt, voiceSeed: 1, pauseAfterMs: 260 },
         {
           text: 'Aqui tem um cartucho de castanhas assadas bem quentinhas! Bom proveito!',
-          voiceSeed: hashSpeakerVoiceSeed(vendor.vendorName)
-        }
+          voiceSeed: hashSpeakerVoiceSeed(vendor.vendorName),
+          pauseAfterMs: 240
+        },
+        { text: 'Obrigado!', voiceSeed: 1 }
       ],
       { speaker: vendor.vendorName }
     );
