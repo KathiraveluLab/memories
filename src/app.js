@@ -1031,12 +1031,8 @@ function renderActiveContextPanel(state) {
         <p class="helper-text">
           ${escapeHtml(fun.description)} Drag the 3D Street View to look downhill toward the Tagus River as the counterbalancing cable car glides past the mid-hill loop!
         </p>
-        <div class="phrase-callout">
-          <span class="pt">${escapeHtml(fun.phrase.pt)}</span>
-          <span class="pron">${escapeHtml(fun.phrase.pronunciation)}</span>
-          <span>${escapeHtml(fun.phrase.en)}</span>
-        </div>
         <div class="action-strip">
+          <button type="button" class="btn btn-sm" data-speak-pt="${escapeHtml(fun.phrase.pt)}">Hear Portuguese Audio</button>
           <button type="button" class="btn btn-primary btn-sm" data-disembark-funicular="true">
             Step Out at ${escapeHtml(destSt.name)} [E]
           </button>
@@ -1271,16 +1267,12 @@ function renderActiveContextPanel(state) {
       ${activePlatformBannerHtml}
       <p class="helper-text">${phaseNote}</p>
       ${transitLinks}
-      <div class="phrase-callout">
-        <span class="pt">${escapeHtml(METRO_LINE.phrase.pt)}</span>
-        <span class="pron">${escapeHtml(METRO_LINE.phrase.pronunciation)}</span>
-        <span>${escapeHtml(METRO_LINE.phrase.en)}</span>
-      </div>
       ${transferCardsHtml}
       <div class="hood-group-title" style="margin-top:8px;">Direct Trains From This Platform (${escapeHtml(activeLine?.name || 'Active Line')})</div>
       ${directHtml}
       ${otherLinesHtml ? `<div class="hood-group-title" style="margin-top:10px;">Other Metro Lines (Transfer Required)</div>${otherLinesHtml}` : ''}
       <div class="action-strip">
+        <button type="button" class="btn btn-sm" data-speak-pt="${escapeHtml(METRO_LINE.phrase.pt)}">Hear Portuguese Audio</button>
         <button type="button" class="btn btn-sm" data-metro-chime="true">Door-Closing Chime [E]</button>
       </div>
     `;
@@ -1309,10 +1301,8 @@ function renderActiveContextPanel(state) {
             ? 'Descending smoothly back down to street level inside Elevador de Santa Justa...'
             : escapeHtml(SANTA_JUSTA_LIFT.note)
         }</p>
-        <div class="phrase-callout">
-          <span class="pt">${escapeHtml(SANTA_JUSTA_LIFT.phrase.pt)}</span>
-          <span class="pron">${escapeHtml(SANTA_JUSTA_LIFT.phrase.pronunciation)}</span>
-          <span>${escapeHtml(SANTA_JUSTA_LIFT.phrase.en)}</span>
+        <div class="action-strip" style="margin-bottom:8px;">
+          <button type="button" class="btn btn-sm" data-speak-pt="${escapeHtml(SANTA_JUSTA_LIFT.phrase.pt)}">Hear Portuguese Audio</button>
         </div>
         <div class="item-card">
           <div>
@@ -1444,15 +1434,11 @@ function renderActiveContextPanel(state) {
           <button type="button" class="btn btn-primary btn-sm" data-cd-metro="true">Descend into ${escapeHtml(station ? station.name.replace('Metro ', '') : 'Metro')} [E]</button>
         </div>
         <p class="helper-text">${escapeHtml(district.description)}</p>
-        <div class="phrase-callout">
-          <span class="pt">${escapeHtml(district.phrase.pt)}</span>
-          <span class="pron">${escapeHtml(district.phrase.pronunciation)}</span>
-          <span>${escapeHtml(district.phrase.en)}</span>
-        </div>
         ${spotsHtml}
         <div class="hood-group-title" style="margin-top:10px;">Walkable Lisbon Avenues (Continue on Foot)</div>
         ${avenuesHtml}
         <div class="action-strip">
+          <button type="button" class="btn btn-sm" data-speak-pt="${escapeHtml(district.phrase.pt)}">Hear Portuguese Audio</button>
           <button type="button" class="btn btn-sm" data-venue-action="postcard">Shared Postcard [P]</button>
           <button type="button" class="btn btn-secondary btn-sm" data-cd-metro="true">Return to Metro Network (Esc)</button>
         </div>
@@ -1570,13 +1556,9 @@ function renderActiveContextPanel(state) {
         ${isLisbon ? `<button type="button" class="btn btn-secondary btn-sm" data-ferry-exit="true" ${isSailing ? 'disabled' : ''}>Exit to Street</button>` : ''}
       </div>
       <p class="helper-text">${escapeHtml(noteText)}</p>
-      <div class="phrase-callout">
-        <span class="pt">${escapeHtml(phraseObj.pt)}</span>
-        <span class="pron">${escapeHtml(phraseObj.pronunciation)}</span>
-        <span>${escapeHtml(phraseObj.en)}</span>
-      </div>
       ${routesHtml}
       <div class="action-strip">
+        <button type="button" class="btn btn-sm" data-speak-pt="${escapeHtml(phraseObj.pt)}">Hear Portuguese Audio</button>
         <button type="button" class="btn btn-sm" data-ferry-horn="true">Sound Transtejo Horn [E]</button>
       </div>
     `;
@@ -1643,21 +1625,15 @@ function renderActiveContextPanel(state) {
         </div>
         <button type="button" class="btn btn-secondary btn-sm" data-venue-action="exit">Step Outside</button>
       </div>
-      <div class="context-quote">[AUDIO PT-PT] Click Order, Buy, or Chat below to speak in Portuguese with ${escapeHtml(venue.proprietor)}</div>
       ${fadoBarHtml}
-      <div class="phrase-callout">
-        <span class="pt">${escapeHtml(venue.phrase.pt)}</span>
-        <span class="pron">${escapeHtml(venue.phrase.pronunciation)}</span>
-        <span>${escapeHtml(venue.phrase.en)}</span>
-      </div>
-      ${itemsHtml}
-      <div class="action-strip">
-        <button type="button" class="btn btn-sm" data-venue-action="talk">Chat with ${escapeHtml(venue.proprietor)}</button>
-        <button type="button" class="btn btn-sm" data-venue-action="inspect">Inspect Display</button>
-        <button type="button" class="btn btn-primary btn-sm" data-venue-action="toast">Raise a Toast ("Saude!") [T]</button>
-        <button type="button" class="btn btn-sm" data-venue-action="postcard">Shared Postcard [P]</button>
+      <div class="action-strip" style="margin:6px 0 8px 0;">
+        <button type="button" class="btn btn-primary btn-sm" data-venue-action="talk">Audio Conversation with ${escapeHtml(venue.proprietor)}</button>
+        <button type="button" class="btn btn-sm" data-venue-action="inspect">Audio Display Tour</button>
+        <button type="button" class="btn btn-sm" data-venue-action="toast">Toast ("Saude!") [T]</button>
+        <button type="button" class="btn btn-sm" data-venue-action="postcard">Postcard [P]</button>
         ${venue.id === 'se-de-lisboa' ? '<button type="button" class="btn btn-sm" data-venue-action="cathedral-bell">Toll 1147 Bell Tower</button>' : ''}
       </div>
+      ${itemsHtml}
     `;
     return;
   }
@@ -1695,12 +1671,6 @@ function renderActiveContextPanel(state) {
         </div>
         <span class="badge badge-tram">SEASONAL</span>
       </div>
-      <div class="context-quote">[AUDIO PT-PT] Speak in Portuguese with ${escapeHtml(cv.vendorName)} [E]</div>
-      <div class="phrase-callout">
-        <span class="pt">${escapeHtml(cv.phrase.pt)}</span>
-        <span class="pron">${escapeHtml(cv.phrase.pronunciation)}</span>
-        <span>${escapeHtml(cv.phrase.en)}</span>
-      </div>
       <div class="item-card">
         <div>
           <h4>${escapeHtml(item.name)}</h4>
@@ -1708,7 +1678,7 @@ function renderActiveContextPanel(state) {
           <div class="item-meta"><strong>${item.costEur.toFixed(2)} EUR</strong> | +${item.fullnessDelta} Fullness, +${item.energyDelta} Energy</div>
         </div>
         <button type="button" class="btn btn-primary btn-sm" data-buy-castanha="${escapeHtml(cv.id)}" ${affordable ? '' : 'disabled'}>
-          Buy Cone [E]
+          Order in Portuguese
         </button>
       </div>
     `;
@@ -1730,10 +1700,8 @@ function renderActiveContextPanel(state) {
         <span class="badge badge-tram">FUNICULAR</span>
       </div>
       <p class="helper-text">${escapeHtml(fun.description)}</p>
-      <div class="phrase-callout">
-        <span class="pt">${escapeHtml(fun.phrase.pt)}</span>
-        <span class="pron">${escapeHtml(fun.phrase.pronunciation)}</span>
-        <span>${escapeHtml(fun.phrase.en)}</span>
+      <div class="action-strip" style="margin-bottom:8px;">
+        <button type="button" class="btn btn-sm" data-speak-pt="${escapeHtml(fun.phrase.pt)}">Hear Portuguese Audio</button>
       </div>
       <div class="item-card">
         <div>
@@ -1792,13 +1760,7 @@ function renderActiveContextPanel(state) {
         .join('');
     }
     const phraseHtml = district?.phrase
-      ? `
-        <div class="phrase-callout">
-          <span class="pt">${escapeHtml(district.phrase.pt)}</span>
-          <span class="pron">${escapeHtml(district.phrase.pronunciation)}</span>
-          <span>${escapeHtml(district.phrase.en)}</span>
-        </div>
-      `
+      ? `<button type="button" class="btn btn-sm" data-speak-pt="${escapeHtml(district.phrase.pt)}">Hear Portuguese Audio</button>`
       : '';
     dom.activeContextPanel.innerHTML = `
       <div class="context-header">
@@ -1809,9 +1771,9 @@ function renderActiveContextPanel(state) {
         <span class="badge badge-tram">${escapeHtml(spot.badge)}</span>
       </div>
       <p class="helper-text">${escapeHtml(spot.note)}</p>
-      ${phraseHtml}
       ${bodyHtml}
       <div class="action-strip">
+        ${phraseHtml}
         <button type="button" class="btn btn-sm" data-venue-action="postcard">Shared Postcard [P]</button>
       </div>
     `;
@@ -2106,11 +2068,11 @@ function renderLists(state) {
   dom.phrasebookList.innerHTML = state.learnedPhrases
     .map(
       (p) => `
-      <li>
-        <span class="phrase-pt">${escapeHtml(p.pt)}</span>
-        <span class="phrase-pron">${escapeHtml(p.pronunciation)}</span>
-        <span class="phrase-en">${escapeHtml(p.en)}</span>
-        <span class="item-meta">Learned at ${escapeHtml(p.source)} (Day ${p.day})</span>
+      <li style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div>
+          <span class="phrase-en"><strong>${escapeHtml(p.source)}</strong> (Day ${p.day}) - ${escapeHtml(p.en)}</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-speak-pt="${escapeHtml(p.pt)}">Play PT-PT</button>
       </li>
     `
     )
@@ -3097,6 +3059,17 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     setActiveTab(btn.dataset.tab);
   });
+});
+
+document.addEventListener('click', (event) => {
+  const speakBtn = event.target.closest('[data-speak-pt]');
+  if (speakBtn) {
+    ensureAudioUnlocked();
+    const phrase = speakBtn.dataset.speakPt || '';
+    if (phrase) {
+      soundEngine.speakPortuguese(phrase, { priority: true, voiceSeed: 1 });
+    }
+  }
 });
 
 dom.activeContextPanel.addEventListener('click', (event) => {

@@ -10,8 +10,9 @@ import {
   FOLK_CHORDS,
   CATHEDRAL_ORGAN_CHORDS
 } from './audio/profile.js';
+import { PT_AUDIO_MANIFEST } from './audio/ptManifest.js';
 
-export { computeSoundscapeProfile };
+export { computeSoundscapeProfile, PT_AUDIO_MANIFEST };
 
 export class LisboaSoundEngine {
   constructor({
@@ -1509,17 +1510,18 @@ export class LisboaSoundEngine {
     return this.cachedPtPtVoices || [];
   }
 
-  speakViaPortugueseAudioStream(phrase, { voiceSeed = 0, volume = 0.9, onEnd = null } = {}) {
+  speakViaPortugueseAudioStream(phrase, { voiceSeed = 0, volume = 0.9, onEnd = null, staticUrl = null } = {}) {
     const el = this.ensureSpeechAudioElement();
     if (!el || typeof el.play !== 'function') return false;
 
     const encoded = encodeURIComponent(phrase.slice(0, 195));
     const directGooglePtUrl = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=pt-PT&q=${encoded}`;
     const canTryLocalApi =
+      !staticUrl &&
       !this.serverTtsUnavailable &&
       typeof window !== 'undefined' &&
       /^https?:$/i.test(window.location?.protocol || '');
-    const primaryUrl = canTryLocalApi ? `./api/tts?q=${encoded}` : directGooglePtUrl;
+    const primaryUrl = staticUrl || (canTryLocalApi ? `./api/tts?q=${encoded}` : directGooglePtUrl);
 
     this.stopSpeechAudioElement();
     try {
@@ -1677,6 +1679,14 @@ export class LisboaSoundEngine {
       .replace(/\ba Bras\b/gi, 'à Brás')
       .replace(/\ba Lagareiro\b/gi, 'à Lagareiro')
       .replace(/\ba Moda\b/gi, 'à Moda')
+      .replace(/\bIsto e\b/gi, (m) => (m[0] === 'I' ? 'Isto é' : 'isto é'))
+      .replace(/\be fascinante\b/gi, 'é fascinante')
+      .replace(/\ba m[aã]o\b/gi, 'à mão')
+      .replace(/\bsao lindos\b/gi, 'são lindos')
+      .replace(/\bda Se\b/g, 'da Sé')
+      .replace(/\brececao\b/gi, 'receção')
+      .replace(/\bunico\b/gi, 'único')
+      .replace(/\bconnosco\b/gi, 'connosco')
       .replace(/\ba pe\b/gi, 'a pé')
       .replace(/\bSe de Lisboa\b/g, 'Sé de Lisboa');
     return s;
@@ -1722,6 +1732,28 @@ export class LisboaSoundEngine {
     const seed = Math.abs(Math.round(Number(voiceSeed) || 0));
     const pitch = clamp(0.88 + ((seed * 37) % 30) * 0.01, 0.85, 1.18);
     const rate = clamp(0.95 + ((seed * 19) % 14) * 0.008, 0.92, 1.06);
+
+    // Priority 0 (Production & Static GitHub Pages): Bundled same-origin European Portuguese (pt-PT) MP3 clip
+    // in ./assets/audio/pt/*.mp3! Guarantees native Lisbon pronunciation across Firefox, Chrome, Safari, Edge & mobile
+    // with zero backend server, zero OS speech-pack dependency, and zero English voice fallback!
+    const staticPtUrl = !this.speechSynth ? PT_AUDIO_MANIFEST[phrase] || null : null;
+    if (staticPtUrl) {
+      if (!priority && this.speechAudioEl && !this.speechAudioEl.paused) {
+        return false;
+      }
+      const playedStatic = this.speakViaPortugueseAudioStream(phrase, {
+        voiceSeed: seed,
+        volume,
+        onEnd,
+        staticUrl: staticPtUrl
+      });
+      if (playedStatic) {
+        if (!priority) this.lastAmbientSpeechAt = nowMs;
+        this.spokenHistory.push({ text: phrase, pitch, rate, priority, engine: 'static-pt-PT', src: staticPtUrl });
+        if (this.spokenHistory.length > 24) this.spokenHistory.shift();
+        return true;
+      }
+    }
 
     // Tier 1: Genuine European Portuguese (pt-PT) SpeechSynthesis voice (e.g. Edge Raquel/Duarte, macOS Joana, or test mock)
     if (synth && typeof synth.speak === 'function' && (ptPtVoices.length > 0 || Boolean(this.speechSynth))) {
@@ -1820,8 +1852,12 @@ export class LisboaSoundEngine {
       // Ignore
     }
 
+    const hasAnyStaticClip =
+      !this.speechSynth &&
+      validTurns.some((t) => Boolean(PT_AUDIO_MANIFEST[this.normalizePortugueseSpeech(t.text)]));
     const ptPtVoices = this.getStrictEuropeanPortugueseVoices(synth);
     const isNativePtPtBrowserSynth =
+      !hasAnyStaticClip &&
       typeof window !== 'undefined' &&
       Boolean(window.speechSynthesis) &&
       synth === window.speechSynthesis &&

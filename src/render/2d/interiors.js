@@ -1555,28 +1555,15 @@ class _Mixin {
     ctx.restore();
   }
 
-  drawInteriorMarker(ctx, x, y, label, active) {
+  drawInteriorMarker(ctx, x, y, _label, active) {
     ctx.save();
-    ctx.strokeStyle = active ? '#f59e0b' : 'rgba(27, 77, 137, 0.55)';
-    ctx.lineWidth = active ? 2.5 : 1.6;
+    ctx.strokeStyle = active ? '#f59e0b' : 'rgba(27, 77, 137, 0.45)';
+    ctx.lineWidth = active ? 2.5 : 1.5;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
     ctx.arc(x, y, 16, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-
-    ctx.font = '700 9.5px "Segoe UI", sans-serif';
-    const labelW = Math.ceil(ctx.measureText(label).width) + 12;
-    ctx.fillStyle = active ? 'rgba(254, 243, 199, 0.95)' : 'rgba(255, 255, 255, 0.88)';
-    drawRoundedRect(ctx, x - labelW / 2, y + 20, labelW, 16, 4);
-    ctx.fill();
-    ctx.strokeStyle = active ? '#d97706' : 'rgba(27, 77, 137, 0.45)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    ctx.fillStyle = active ? '#92400e' : '#1e3a5f';
-    ctx.textAlign = 'center';
-    ctx.fillText(label, x, y + 31);
     ctx.restore();
   }
 

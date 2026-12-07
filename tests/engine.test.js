@@ -88,7 +88,7 @@ import {
 } from '../src/engine.js';
 import { LisboaCanvasRenderer } from '../src/renderer.js';
 import { buildCalcadaTextureData } from '../src/streetview3d.js';
-import { computeSoundscapeProfile, LisboaSoundEngine } from '../src/audio.js';
+import { computeSoundscapeProfile, LisboaSoundEngine, PT_AUDIO_MANIFEST } from '../src/audio.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2690,7 +2690,7 @@ test('spoken Portuguese greetings without typed speech bubbles and randomized wa
   const talkBar = engine.talkToProprietor();
   assert.equal(talkBar.ok, true);
   assert.equal(state.spokenDialogue?.speaker, 'Diogo');
-  assert.equal(state.spokenDialogue?.turns.length, 2, 'Talking to the bartender should queue player + bartender Portuguese turns');
+  assert.equal(state.spokenDialogue?.turns.length, 3, 'Talking to the bartender should queue player -> bartender -> Obrigado Portuguese turns');
 
   assert.equal(sound.speakConversation(state.spokenDialogue.turns), true);
   assert.equal(spokenUtterances.length, 1, 'First turn (player) speaks immediately without overlapping the bartender');
@@ -2698,14 +2698,18 @@ test('spoken Portuguese greetings without typed speech bubbles and randomized wa
   assert.ok(spokenUtterances[0].text.includes('imperiais'), 'Player speaks the bar Portuguese phrase out loud');
   // Simulate end of player utterance -> bartender replies automatically in Portuguese!
   spokenUtterances[0].onend?.();
-  await new Promise((r) => setTimeout(r, 320));
+  await new Promise((r) => setTimeout(r, 290));
   assert.equal(spokenUtterances.length, 2, 'Bartender replies out loud in Portuguese once player finishes speaking');
   assert.equal(spokenUtterances[1].lang, 'pt-PT');
   assert.ok(spokenUtterances[1].text.includes('imperiais'), 'Bartender reply is in European Portuguese');
   assert.notEqual(spokenUtterances[0].pitch, spokenUtterances[1].pitch, 'Bartender has a distinct voice pitch from the player');
+  spokenUtterances[1].onend?.();
+  await new Promise((r) => setTimeout(r, 270));
+  assert.equal(spokenUtterances.length, 3);
+  assert.equal(spokenUtterances[2].text, 'Obrigado!');
 
   // 5) Ordering "Galao Quente em Copo Alto" triggers 3-turn Portuguese audio:
-  //    1. "Um Galao Quente em Copo Alto, por favor." -> 2. Barista serves in Portuguese -> 3. "Obrigado!"
+  //    1. "Um galão quente em copo alto, por favor." -> 2. Barista serves in Portuguese -> 3. "Obrigado!"
   engine.exitVenue();
   assert.equal(engine.enterVenue('cafe-do-poeta').ok, true);
   spokenUtterances.length = 0;
@@ -2724,16 +2728,35 @@ test('spoken Portuguese greetings without typed speech bubbles and randomized wa
   spokenUtterances[0].onend?.();
   await new Promise((r) => setTimeout(r, 290));
   assert.equal(spokenUtterances.length, 2, 'Barista serves the Galao in Portuguese after player orders');
-  assert.ok(spokenUtterances[1].text.toLowerCase().includes('galão quente em copo alto'), 'Barista names the served Galao in Portuguese');
+  assert.ok(spokenUtterances[1].text.includes('Aqui tem'), 'Barista serves the item warmly in Portuguese');
   spokenUtterances[1].onend?.();
   await new Promise((r) => setTimeout(r, 270));
   assert.equal(spokenUtterances.length, 3, 'Player replies in audio after receiving the item');
   assert.equal(spokenUtterances[2].text, 'Obrigado!');
+
+  // 5b) Atelier de Cortica & Luvas (Chiado): approaching Helena's counter auto-triggers spoken Portuguese
+  //     ("Isto é feito à mão em Portugal?" -> Helena answers about Portuguese cork -> "Obrigado!") with ZERO "Speak with Helena" bubbles!
+  engine.exitVenue();
+  assert.equal(engine.enterVenue('atelier-cortica').ok, true);
+  state.player.x = INTERIOR_STATIONS.counter.x;
+  state.player.y = INTERIOR_STATIONS.counter.y + 8;
+  engine.tick(0.05, { x: 0, y: 0 });
+  assert.equal(state.spokenDialogue?.speaker, 'Helena');
+  assert.equal(state.spokenDialogue?.turns.length, 3);
+  spokenUtterances.length = 0;
+  assert.equal(sound.speakConversation(state.spokenDialogue.turns), true);
+  assert.equal(spokenUtterances[0].text, 'Isto é feito à mão em Portugal?');
+  spokenUtterances[0].onend?.();
+  await new Promise((r) => setTimeout(r, 290));
+  assert.ok(spokenUtterances[1].text.includes('cortiça portuguesa é trabalhada à mão em Portugal'));
+  spokenUtterances[1].onend?.();
+  await new Promise((r) => setTimeout(r, 270));
+  assert.equal(spokenUtterances[2].text, 'Obrigado!');
   sound.dispose();
 
-  // 6) Strict European Portuguese guard: when OS/browser only has English (en-US) or Brazilian (pt-BR) voices
-  //    (e.g. Firefox or Chrome on Windows without pt-PT speech pack), NEVER let English SAPI5 mispronounce
-  //    "por favor" — stream genuine European Portuguese (pt-PT) audio via speechAudioEl instead!
+  // 6) Static GitHub Pages (https://kathiravelulab.github.io/memories/) + Firefox/Chrome zero-English guard:
+  //    Even with NO server backend and ONLY English (en-US) / Brazilian (pt-BR) OS voices installed,
+  //    bundled same-origin ./assets/audio/pt/*.mp3 files play authentic European Portuguese (pt-PT)!
   let englishSynthCalled = 0;
   const streamedUrls = [];
   const mockAudioEl = {
@@ -2755,7 +2778,7 @@ test('spoken Portuguese greetings without typed speech bubbles and randomized wa
   const origWin = globalThis.window;
   try {
     globalThis.window = {
-      location: { protocol: 'https:' },
+      location: { protocol: 'https:', hostname: 'kathiravelulab.github.io' },
       speechSynthesis: {
         speaking: false,
         paused: false,
@@ -2769,28 +2792,34 @@ test('spoken Portuguese greetings without typed speech bubbles and randomized wa
         cancel: () => {}
       }
     };
-    const firefoxSound = new LisboaSoundEngine({ speechAudioFactory: () => mockAudioEl });
-    firefoxSound.unlock();
-    assert.equal(firefoxSound.speakConversation(state.spokenDialogue.turns), true);
-    assert.equal(englishSynthCalled, 0, 'English/pt-BR OS voices must NEVER be used to pronounce European Portuguese');
+    const ghPagesSound = new LisboaSoundEngine({ speechAudioFactory: () => mockAudioEl });
+    ghPagesSound.unlock();
+    assert.equal(ghPagesSound.speakConversation(state.spokenDialogue.turns), true);
+    assert.equal(englishSynthCalled, 0, 'English/pt-BR OS voices must NEVER be used on GitHub Pages or Firefox');
     assert.equal(streamedUrls.length, 1);
-    assert.ok(
-      streamedUrls[0].includes(encodeURIComponent('Um galão quente em copo alto, por favor.')),
-      `Expected native pt-PT audio stream for Turn 1, got ${streamedUrls[0]}`
+    assert.equal(streamedUrls[0], PT_AUDIO_MANIFEST['Isto é feito à mão em Portugal?']);
+    assert.equal(
+      fs.existsSync(path.join(ROOT_DIR, streamedUrls[0])),
+      true,
+      `Bundled static pt-PT MP3 must exist on disk: ${streamedUrls[0]}`
     );
     mockAudioEl.onended?.();
-    await new Promise((r) => setTimeout(r, 260));
-    assert.equal(streamedUrls.length, 2, 'Turn 2 (barista serving) streams native pt-PT audio after Turn 1 ends');
+    await new Promise((r) => setTimeout(r, 270));
+    assert.equal(streamedUrls.length, 2, 'Turn 2 (Helena reply) plays bundled static pt-PT MP3');
+    assert.ok(streamedUrls[1].startsWith('./assets/audio/pt/pt-'));
+    assert.equal(fs.existsSync(path.join(ROOT_DIR, streamedUrls[1])), true);
     mockAudioEl.onended?.();
-    await new Promise((r) => setTimeout(r, 260));
-    assert.equal(streamedUrls.length, 3, 'Turn 3 (Obrigado!) streams native pt-PT audio after Turn 2 ends');
-    assert.ok(streamedUrls[2].includes(encodeURIComponent('Obrigado!')));
-    firefoxSound.dispose();
+    await new Promise((r) => setTimeout(r, 270));
+    assert.equal(streamedUrls.length, 3, 'Turn 3 (Obrigado!) plays bundled static pt-PT MP3');
+    assert.equal(streamedUrls[2], PT_AUDIO_MANIFEST['Obrigado!']);
+    assert.equal(fs.existsSync(path.join(ROOT_DIR, streamedUrls[2])), true);
+    ghPagesSound.dispose();
   } finally {
     if (origWin === undefined) delete globalThis.window;
     else globalThis.window = origWin;
   }
 
+  // Render Atelier de Cortica while standing right at Helena's counter in BOTH 3D and 2D -> zero "Speak with Helena" or question text bubbles!
   drawnTexts.length = 0;
   state.viewMode = 'street3d';
   renderer.render(state, engine.getNearbyInteraction(), 0.016);
@@ -2805,7 +2834,13 @@ test('spoken Portuguese greetings without typed speech bubbles and randomized wa
 
   for (const txt of drawnTexts) {
     assert.equal(
-      txt.includes('CONVERSATION WITH') ||
+      txt.includes('Speak with Helena') ||
+        txt.includes('Speak with ') ||
+        txt.includes('feito a mao') ||
+        txt.includes('feito à mão') ||
+        txt.includes('COUNTER [E]') ||
+        txt.includes('DISPLAY [E]') ||
+        txt.includes('CONVERSATION WITH') ||
         txt.includes('SEATED WITH') ||
         txt.includes('GLASS:') ||
         txt.includes('PLATE:') ||

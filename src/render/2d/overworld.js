@@ -2322,6 +2322,17 @@ class _Mixin {
   }
 
   drawInteractionBanner(ctx, interaction) {
+    if (!interaction) return;
+    // Conversations with shopkeepers, bartenders, showcase docents & street/waterfront vendors
+    // happen in spoken European Portuguese audio rather than canvas text bubbles!
+    if (
+      interaction.type === 'counter' ||
+      interaction.type === 'display' ||
+      interaction.type === 'castanha-cart' ||
+      interaction.type === 'south-bank-spot'
+    ) {
+      return;
+    }
     const bw = Math.min(540, this.viewWidth - 40);
     const bh = 46;
     const bx = (this.viewWidth - bw) / 2;

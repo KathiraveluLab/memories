@@ -329,41 +329,41 @@ export function buildPortugueseOrderRequest(item) {
   return `Um ${formattedItem}, por favor.`;
 }
 
-export function buildPortugueseProprietorReply(venue, kind = 'talk', { minutesOfDay = 540, itemName = '' } = {}) {
+export function buildPortugueseProprietorReply(venue, kind = 'talk', { minutesOfDay = 540 } = {}) {
   const salutation = getPortugueseTimeSalutation(minutesOfDay);
   const layout = venue?.interiorTheme?.layout || '';
-  const cleanItem = itemName ? toSpokenPortugueseItemName(itemName) : '';
+  const vid = venue?.id || '';
 
   if (kind === 'enter') {
+    if (vid === 'atelier-cortica') return 'Entre, por favor! Sinta como a nossa cortica portuguesa é leve e macia.';
     if (layout === 'bar') return 'Boa noite! Seja muito bem-vindo ao Bairro Alto! Entre e sinta-se em casa.';
     if (layout === 'bakery') return `${salutation}! Entre, o pao e os pasteis acabaram de sair do forno!`;
     if (layout === 'cafe') return `${salutation}! Seja bem-vindo ao nosso cafe! Sente-se onde preferir.`;
-    if (layout === 'restaurant') return `${salutation}! Seja muito bem-vindo a nossa tasca!`;
+    if (layout === 'restaurant') return `${salutation}! Seja muito bem-vindo à nossa tasca!`;
     if (layout === 'vinyl') return `${salutation}! Temos discos de fado historicos para descobrir.`;
-    if (layout === 'bookshop') return `${salutation}! Seja bem-vindo a nossa livraria em Lisboa.`;
-    if (layout === 'cathedral') return `${salutation}. Seja bem-vindo a Se de Lisboa.`;
+    if (layout === 'bookshop') return `${salutation}! Seja bem-vindo à nossa livraria em Lisboa.`;
+    if (layout === 'cathedral') return `${salutation}. Seja bem-vindo à Se de Lisboa.`;
     if (layout === 'aquarium') return `${salutation}! Bem-vindo ao Oceanario de Lisboa!`;
     if (layout === 'mall') return `${salutation}! Bem-vindo ao centro comercial!`;
-    if (layout === 'university') return `${salutation}! Bem-vindo a universidade em Lisboa!`;
+    if (layout === 'university') return `${salutation}! Bem-vindo à universidade em Lisboa!`;
     return `${salutation}! Seja muito bem-vindo!`;
   }
 
   if (kind === 'purchase-drink') {
-    return cleanItem
-      ? `Com certeza! Aqui tem, ${cleanItem}. Bom proveito!`
-      : 'Aqui tem a sua bebida bem fresquinha. Saude!';
+    return layout === 'bar'
+      ? 'Com todo o gosto! Aqui tem o seu copo bem fresquinho. Saude!'
+      : 'Com certeza! Aqui tem, acabado de preparar. Bom proveito!';
   }
   if (kind === 'purchase-food') {
-    return cleanItem
-      ? `Com todo o gosto! Aqui tem, ${cleanItem}, acabado de servir. Bom apetite!`
-      : 'Aqui tem o seu prato quentinho. Bom apetite!';
+    return 'Com todo o gosto! Aqui tem o seu pedido quentinho, acabado de servir. Bom apetite!';
   }
   if (kind === 'purchase-souvenir') {
-    return cleanItem
-      ? `Com certeza! Aqui tem, ${cleanItem}, embrulhado com todo o cuidado.`
-      : 'Aqui tem, embrulhado com todo o cuidado!';
+    return 'Com certeza! Embrulhei com todo o cuidado para levar consigo.';
   }
   if (kind === 'inspect') {
+    if (vid === 'atelier-cortica') {
+      return 'Estas amostras mostram como transformamos a casca do sobreiro em pecas feitas a mao em Portugal.';
+    }
     if (layout === 'cathedral') return 'Repare na pedra antiga e nos claustros historicos da nossa catedral.';
     if (layout === 'aquarium') return 'Observe de perto as especies marinhas de todos os oceanos neste grande tanque.';
     if (layout === 'bakery' || layout === 'cafe') return 'Preparamos tudo todos os dias segundo a receita tradicional de Lisboa.';
@@ -373,37 +373,39 @@ export function buildPortugueseProprietorReply(venue, kind = 'talk', { minutesOf
     return layout === 'bar' ? 'Saude! A nossa! Viva o Bairro Alto!' : 'Saude! Viva Lisboa!';
   }
 
-  // kind === 'talk' (conversational reply from bartender / shopkeeper / curator in European Portuguese)
-  if (layout === 'bar') {
-    return 'Com todo o gosto! Duas imperiais bem fresquinhas e uma ginjinha a sair. A nossa!';
+  // Bespoke European Portuguese conversational replies directly answering each venue's question/phrase!
+  const bespokeByVenueId = {
+    'bar-bairro-alto': 'Com todo o gosto! Duas imperiais bem fresquinhas e uma ginjinha a sair. A nossa!',
+    'quiosque-sao-pedro': 'Ja a sair! Uma limonada fresquinha e uma bica com vista para Lisboa.',
+    'residencial-alto': 'Claro que sim! Pode deixar a mochila connosco à vontade e aproveitar o passeio.',
+    'tasca-do-fado': 'Muito obrigado! Ficamos felizes por ter gostado do nosso caldo verde e do fado.',
+    'casa-da-rosa': 'Acabou mesmo de sair do forno a lenha! Aqui tem o seu pao de Mafra estaladico.',
+    'palacete-loreto': 'Muito obrigada! Sao gravuras antigas que mostram as colinas e os miradouros de Lisboa.',
+    'vinil-do-alto': 'Esse disco de fado custa doze euros e tem uma gravacao historica maravilhosa.',
+    'livraria-chiado': 'Sim! Temos edicoes lindissimas de Fernando Pessoa e cronicas antigas do Chiado.',
+    'galeria-pombalina': 'É verdade! A gaiola pombalina reconstruiu toda a Baixa com elegancia e seguranca.',
+    'cafe-do-poeta': 'Com certeza! Uma bica bem tirada e um pastel de nata estaladico com canela, ja a sair!',
+    'arcadas-chiado': 'Excelente escolha! O cha Gorreana vem diretamente da ilha de Sao Miguel nos Acores.',
+    'atelier-cortica': 'Sim! Toda a nossa cortica portuguesa é trabalhada a mao em Portugal, sem abater um unico sobreiro.',
+    'se-de-lisboa': 'Claro que sim! O claustro gotico e o tesouro da Se estao abertos à visita.',
+    'oficina-azulejos': 'Muito obrigado! Pintamos cada azulejo a mao e cozemos tudo aqui no nosso forno.',
+    'taberna-sardinha': 'Ja a sair da brasa! Sardinhas assadas bem fresquinhas com pimentos e broa.',
+    'conservas-alfama': 'Com todo o gosto! Vou embrulhar para presente com papel tradicional de Alfama.'
+  };
+  if (bespokeByVenueId[vid]) {
+    return bespokeByVenueId[vid];
   }
-  if (layout === 'bakery') {
-    return `${salutation}! Claro que sim, acabaram de sair do forno bem quentinhos com canela. Bom proveito!`;
-  }
-  if (layout === 'cafe') {
-    return `${salutation}! Com certeza, um cafe bem tirado e um pastel de nata estaladico ja a sair!`;
-  }
-  if (venue?.id === 'tasca-do-fado') {
-    return `${salutation}! Uma tigela de caldo verde fumegante enquanto escuta o fado. Bom apetite!`;
-  }
-  if (layout === 'restaurant') {
-    return `${salutation}! Sardinhas assadas na brasa com pimentos, ja a sair para a sua mesa!`;
-  }
-  if (layout === 'pensao') {
-    return `${salutation}! Seja muito bem-vindo a nossa pensao, descanse bem em Lisboa.`;
-  }
-  if (layout === 'vinyl') {
-    return `${salutation}! Excelente escolha, este disco de fado tem uma gravacao portuguesa maravilhosa.`;
-  }
-  if (layout === 'bookshop') {
-    return `${salutation}! Temos edicoes lindissimas de Fernando Pessoa e cronicas de Lisboa. Boa leitura!`;
-  }
-  if (layout === 'azulejo') {
-    return `${salutation}! Pintamos cada azulejo a mao segundo a tradicao historica de Lisboa.`;
-  }
-  if (layout === 'cathedral') {
-    return `${salutation}. Esta catedral guarda seculos da historia de Lisboa.`;
-  }
+
+  if (layout === 'aquarium') return 'Bem-vindo ao Oceanario! O nosso tanque central reune lontras, raias e tubaroes.';
+  if (layout === 'mall') return 'Seja bem-vindo! As galerias e as lojas do centro comercial estao todas abertas.';
+  if (layout === 'university') return 'Bem-vindo ao campus universitario! Os anfiteatros e jardins estao abertos.';
+  if (layout === 'theatre' || layout === 'arena') return 'Seja bem-vindo! O espetaculo de hoje celebra a musica e a cultura de Lisboa.';
+  if (layout === 'market') return 'Tudo fresquinho hoje no mercado! Fruta, flores e petiscos tradicionais.';
+  if (layout === 'library') return 'Bem-vindo à biblioteca! Temos salas de leitura luminosas e arquivos historicos.';
+  if (layout === 'science') return 'Bem-vindo! Todas as experiencias interativas estao prontas para explorar.';
+  if (layout === 'station' || layout === 'airport') return 'Boa viagem! Os comboios e ligacoes para toda Lisboa estao a circular a horas.';
+  if (layout === 'stadium') return 'Bem-vindo ao estadio! Sinta a energia do futebol em Lisboa.';
+  if (layout === 'garden') return 'Aproveite a sombra fresca das arvores e os caminhos tranquilos do jardim.';
   return `${salutation}! Muito gosto em conversar consigo aqui em Lisboa!`;
 }
 

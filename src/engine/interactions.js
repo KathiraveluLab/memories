@@ -853,11 +853,12 @@ class _Mixin {
     const replyPt = buildPortugueseProprietorReply(venue, 'talk', {
       minutesOfDay: this.state.minutesOfDay
     });
-    this.triggerEmote(playerLinePt, 3.6);
+    this.triggerEmote(playerLinePt, 4.0);
     this.queueSpokenDialogue(
       [
-        { text: playerLinePt, voiceSeed: 1, pauseAfterMs: 280 },
-        { text: replyPt, voiceSeed: hashSpeakerVoiceSeed(venue.proprietor) }
+        { text: playerLinePt, voiceSeed: 1, pauseAfterMs: 260 },
+        { text: replyPt, voiceSeed: hashSpeakerVoiceSeed(venue.proprietor), pauseAfterMs: 240 },
+        { text: 'Obrigado!', voiceSeed: 1 }
       ],
       { speaker: venue.proprietor, venueId: venue.id }
     );

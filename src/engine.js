@@ -3,6 +3,8 @@ export * from './engine/constants.js';
 
 import { isBairroAltoPartyTime, getMonthInfo } from './data.js';
 import {
+  INITIAL_EUROS,
+  INTERIOR_STATIONS,
   createInitialState,
   clamp,
   distance,
@@ -45,6 +47,7 @@ export class MemoriesGameEngine {
     this.lastServerPostcardId = 0;
     this.lastLocalPostcardAt = 0;
     this.dialogueSeq = 0;
+    this.wasNearInteriorCounter = false;
   }
 
   queueSpokenDialogue(turns = [], { speaker = '', venueId = null } = {}) {
@@ -250,6 +253,23 @@ export class MemoriesGameEngine {
       }
     } else {
       this.movePlayerByInput(input.x || 0, input.y || 0, dt);
+      if (this.state.mode === 'interior') {
+        const dCounter = distance(
+          this.state.player.x,
+          this.state.player.y,
+          INTERIOR_STATIONS.counter.x,
+          INTERIOR_STATIONS.counter.y
+        );
+        const nearNow = dCounter <= INTERIOR_STATIONS.counter.radius - 6;
+        if (nearNow && !this.wasNearInteriorCounter && !this.state.seatedDining) {
+          this.wasNearInteriorCounter = true;
+          this.talkToProprietor();
+        } else if (!nearNow && dCounter > INTERIOR_STATIONS.counter.radius + 10) {
+          this.wasNearInteriorCounter = false;
+        }
+      } else {
+        this.wasNearInteriorCounter = false;
+      }
       if (this.state.mode === 'overworld' && this.state.seatedBenchId && !this.state.player.isMoving) {
         this.state.energy = clamp(this.state.energy + dt * 4.5, 0, 100);
         this.computeWalkSpeedMultiplier();
