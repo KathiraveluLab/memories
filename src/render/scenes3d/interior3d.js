@@ -123,6 +123,7 @@ class _Mixin {
     const isMarket = layout === 'market';
     const isLibrary = layout === 'library';
     const isGarden = layout === 'garden';
+    const isZoo = layout === 'zoo';
     const isScience = layout === 'science';
     const isStation = layout === 'station';
     const isPalace = layout === 'palace';
@@ -336,6 +337,17 @@ class _Mixin {
             });
             ctx.restore();
           }
+        } else if (isZoo) {
+          // Jardim Zoologico de Lisboa (Sete Rios) Panoramic Savanna & Dolphin Bay Habitat Overlook!
+          this.drawPoly3D(ctx, cam, [lerpW(0.06, 38), lerpW(0.94, 38), lerpW(0.94, 124), lerpW(0.06, 124)], '#bae6fd', '#15803d', 2.2);
+          this.drawPoly3D(ctx, cam, [lerpW(0.06, 38), lerpW(0.58, 38), lerpW(0.58, 72), lerpW(0.06, 72)], '#84cc16');
+          this.drawPoly3D(ctx, cam, [lerpW(0.58, 38), lerpW(0.94, 38), lerpW(0.94, 68), lerpW(0.58, 68)], '#0284c7');
+          // Giraffe & Acacia silhouette on left savanna + overhead Teleferico cable car + Dolphin Bay right
+          this.drawPoly3D(ctx, cam, [lerpW(0.22, 54), lerpW(0.32, 54), lerpW(0.3, 66), lerpW(0.22, 66)], '#f59e0b', '#78350f', 1);
+          this.drawLine3D(ctx, cam, lerpW(0.3, 64), lerpW(0.35, 98), '#f59e0b', 4.5);
+          this.drawLine3D(ctx, cam, lerpW(0.08, 112), lerpW(0.92, 112), '#334155', 1.6);
+          const cabU = 0.14 + ((animTime * 0.08) % 0.72);
+          this.drawPoly3D(ctx, cam, [lerpW(cabU, 100), lerpW(cabU + 0.05, 100), lerpW(cabU + 0.05, 109), lerpW(cabU, 109)], '#dc2626', '#ffffff', 1);
         } else if (layout === 'stadium') {
           // Estadio da Luz / Estadio Jose Alvalade: Panoramic Glass Concourse overlooking the Football Pitch & Tiered Stands!
           const clubCol = theme.clubColor || '#dc2626';

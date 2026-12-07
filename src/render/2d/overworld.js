@@ -13,6 +13,9 @@ import {
   CROSSWALKS,
   DECORATIVE_STRUCTURES,
   EXPO98_PARK_STRUCTURES,
+  OUTER_LISBOA_PARK_ZONES,
+  OUTER_LISBOA_PARK_STRUCTURES,
+  EAST_TAGUS_SHORE_X,
   LISBOA_STAIRCASES,
   MIRADOURO_VIEWPOINTS,
   FERRY_TERMINAL,
@@ -78,16 +81,17 @@ class _Mixin {
     // 1. Unified full-city Lisboa limestone ground + hillside topographic shading + sidewalk calcada cobblestones
     ctx.fillStyle = '#eae3d6';
     ctx.fillRect(WORLD_MIN_X, WORLD_MIN_Y, WORLD_MAX_X - WORLD_MIN_X, WATERFRONT_Y - WORLD_MIN_Y);
-    // Subtle district turf tints across Greater Lisboa parks & squares (Parque Eduardo VII, Campo Grande, Gulbenkian, Parque das Nacoes)
+    // Subtle district turf tints across Greater Lisboa parks & squares (Parque Eduardo VII, Campo Grande, Gulbenkian, Sete Rios Zoo, Parque das Nacoes)
     ctx.fillStyle = '#dfe9dc';
-    ctx.fillRect(320, -1440, 1360, 680); // Parque Eduardo VII & Marques
-    ctx.fillRect(-1080, -1440, 1400, 680); // Gulbenkian & Sete Rios Zoo
-    ctx.fillRect(320, -2000, 2100, 560); // Campo Grande & Cidade Universitaria
+    ctx.fillRect(140, -1650, 1460, 860); // Parque Eduardo VII & Marques de Pombal
+    ctx.fillRect(-3060, -1650, 2940, 920); // Gulbenkian, Praca de Espanha & Sete Rios Jardim Zoologico
+    ctx.fillRect(320, -2040, 2600, 620); // Campo Grande, Cidade Universitaria & Alvalade
+    ctx.fillRect(1020, -3040, 720, 720); // Quinta das Conchas
     ctx.fillStyle = '#e3eaf0';
-    ctx.fillRect(2820, -1440, 1400, WATERFRONT_Y + 1440); // Modern Parque das Nacoes & Oriente
+    ctx.fillRect(2820, -1440, EAST_TAGUS_SHORE_X - 2820, WATERFRONT_Y + 1440); // Modern Parque das Nacoes, Oriente & Moscavide
     // Eastern Tagus Estuary shoreline east of Parque das Nacoes (Mar da Palha)
     ctx.fillStyle = '#1e5b82';
-    ctx.fillRect(4220, -1520, WORLD_MAX_X - 4220 + 600, WATERFRONT_Y + 1520);
+    ctx.fillRect(EAST_TAGUS_SHORE_X, -2800, WORLD_MAX_X - EAST_TAGUS_SHORE_X + 600, WATERFRONT_Y + 2800);
     for (const hood of NEIGHBORHOODS) {
       ctx.fillStyle = hood.groundTint;
       ctx.fillRect(hood.minX, 0, hood.maxX - hood.minX, WATERFRONT_Y);
@@ -209,6 +213,7 @@ class _Mixin {
         ctx.strokeRect(st.x, st.y, st.w || 68, st.h || 22);
       }
     }
+    this.drawOuterLisboaParksAndZoo(ctx, isEvening);
     ctx.restore();
 
     // 2B. Aeroporto Humberto Delgado (LIS) Runway 03/21 & Security Perimeter Fence (rendered cleanly above calcada layer!)
@@ -562,6 +567,249 @@ class _Mixin {
     }
   }
 
+  drawOuterLisboaParksAndZoo(ctx, isEvening) {
+    // Rich 2D cartography for Parque Eduardo VII & Marques de Pombal, Sete Rios Jardim Zoologico (animals + Teleferico),
+    // Jardins da Gulbenkian, Jardim do Campo Grande, Quinta das Conchas, Parque da Bela Vista, Alameda & Praca do Imperio!
+    for (const pz of OUTER_LISBOA_PARK_ZONES) {
+      if (pz.kind === 'parque-eduardo-vii') {
+        // 1) Sculpted Formal Boxwood Parterre Avenue of Parque Eduardo VII + Praca do Marques de Pombal Rotunda!
+        const x0 = pz.parterreX;
+        const y0 = pz.parterreY;
+        const w = pz.parterreW;
+        const h = pz.parterreH;
+        ctx.fillStyle = isEvening ? '#183d2b' : '#3a844f';
+        drawRoundedRect(ctx, x0, y0, w, h, 10);
+        ctx.fill();
+        ctx.strokeStyle = '#e5ded0';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Central Calçada Portuguesa ceremonial promenade & twin lateral tree avenues
+        const mx = pz.rotundaX;
+        ctx.fillStyle = '#efe9dc';
+        ctx.fillRect(mx - 38, y0 + 6, 76, h - 12);
+
+        // 8 Symmetric Keil do Amaral Geometric Boxwood Parterre Labyrinths
+        for (const bx of [mx - 230, mx - 135, mx + 50, mx + 145]) {
+          for (const by of [y0 + 26, y0 + 156]) {
+            ctx.fillStyle = '#166534';
+            ctx.fillRect(bx, by, 84, 102);
+            ctx.strokeStyle = '#bbf7d0';
+            ctx.lineWidth = 1.8;
+            ctx.strokeRect(bx + 8, by + 8, 68, 86);
+            ctx.strokeRect(bx + 20, by + 20, 44, 62);
+            ctx.fillStyle = '#22c55e';
+            ctx.fillRect(bx + 30, by + 32, 24, 38);
+          }
+        }
+
+        // Estufa Fria slatted botanical conservatory dome on the west slope of Parque Eduardo VII
+        ctx.fillStyle = 'rgba(187, 247, 208, 0.85)';
+        drawRoundedRect(ctx, 520, -1490, 136, 86, 12);
+        ctx.fill();
+        ctx.strokeStyle = '#15803d';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        for (let sx = 534; sx < 646; sx += 16) {
+          ctx.beginPath();
+          ctx.moveTo(sx, -1488);
+          ctx.lineTo(sx, -1406);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 8.5px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('ESTUFA FRIA', 588, -1444);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '800 10px Georgia, serif';
+        ctx.fillText('PARQUE EDUARDO VII', mx, y0 + 20);
+
+        // Twin Summit Monumental Columns & Fluttering Portuguese Flag at top of Parque Eduardo VII
+        for (const px of [890, 1010]) {
+          ctx.fillStyle = '#f5efe2';
+          ctx.beginPath();
+          ctx.arc(px, -1585, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#475569';
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#15803d';
+        ctx.fillRect(mx - 12, -1602, 9, 14);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(mx - 3, -1602, 15, 14);
+
+        // Circular Praca do Marques de Pombal Rotunda & 36m Lion Monument Column
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath();
+        ctx.arc(pz.rotundaX, pz.rotundaY, 52, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#efe9dc';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        ctx.fillStyle = '#f5efe2';
+        ctx.beginPath();
+        ctx.arc(pz.rotundaX, pz.rotundaY, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#365347';
+        ctx.beginPath();
+        ctx.arc(pz.rotundaX, pz.rotundaY, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef9c3';
+        ctx.font = '700 8px Georgia, serif';
+        ctx.fillText('MARQUES DE POMBAL', pz.rotundaX, pz.rotundaY + 38);
+        ctx.textAlign = 'left';
+      } else if (pz.kind === 'jardim-zoologico') {
+        // 2) Jardim Zoologico de Lisboa (Sete Rios, 1884): Botanical Enclosures, Giraffes, Elephants, Flamingos, Dolphin Bay & Aerial Teleferico!
+        ctx.fillStyle = isEvening ? '#1a3d2c' : '#4a8c54';
+        drawRoundedRect(ctx, pz.x, pz.y, pz.w, 310, 12);
+        ctx.fill();
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+
+        drawRoundedRect(ctx, pz.southLawnX, pz.southLawnY, pz.southLawnW, pz.southLawnH, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        // Winding sandy Zoo garden pathways
+        ctx.strokeStyle = '#ebd9b7';
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(pz.x + 30, pz.y + 155);
+        ctx.quadraticCurveTo(pz.x + pz.w * 0.5, pz.y + 95, pz.x + pz.w - 30, pz.y + 165);
+        ctx.stroke();
+
+        // Giraffe Savanna paddock (spotted giraffes!)
+        ctx.fillStyle = '#d9b372';
+        drawRoundedRect(ctx, -2965, -1530, 175, 130, 10);
+        ctx.fill();
+        for (const [gx, gy] of [[-2905, -1455], [-2845, -1480]]) {
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.ellipse(gx, gy, 12, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(gx + 8, gy - 3);
+          ctx.lineTo(gx + 16, gy - 22);
+          ctx.stroke();
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(gx - 4, gy - 2, 3, 3);
+          ctx.fillRect(gx + 2, gy, 3, 3);
+        }
+
+        // African Elephant habitat
+        ctx.fillStyle = '#cbd5b8';
+        drawRoundedRect(ctx, -2755, -1530, 175, 130, 10);
+        ctx.fill();
+        for (const [ex, ey, r] of [[-2685, -1460, 15], [-2630, -1482, 11]]) {
+          ctx.fillStyle = '#64748b';
+          ctx.beginPath();
+          ctx.ellipse(ex, ey, r, r * 0.72, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(ex + r * 0.85, ey, r * 0.48, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Pink Flamingo Lagoon
+        ctx.fillStyle = '#0ea5e9';
+        ctx.beginPath();
+        ctx.arc(-2470, -1450, 38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fb7185';
+        for (const [fx, fy] of [[-2482, -1455], [-2465, -1442], [-2455, -1458]]) {
+          ctx.beginPath();
+          ctx.arc(fx, fy, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Baia dos Golfinhos (Dolphin Bay Lagoon south of the avenue)
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath();
+        ctx.ellipse(-2510, -815, 58, 36, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        const dAng = this.animTime * 1.6;
+        ctx.fillStyle = '#bae6fd';
+        ctx.beginPath();
+        ctx.ellipse(-2510 + Math.cos(dAng) * 22, -815 + Math.sin(dAng) * 12, 10, 4.5, dAng, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Overhead Aerial Teleferico do Jardim Zoologico Cable & Gliding Gondola Baskets!
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pz.cableX0, pz.cableY - 5);
+        ctx.lineTo(pz.cableX1, pz.cableY - 5);
+        ctx.moveTo(pz.cableX0, pz.cableY + 5);
+        ctx.lineTo(pz.cableX1, pz.cableY + 5);
+        ctx.stroke();
+        const cabCols = ['#dc2626', '#eab308', '#16a34a', '#2563eb'];
+        for (let i = 0; i < 4; i += 1) {
+          const u = (this.animTime * 0.085 + i * 0.25) % 1;
+          const cx = pz.cableX0 + (pz.cableX1 - pz.cableX0) * (i % 2 === 0 ? u : 1 - u);
+          const cy = pz.cableY + (i % 2 === 0 ? -5 : 5);
+          ctx.fillStyle = cabCols[i];
+          ctx.fillRect(cx - 6, cy - 5, 12, 10);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(cx - 6, cy - 5, 12, 10);
+        }
+
+        ctx.fillStyle = '#fef9c3';
+        ctx.font = '800 9.5px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('JARDIM ZOOLOGICO DE LISBOA (SETE RIOS) - TELEFERICO', pz.x + pz.w * 0.5, pz.y + 20);
+        ctx.fillText('BAIA DOS GOLFINHOS', -2510, -764);
+        ctx.textAlign = 'left';
+      } else {
+        // 3) Gulbenkian Modernist Water Gardens, Campo Grande Rowing Lake, Quinta das Conchas, Bela Vista, Alameda & Praca do Imperio (Belem)!
+        ctx.fillStyle = isEvening ? '#183a29' : '#468955';
+        drawRoundedRect(ctx, pz.x, pz.y, pz.w, pz.h, 10);
+        ctx.fill();
+        ctx.strokeStyle = '#d6cfc2';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        if (pz.lakeX != null) {
+          ctx.fillStyle = '#0284c7';
+          drawRoundedRect(ctx, pz.lakeX, pz.lakeY, pz.lakeW, pz.lakeH, 24);
+          ctx.fill();
+          ctx.strokeStyle = '#bae6fd';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          // Wooded lake island
+          ctx.fillStyle = '#15803d';
+          ctx.beginPath();
+          ctx.ellipse(pz.lakeX + pz.lakeW * 0.5, pz.lakeY + pz.lakeH * 0.5, 36, 18, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (pz.fountainX != null) {
+          // Royal Belem Praca do Imperio central illuminated fountain & cross pathways
+          ctx.fillStyle = '#efe9dc';
+          ctx.fillRect(pz.x + 12, pz.fountainY - 12, pz.w - 24, 24);
+          ctx.fillRect(pz.fountainX - 12, pz.y + 10, 24, pz.h - 20);
+          ctx.fillStyle = '#0ea5e9';
+          ctx.beginPath();
+          ctx.arc(pz.fountainX, pz.fountainY, 32, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#f5efe2';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(254, 249, 195, 0.92)';
+        ctx.font = '700 8.5px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(pz.name.toUpperCase(), pz.x + pz.w * 0.5, pz.y + 16);
+        ctx.textAlign = 'left';
+      }
+    }
+  }
+
   drawTagusWaterfront(ctx, state = null, nearbyInteraction = null) {
     const fullW = WORLD_MAX_X - WORLD_MIN_X;
     // Authentic Mar Largo black-and-white Calcada Portuguesa wave promenade along Ribeira das Naus (Belem to Oriente)
@@ -629,12 +877,12 @@ class _Mixin {
     ctx.strokeStyle = 'rgba(248, 250, 252, 0.92)';
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.moveTo(3320, WATERFRONT_Y + 18);
-    ctx.quadraticCurveTo(3780, WATERFRONT_Y + 72, WORLD_MAX_X + 200, WATERFRONT_Y + 135);
+    ctx.moveTo(4720, WATERFRONT_Y + 18);
+    ctx.quadraticCurveTo(5320, WATERFRONT_Y + 72, WORLD_MAX_X + 200, WATERFRONT_Y + 135);
     ctx.stroke();
     ctx.strokeStyle = 'rgba(203, 213, 225, 0.72)';
     ctx.lineWidth = 1.6;
-    for (const [px, py] of [[3640, WATERFRONT_Y + 56], [3920, WATERFRONT_Y + 86]]) {
+    for (const [px, py] of [[5080, WATERFRONT_Y + 56], [5460, WATERFRONT_Y + 86]]) {
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(px - 6, py - 24, 4, 34);
       ctx.fillRect(px + 2, py - 24, 4, 34);
@@ -651,7 +899,7 @@ class _Mixin {
     ctx.font = '700 10px "Segoe UI", sans-serif';
     ctx.fillStyle = 'rgba(240, 249, 255, 0.9)';
     ctx.textAlign = 'center';
-    ctx.fillText('PONTE VASCO DA GAMA (1998) - MAR DA PALHA', 3780, WATERFRONT_Y + 114);
+    ctx.fillText('PONTE VASCO DA GAMA (1998) - MAR DA PALHA', 5260, WATERFRONT_Y + 114);
     ctx.textAlign = 'left';
     ctx.restore();
 
@@ -1025,6 +1273,21 @@ class _Mixin {
           ctx.arc(x + w * 0.5 + ox, y + h * 0.58, 18, Math.PI, 0);
           ctx.stroke();
         }
+      } else if (spot.skylineStyle === 'lisbon-zoo-gate') {
+        // Historic 1884 Jardim Zoologico Moorish horseshoe arch & twin ochre turrets
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(x + 12, y + 34, 34, 68);
+        ctx.fillRect(x + w - 46, y + 34, 34, 68);
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath();
+        ctx.arc(x + w * 0.5, y + 72, 26, Math.PI, 0);
+        ctx.lineTo(x + w * 0.5 + 26, y + 102);
+        ctx.lineTo(x + w * 0.5 - 26, y + 102);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.stroke();
       } else {
         ctx.fillStyle = '#d6cbb8';
         ctx.fillRect(x + w * 0.5 - 24, y + h * 0.38, 48, 44);

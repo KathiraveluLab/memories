@@ -1665,6 +1665,325 @@ class _Mixin {
     }
   }
 
+  /**
+   * Render Greater Lisboa Outdoor Parks, Marques de Pombal / Parque Eduardo VII, and Sete Rios Jardim Zoologico in 3D:
+   * - Monumento ao Marques de Pombal (36m Lioz limestone column + bronze Pombal & lion at the rotunda)
+   * - Parque Eduardo VII sculpted geometric boxwood parterres, Estufa Fria lathhouse dome & summit twin columns + Portuguese flag
+   * - Jardim Zoologico de Lisboa (Sete Rios): 3D Giraffes, Elephants, Flamingo lagoon, Dolphin Bay & gliding overhead Teleferico cable cars!
+   */
+  drawOuterParkStructure3D(ctx, cam, struct, isEvening, animTime = 0) {
+    const sx = Number.isFinite(struct.x) ? struct.x : 0;
+    const sy = Number.isFinite(struct.y) ? struct.y : 0;
+    const gz = getTerrainElevation(sx, sy);
+
+    if (struct.type === 'pombal-column') {
+      // Monumental 36-meter Praca do Marques de Pombal Rotunda Column with Bronze Lion & Statesman!
+      const r = struct.radius || 22;
+      const basePts = [];
+      for (let i = 0; i < 12; i += 1) {
+        const a = (i / 12) * Math.PI * 2;
+        basePts.push([sx + Math.cos(a) * (r + 12), sy + Math.sin(a) * (r + 12), gz + 1.2]);
+      }
+      this.drawPoly3D(ctx, cam, basePts, isEvening ? '#14532d' : '#16a34a', '#f5efe2', 1.5);
+      // Stepped Lioz limestone pedestal + tall fluted monument shaft
+      const drawPrism = (hw, z0, z1, col, darkCol) => {
+        if (cam.camY >= sy - hw) this.drawPoly3D(ctx, cam, [[sx - hw, sy + hw, z0], [sx + hw, sy + hw, z0], [sx + hw, sy + hw, z1], [sx - hw, sy + hw, z1]], col, '#64748b', 1);
+        if (cam.camY <= sy + hw) this.drawPoly3D(ctx, cam, [[sx + hw, sy - hw, z0], [sx - hw, sy - hw, z0], [sx - hw, sy - hw, z1], [sx + hw, sy - hw, z1]], darkCol, '#64748b', 1);
+        if (cam.camX <= sx + hw) this.drawPoly3D(ctx, cam, [[sx - hw, sy - hw, z0], [sx - hw, sy + hw, z0], [sx - hw, sy + hw, z1], [sx - hw, sy - hw, z1]], darkCol, '#64748b', 1);
+        if (cam.camX >= sx - hw) this.drawPoly3D(ctx, cam, [[sx + hw, sy + hw, z0], [sx + hw, sy - hw, z0], [sx + hw, sy - hw, z1], [sx + hw, sy + hw, z1]], col, '#64748b', 1);
+      };
+      const stoneMain = shadeColor('#f5efe2', 1, isEvening);
+      const stoneSide = shadeColor('#d6cfc2', 1, isEvening);
+      drawPrism(18, gz + 1, gz + 26, stoneMain, stoneSide);
+      drawPrism(10.5, gz + 26, gz + 124, stoneMain, stoneSide);
+      drawPrism(13.5, gz + 124, gz + 132, stoneMain, stoneSide);
+      // Bronze statue of Marques de Pombal beside his bronze lion atop the capital
+      const topP = this.projectWorldPt(cam, sx, sy, gz + 132);
+      const headP = this.projectWorldPt(cam, sx, sy, gz + 158);
+      if (topP && headP && topP.cz < 1100) {
+        const sc = clamp(this.focal / topP.cz, 0.3, 1.5);
+        ctx.save();
+        ctx.fillStyle = '#365347';
+        ctx.fillRect(topP.x - 5 * sc, headP.y + 4 * sc, 7 * sc, Math.max(6, topP.y - headP.y - 4 * sc));
+        ctx.beginPath();
+        ctx.arc(topP.x - 1.5 * sc, headP.y + 2 * sc, 3.4 * sc, 0, Math.PI * 2);
+        ctx.fill();
+        // Bronze lion standing beside Marques de Pombal
+        ctx.fillStyle = '#785616';
+        ctx.beginPath();
+        ctx.ellipse(topP.x + 7 * sc, topP.y - 5 * sc, 6.5 * sc, 4 * sc, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(topP.x + 11 * sc, topP.y - 8 * sc, 3.5 * sc, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      return;
+    }
+
+    if (struct.type === 'boxwood-parterre') {
+      // Sculpted geometric boxwood parterre hedge block in Parque Eduardo VII (designed by Keil do Amaral!)
+      const x0 = sx;
+      const y0 = sy;
+      const x1 = sx + (struct.w || 110);
+      const y1 = sy + (struct.h || 72);
+      const z0 = getTerrainElevation((x0 + x1) * 0.5, (y0 + y1) * 0.5);
+      const z1 = z0 + 13;
+      const hedgeTop = shadeColor('#22c55e', 0.86, isEvening);
+      const hedgeSide = shadeColor('#15803d', 0.92, isEvening);
+      this.drawPoly3D(ctx, cam, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], hedgeSide, '#14532d', 1);
+      this.drawPoly3D(ctx, cam, [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], hedgeSide, '#14532d', 1);
+      this.drawPoly3D(ctx, cam, [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], hedgeSide, '#14532d', 1);
+      this.drawPoly3D(ctx, cam, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], hedgeTop, '#bbf7d0', 1.1);
+      // Inner geometric spiral gravel rib on top of the clipped boxwood hedge
+      this.drawPoly3D(
+        ctx, cam,
+        [[x0 + 18, y0 + 14, z1 + 0.4], [x1 - 18, y0 + 14, z1 + 0.4], [x1 - 18, y1 - 14, z1 + 0.4], [x0 + 18, y1 - 14, z1 + 0.4]],
+        shadeColor('#166534', 0.95, isEvening),
+        '#dcfce7',
+        1.0
+      );
+      return;
+    }
+
+    if (struct.type === 'park-summit-pillar') {
+      // Monumental Twin Limestone Columns & Giant Fluttering Portuguese Flag crowning Parque Eduardo VII!
+      this.drawLine3D(ctx, cam, [sx, sy, gz], [sx, sy, gz + 118], isEvening ? '#cbd5e1' : '#f5efe2', 7.5);
+      if (struct.flag) {
+        this.drawLine3D(ctx, cam, [sx - 60, sy, gz], [sx - 60, sy, gz + 148], '#e2e8f0', 3.0);
+        const fTop = this.projectWorldPt(cam, sx - 60, sy, gz + 146);
+        const fBot = this.projectWorldPt(cam, sx - 60, sy, gz + 120);
+        if (fTop && fBot && fTop.cz < 1100) {
+          const sc = clamp(this.focal / fTop.cz, 0.3, 1.5);
+          const fw = 38 * sc;
+          const fh = Math.max(10, Math.abs(fBot.y - fTop.y));
+          const wave = Math.sin(animTime * 3.8) * 4 * sc;
+          ctx.save();
+          ctx.fillStyle = '#15803d';
+          ctx.fillRect(fTop.x, fTop.y, fw * 0.38, fh);
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(fTop.x + fw * 0.38, fTop.y + wave * 0.3, fw * 0.62, fh);
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(fTop.x + fw * 0.38, fTop.y + fh * 0.5, Math.max(2.5, 4.5 * sc), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      return;
+    }
+
+    if (struct.type === 'estufa-conservatory') {
+      // Estufa Fria Curved Wooden-Slat Botanical Lathhouse Dome inside Parque Eduardo VII
+      const x0 = sx;
+      const y0 = sy;
+      const x1 = sx + (struct.w || 136);
+      const y1 = sy + (struct.h || 86);
+      const z0 = getTerrainElevation((x0 + x1) * 0.5, (y0 + y1) * 0.5);
+      this.drawPoly3D(ctx, cam, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], '#14532d');
+      this.drawPoly3D(ctx, cam, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z0 + 38], [x0, y1, z0 + 38]], isEvening ? 'rgba(34, 197, 94, 0.45)' : 'rgba(187, 247, 208, 0.72)', '#166534', 1.4);
+      this.drawPoly3D(ctx, cam, [[x0 + 12, y0 + 10, z0 + 38], [x1 - 12, y0 + 10, z0 + 38], [x1 - 12, y1 - 10, z0 + 54], [x0 + 12, y1 - 10, z0 + 54]], isEvening ? 'rgba(74, 222, 128, 0.5)' : 'rgba(220, 252, 231, 0.85)', '#15803d', 1.3);
+      for (let lx = x0 + 16; lx < x1 - 10; lx += 20) {
+        this.drawLine3D(ctx, cam, [lx, y1, z0], [lx, y1, z0 + 38], '#78350f', 1.5);
+      }
+      return;
+    }
+
+    if (struct.type === 'zoo-teleferico') {
+      // Aerial Teleferico do Jardim Zoologico (1994): Steel Pylons, Overhead Cable & Animated Gliding Cable-Car Baskets!
+      const x0 = struct.x0;
+      const x1 = struct.x1;
+      const cy = struct.y;
+      const cableH = 92;
+      for (const px of [x0, (x0 + x1) * 0.5, x1]) {
+        const pgz = getTerrainElevation(px, cy);
+        this.drawLine3D(ctx, cam, [px, cy, pgz], [px, cy, pgz + cableH], '#475569', 3.4);
+        this.drawLine3D(ctx, cam, [px - 10, cy, pgz + cableH], [px + 10, cy, pgz + cableH], '#1e293b', 2.8);
+      }
+      const z0 = getTerrainElevation(x0, cy) + cableH;
+      const z1 = getTerrainElevation(x1, cy) + cableH;
+      this.drawLine3D(ctx, cam, [x0, cy - 5, z0], [x1, cy - 5, z1], '#334155', 1.6);
+      this.drawLine3D(ctx, cam, [x0, cy + 5, z0], [x1, cy + 5, z1], '#334155', 1.6);
+
+      // 4 colorful gliding Zoo Teleferico gondola baskets (2 eastbound, 2 westbound)
+      const cabinCols = ['#dc2626', '#eab308', '#16a34a', '#2563eb'];
+      for (let i = 0; i < 4; i += 1) {
+        const u = ((animTime * 0.085 + i * 0.25) % 1);
+        const dir = i % 2 === 0 ? u : 1 - u;
+        const gx = x0 + (x1 - x0) * dir;
+        const gy = cy + (i % 2 === 0 ? -5 : 5);
+        const cgz = getTerrainElevation(gx, gy) + cableH;
+        this.drawLine3D(ctx, cam, [gx, gy, cgz], [gx, gy, cgz - 12], '#1e293b', 1.8);
+        const cabP = this.projectWorldPt(cam, gx, gy, cgz - 16);
+        if (cabP && cabP.cz < 1100) {
+          const sc = clamp(this.focal / cabP.cz, 0.35, 1.5);
+          ctx.save();
+          drawRoundedRect(ctx, cabP.x - 8 * sc, cabP.y - 6 * sc, 16 * sc, 13 * sc, 3);
+          ctx.fillStyle = shadeColor(cabinCols[i], 1, isEvening);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      return;
+    }
+
+    if (struct.type === 'zoo-giraffe') {
+      // 3D Angolan Giraffe inside Jardim Zoologico Savanna Enclosure (long spotted neck, ossicones & gentle browsing sway!)
+      const scMul = struct.scale || 1;
+      const footP = this.projectWorldPt(cam, sx, sy, gz);
+      const headP = this.projectWorldPt(cam, sx + Math.sin(animTime * 1.4 + (struct.phase || 0)) * 4, sy, gz + 54 * scMul);
+      if (footP && headP && footP.cz < 1050) {
+        const sc = clamp((this.focal / footP.cz) * scMul, 0.32, 1.6);
+        ctx.save();
+        // Slender legs
+        ctx.strokeStyle = shadeColor('#d97706', 1, isEvening);
+        ctx.lineWidth = Math.max(1.6, 2.8 * sc);
+        for (const lx of [-8, -3, 4, 9]) {
+          ctx.beginPath();
+          ctx.moveTo(footP.x + lx * sc, footP.y);
+          ctx.lineTo(footP.x + lx * 0.7 * sc, footP.y - 20 * sc);
+          ctx.stroke();
+        }
+        // Spotted golden-ochre body
+        ctx.fillStyle = shadeColor('#f59e0b', 1, isEvening);
+        ctx.beginPath();
+        ctx.ellipse(footP.x, footP.y - 22 * sc, 13 * sc, 7.5 * sc, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+        // Tall graceful giraffe neck reaching up to headP
+        ctx.strokeStyle = shadeColor('#f59e0b', 1, isEvening);
+        ctx.lineWidth = Math.max(3, 6.2 * sc);
+        ctx.beginPath();
+        ctx.moveTo(footP.x + 8 * sc, footP.y - 25 * sc);
+        ctx.lineTo(headP.x, headP.y + 4 * sc);
+        ctx.stroke();
+        // Chestnut giraffe coat spots
+        ctx.fillStyle = shadeColor('#78350f', 1, isEvening);
+        for (const [ox, oy] of [[-5, -22], [2, -21], [7, -24], [9, -33], [10, -41]]) {
+          ctx.beginPath();
+          ctx.arc(footP.x + ox * sc, footP.y + oy * sc, Math.max(1.2, 2.2 * sc), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Giraffe head & twin ossicone horns
+        ctx.fillStyle = shadeColor('#fbbf24', 1, isEvening);
+        ctx.beginPath();
+        ctx.ellipse(headP.x + 3 * sc, headP.y + 2 * sc, 5.5 * sc, 3.2 * sc, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = Math.max(1, 1.5 * sc);
+        ctx.beginPath();
+        ctx.moveTo(headP.x, headP.y);
+        ctx.lineTo(headP.x - 1 * sc, headP.y - 4.5 * sc);
+        ctx.moveTo(headP.x + 2.5 * sc, headP.y);
+        ctx.lineTo(headP.x + 3 * sc, headP.y - 4.5 * sc);
+        ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
+
+    if (struct.type === 'zoo-elephant') {
+      // 3D African Elephant inside Sete Rios Zoo (slate-grey body, flapping ears, ivory tusks & swaying trunk!)
+      const scMul = struct.scale || 1;
+      const footP = this.projectWorldPt(cam, sx, sy, gz);
+      const backP = this.projectWorldPt(cam, sx, sy, gz + 34 * scMul);
+      if (footP && backP && footP.cz < 1050) {
+        const sc = clamp((this.focal / footP.cz) * scMul, 0.32, 1.6);
+        const trunkSway = Math.sin(animTime * 1.8 + (struct.phase || 0)) * 4 * sc;
+        ctx.save();
+        ctx.fillStyle = shadeColor('#64748b', 1, isEvening);
+        for (const lx of [-10, -4, 4, 10]) {
+          ctx.fillRect(footP.x + lx * sc - 2.5 * sc, footP.y - 14 * sc, 5 * sc, 14 * sc);
+        }
+        ctx.beginPath();
+        ctx.ellipse(footP.x, footP.y - 19 * sc, 17 * sc, 12 * sc, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Large ear & head
+        ctx.fillStyle = shadeColor('#475569', 1, isEvening);
+        ctx.beginPath();
+        ctx.ellipse(footP.x + 11 * sc, footP.y - 21 * sc, 6.5 * sc, 9 * sc, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = shadeColor('#64748b', 1, isEvening);
+        ctx.beginPath();
+        ctx.arc(footP.x + 17 * sc, footP.y - 21 * sc, 7.5 * sc, 0, Math.PI * 2);
+        ctx.fill();
+        // Sweeping trunk & white ivory tusk
+        ctx.strokeStyle = shadeColor('#64748b', 1, isEvening);
+        ctx.lineWidth = Math.max(2, 4 * sc);
+        ctx.beginPath();
+        ctx.moveTo(footP.x + 22 * sc, footP.y - 19 * sc);
+        ctx.quadraticCurveTo(footP.x + 27 * sc, footP.y - 10 * sc, footP.x + 24 * sc + trunkSway, footP.y - 3 * sc);
+        ctx.stroke();
+        ctx.strokeStyle = '#fef9c3';
+        ctx.lineWidth = Math.max(1.2, 2.1 * sc);
+        ctx.beginPath();
+        ctx.moveTo(footP.x + 20 * sc, footP.y - 17 * sc);
+        ctx.lineTo(footP.x + 26 * sc, footP.y - 14 * sc);
+        ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
+
+    if (struct.type === 'zoo-flamingos' || struct.type === 'zoo-dolphin-pool' || struct.type === 'park-fountain-jet') {
+      const r = struct.radius || 28;
+      const poolPts = [];
+      for (let i = 0; i < 12; i += 1) {
+        const a = (i / 12) * Math.PI * 2;
+        poolPts.push([sx + Math.cos(a) * r, sy + Math.sin(a) * r, gz + 0.45]);
+      }
+      this.drawPoly3D(ctx, cam, poolPts, isEvening ? '#0c4a6e' : '#0ea5e9', '#bae6fd', 1.4);
+
+      const centerP = this.projectWorldPt(cam, sx, sy, gz + 1);
+      if (!centerP || centerP.cz > 980) return;
+      const sc = clamp(this.focal / centerP.cz, 0.32, 1.5);
+      ctx.save();
+      if (struct.type === 'zoo-flamingos') {
+        // Coral-pink flamingos wading in the Sete Rios entrance lagoon
+        for (const [ox, oy] of [[-12, -3], [-3, 4], [7, -2], [14, 3]]) {
+          const fx = centerP.x + ox * sc;
+          const fy = centerP.y + oy * sc;
+          ctx.strokeStyle = '#fb7185';
+          ctx.lineWidth = Math.max(1, 1.4 * sc);
+          ctx.beginPath();
+          ctx.moveTo(fx, fy);
+          ctx.lineTo(fx, fy - 8 * sc);
+          ctx.moveTo(fx + 2 * sc, fy - 8 * sc);
+          ctx.quadraticCurveTo(fx + 5 * sc, fy - 15 * sc, fx + 3 * sc, fy - 17 * sc);
+          ctx.stroke();
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath();
+          ctx.ellipse(fx, fy - 9 * sc, 4.5 * sc, 2.6 * sc, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (struct.type === 'zoo-dolphin-pool') {
+        // Animated leaping bottle-nose dolphin in Baia dos Golfinhos!
+        const phase = (animTime * 1.35) % (Math.PI * 2);
+        const arcX = centerP.x + Math.cos(phase) * 16 * sc;
+        const arcY = centerP.y - Math.abs(Math.sin(phase)) * 22 * sc;
+        ctx.fillStyle = '#38bdf8';
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.ellipse(arcX, arcY, 8.5 * sc, 3.6 * sc, -Math.cos(phase) * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Sparkling vertical park fountain plume (Gulbenkian, Campo Grande, Belem Praca do Imperio)
+        const jetH = (18 + Math.sin(animTime * 3.2) * 4) * sc;
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.92)';
+        ctx.lineWidth = Math.max(2, 3.6 * sc);
+        ctx.beginPath();
+        ctx.moveTo(centerP.x, centerP.y);
+        ctx.lineTo(centerP.x, centerP.y - jetH);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
 }
 
 export const street3dPropMethods = {};

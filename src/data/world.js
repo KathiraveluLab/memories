@@ -1,8 +1,9 @@
-export const WORLD_MIN_X = -2400;
-export const WORLD_MAX_X = 4400;
-export const WORLD_MIN_Y = -2700;
+export const WORLD_MIN_X = -4600;
+export const WORLD_MAX_X = 6400;
+export const WORLD_MIN_Y = -3420;
 export const WORLD_WIDTH = 4400;
 export const WORLD_HEIGHT = 1200;
+export const EAST_TAGUS_SHORE_X = 5620;
 
 export const INTERIOR_WIDTH = 760;
 export const INTERIOR_HEIGHT = 460;
@@ -189,22 +190,22 @@ export function getTerrainElevation(wx, wy) {
     // 1) Rossio & Restauradores valley dip (~14m)
     realZ -= gauss(620, -520, 620, 260, 46);
     // 2) Principe Real & Rato high western ridge (~74m = 114 Z)
-    realZ += gauss(-620, -560, 560, 320, 62);
-    // 3) Parque Eduardo VII & Parque hilltop (~88m = 135 Z) above Marques de Pombal (~48m)
-    realZ += gauss(220, -1240, 480, 320, 48);
+    realZ += gauss(-820, -560, 620, 320, 62);
+    // 3) Parque Eduardo VII & Parque hilltop (~88m = 135 Z) rising north above Marques de Pombal (~48m)
+    realZ += gauss(680, -1540, 560, 360, 52);
     // 4) Alameda Dom Afonso Henriques valley & Fonte Luminosa (~60m = 92 Z) vs. steep IST Alameda Campus hilltop (~94m = 145 Z, +34m climb!)
     realZ += gauss(2435, -560, 340, 240, 26); // Fonte Luminosa terrace (~60m)
     realZ -= gauss(2180, -490, 240, 170, 20); // Alameda central valley dip
     realZ += gauss(1955, -220, 230, 170, 88); // Steep IST Alameda Campus hilltop (+30m+ above Fonte Luminosa & Alameda!)
     // 5) Olaias & Parque da Bela Vista eastern hills (~96m = 148 Z) dropping steeply down to Parque das Nacoes (~4m)
-    realZ += gauss(3040, -1120, 340, 340, 44);
+    realZ += gauss(3880, -1180, 460, 340, 44);
     // 6) Aeroporto Humberto Delgado Portela plateau (true 114m = 175 Z!)
     realZ += gauss(3580, -1960, 560, 420, 52);
-    // 7) Northern hills: Benfica/Luz (~88m), Areeiro (~85m), Lumiar/Ameixoeira (~106m)
-    realZ += gauss(2680, -1840, 360, 260, 16);
-    realZ += gauss(820, -2520, 900, 340, 32);
+    // 7) Northern hills: Benfica/Luz (~88m), Areeiro (~85m), Lumiar/Ameixoeira/Odivelas (~106m)
+    realZ += gauss(2920, -1840, 420, 260, 16);
+    realZ += gauss(820, -2820, 1200, 460, 34);
 
-    // Flat Expo 98 Parque das Nacoes riverfront (Oriente -> Oceanario -> Torre Vasco da Gama: ~4m - 8m)
+    // Flat Expo 98 Parque das Nacoes riverfront (Oriente -> Oceanario -> Torre Vasco da Gama -> Moscavide: ~4m - 8m)
     if (wx >= 3120 && wy >= -740) {
       const pnT = Math.min(1, (wx - 3120) / 260) * Math.min(1, (wy + 740) / 260);
       realZ = realZ * (1 - pnT) + 8 * pnT;
@@ -223,31 +224,36 @@ export function getTerrainSlope(wx, wy) {
 }
 
 export const STREETS = [
-  // Continuous City-Wide Horizontal Boulevards (Amadora/Belem x=-2320 to Parque das Nacoes/Aeroporto x=4320)
-  { id: 'ave-northern-ring', x: -2320, y: -2480, w: 6640, h: 110, style: 'bus-road', name: 'Reboleira / Amadora / Pontinha / Odivelas / Lumiar / Quinta das Conchas' },
-  { id: 'ave-campo-grande', x: -2320, y: -1800, w: 6640, h: 110, style: 'bus-road', name: 'Carnide / Luz / Telheiras / Campo Grande / Alvalade / Roma / Areeiro / Aeroporto' },
-  { id: 'ave-marques-saldanha', x: -2320, y: -1120, w: 6640, h: 110, style: 'bus-road', name: 'Alto dos Moinhos / Jardim Zoologico / Sao Sebastiao / Marques de Pombal / Saldanha / Olivais / Encarnacao' },
-  { id: 'ave-rossio-alameda', x: -2320, y: -440, w: 6640, h: 110, style: 'bus-road', name: 'Rato / Restauradores / Rossio / Alameda / Olaias / Cabo Ruivo / Gare do Oriente / Moscavide' },
-  { id: 'ave-north', x: -2320, y: 230, w: 6640, h: 110, style: 'bus-road', name: 'Rua de Sao Pedro / Rua Garrett / Martim Moniz / Intendente / Anjos / Arroios' },
-  { id: 'ave-tram', x: -2320, y: 555, w: 6640, h: 110, style: 'tram-avenue', name: 'Calcada da Ajuda / Rua do Loreto / Largo do Chiado / Calcada da Se' },
-  { id: 'ave-south', x: -2320, y: 875, w: 6640, h: 115, style: 'bus-road', name: 'Av. da India (Belem) / Av. 24 de Julho / Ribeira / Av. Infante Dom Henrique' },
+  // Continuous City-Wide Horizontal Boulevards (Reboleira/Amadora/Belem x=-4520 to Parque das Nacoes/Moscavide x=6320)
+  { id: 'ave-odivelas-suburbs', x: -4520, y: -3160, w: 10840, h: 110, style: 'bus-road', name: 'Amadora Este / Alfornelos / Pontinha / Odivelas / Senhor Roubado / Ameixoeira' },
+  { id: 'ave-northern-ring', x: -4520, y: -2480, w: 10840, h: 110, style: 'bus-road', name: 'Reboleira / Carnide / Colegio Militar-Luz / Telheiras / Lumiar / Quinta das Conchas / Encarnacao' },
+  { id: 'ave-campo-grande', x: -4520, y: -1800, w: 10840, h: 110, style: 'bus-road', name: 'Alto dos Moinhos / Laranjeiras / Cidade Universitaria / Campo Grande / Alvalade / Roma / Areeiro / Aeroporto / Olivais' },
+  { id: 'ave-marques-saldanha', x: -4520, y: -1120, w: 10840, h: 110, style: 'bus-road', name: 'Sete Rios Jardim Zoologico / Praca de Espanha / Sao Sebastiao / Parque / Marques de Pombal / Picoas / Saldanha / Campo Pequeno / Entre Campos / Bela Vista / Chelas' },
+  { id: 'ave-rossio-alameda', x: -4520, y: -440, w: 10840, h: 110, style: 'bus-road', name: 'Largo do Rato / Avenida / Restauradores / Rossio / Alameda / Olaias / Cabo Ruivo / Gare do Oriente / Moscavide' },
+  { id: 'ave-north', x: -4520, y: 230, w: 10840, h: 110, style: 'bus-road', name: 'Rua de Sao Pedro / Rua Garrett / Martim Moniz / Intendente / Anjos / Arroios' },
+  { id: 'ave-tram', x: -4520, y: 555, w: 10840, h: 110, style: 'tram-avenue', name: 'Calcada da Ajuda / Rua do Loreto / Largo do Chiado / Calcada da Se' },
+  { id: 'ave-south', x: -4520, y: 875, w: 10840, h: 115, style: 'bus-road', name: 'Av. da India (Belem) / Av. 24 de Julho / Ribeira / Av. Infante Dom Henrique' },
   // Continuous City-Wide Vertical Connecting Avenues
-  { id: 'st-amadora-reboleira', x: -2312, y: -2480, w: 105, h: 3470, style: 'bus-road', name: 'Avenida de Reboleira & Amadora' },
-  { id: 'st-belem-west', x: -1512, y: -2480, w: 105, h: 3470, style: 'bus-road', name: 'Avenida da Torre de Belem & Benfica' },
-  { id: 'st-rato-cais', x: -612, y: -2480, w: 105, h: 3470, style: 'bus-road', name: 'Av. Dom Carlos I / Rua de Sao Bento / Sao Sebastiao / Telheiras' },
+  { id: 'st-reboleira-west', x: -4412, y: -3160, w: 105, h: 4150, style: 'bus-road', name: 'Avenida de Reboleira & Falagueira' },
+  { id: 'st-amadora-pontinha', x: -3112, y: -3160, w: 105, h: 4150, style: 'bus-road', name: 'Avenida de Sete Rios, Benfica & Alfornelos' },
+  { id: 'st-amadora-reboleira', x: -2312, y: -3160, w: 105, h: 4150, style: 'bus-road', name: 'Estrada da Luz & Carnide' },
+  { id: 'st-belem-west', x: -1512, y: -3160, w: 105, h: 4150, style: 'bus-road', name: 'Avenida da Torre de Belem & Praca de Espanha' },
+  { id: 'st-rato-cais', x: -612, y: -3160, w: 105, h: 4150, style: 'bus-road', name: 'Av. Dom Carlos I / Rua de Sao Bento / Sao Sebastiao / Telheiras / Odivelas' },
   { id: 'st-west-edge', x: 110, y: 230, w: 105, h: 760, style: 'bus-road', name: 'Rua da Misericordia Oeste' },
   { id: 'st-bairro-mid', x: 465, y: -440, w: 95, h: 1430, style: 'cobble', name: 'Rua da Rosa / Rua Dom Pedro V (Principe Real)' },
-  { id: 'st-av-liberdade', x: 865, y: -2480, w: 170, h: 3470, style: 'plaza', name: 'Avenida da Liberdade / Praca Luis de Camoes / Lumiar' },
+  { id: 'st-av-liberdade', x: 865, y: -3160, w: 170, h: 4150, style: 'plaza', name: 'Avenida da Liberdade / Marques de Pombal / Parque Eduardo VII / Campo Grande / Lumiar' },
   { id: 'st-carmo', x: 1334, y: -440, w: 98, h: 1430, style: 'cobble', name: 'Rua do Carmo / Rua Augusta' },
-  { id: 'st-almirante-reis', x: 1680, y: -2480, w: 130, h: 3470, style: 'bus-road', name: 'Av. da Republica / Av. Almirante Reis / Escadinhas da Se' },
+  { id: 'st-almirante-reis', x: 1680, y: -3160, w: 130, h: 4150, style: 'bus-road', name: 'Av. da Republica / Av. Almirante Reis / Escadinhas da Se' },
   { id: 'st-east-edge', x: 2145, y: -440, w: 145, h: 1430, style: 'bus-road', name: 'Largo das Portas do Sol / Olaias' },
-  { id: 'st-parque-nacoes', x: 3308, y: -2480, w: 112, h: 3470, style: 'bus-road', name: 'Alameda dos Oceanos / Av. Berlim (Oriente & Aeroporto)' },
-  { id: 'st-aeroporto-east', x: 4100, y: -2480, w: 105, h: 3470, style: 'bus-road', name: 'Avenida do Aeroporto & Moscavide' }
+  { id: 'st-parque-nacoes', x: 3308, y: -3160, w: 112, h: 4150, style: 'bus-road', name: 'Alameda dos Oceanos / Av. Berlim (Oriente & Aeroporto)' },
+  { id: 'st-aeroporto-east', x: 4300, y: -3160, w: 105, h: 4150, style: 'bus-road', name: 'Avenida de Olivais, Chelas & Encarnacao' },
+  { id: 'st-oriente-marina-east', x: 5460, y: -3160, w: 105, h: 4150, style: 'bus-road', name: 'Passeio do Tejo & Moscavide' }
 ];
 
 export const CROSSWALKS = [
-  // Crosswalks across all 7 horizontal boulevards at every major vertical corridor
-  ...[-2284, -1484, -584, 488, 882, 1358, 1720, 2190, 3336, 4128].flatMap((cx) => [
+  // Crosswalks across all 8 horizontal boulevards at every major vertical corridor
+  ...[-4384, -3084, -2284, -1484, -584, 488, 882, 1358, 1720, 2190, 3336, 4328, 5488].flatMap((cx) => [
+    { x: cx, y: -3138, w: 50, h: 70, orientation: 'vertical' },
     { x: cx, y: -2458, w: 50, h: 70, orientation: 'vertical' },
     { x: cx, y: -1778, w: 50, h: 70, orientation: 'vertical' },
     { x: cx, y: -1098, w: 50, h: 70, orientation: 'vertical' },
@@ -455,29 +461,158 @@ export const EXPO98_PARK_STRUCTURES = [
   { id: 'expo-canopy-3', type: 'shade-canopy', name: 'Pergola Expo 98 III', x: 3920, y: 998, w: 68, h: 22 }
 ];
 
+// Rich Outdoor Greater Lisboa Parks, Botanical Gardens & Sete Rios Zoo Grounds (rendered vividly in both 3D Street View & 2D Overworld!)
+export const OUTER_LISBOA_PARK_ZONES = [
+  {
+    id: 'park-eduardo-vii',
+    kind: 'parque-eduardo-vii',
+    name: 'Parque Eduardo VII & Rotunda do Marques de Pombal',
+    x: 180,
+    y: -1630,
+    w: 1320,
+    h: 470,
+    rotundaX: 820,
+    rotundaY: -1210,
+    parterreX: 430,
+    parterreY: -1610,
+    parterreW: 1020,
+    parterreH: 290
+  },
+  {
+    id: 'park-jardim-zoologico',
+    kind: 'jardim-zoologico',
+    name: 'Jardim Zoologico de Lisboa (Sete Rios - 1884)',
+    x: -3010,
+    y: -1630,
+    w: 690,
+    h: 470,
+    southLawnX: -2990,
+    southLawnY: -985,
+    southLawnW: 650,
+    southLawnH: 270,
+    cableX0: -2960,
+    cableX1: -2360,
+    cableY: -1465
+  },
+  {
+    id: 'park-gulbenkian',
+    kind: 'gulbenkian-gardens',
+    name: 'Jardins da Fundacao Calouste Gulbenkian',
+    x: -1080,
+    y: -1620,
+    w: 940,
+    h: 305,
+    lakeX: -940,
+    lakeY: -1560,
+    lakeW: 360,
+    lakeH: 170
+  },
+  {
+    id: 'park-campo-grande',
+    kind: 'campo-grande-garden',
+    name: 'Jardim M. Bordalo Pinheiro (Campo Grande)',
+    x: 610,
+    y: -1645,
+    w: 960,
+    h: 260,
+    lakeX: 920,
+    lakeY: -1590,
+    lakeW: 310,
+    lakeH: 130
+  },
+  {
+    id: 'park-quinta-conchas',
+    kind: 'woodland-park',
+    name: 'Mata & Relvados da Quinta das Conchas',
+    x: 1080,
+    y: -2995,
+    w: 580,
+    h: 310
+  },
+  {
+    id: 'park-bela-vista',
+    kind: 'woodland-park',
+    name: 'Colinas do Parque da Bela Vista',
+    x: 3680,
+    y: -1625,
+    w: 580,
+    h: 300
+  },
+  {
+    id: 'park-alameda-lawn',
+    kind: 'alameda-lawn',
+    name: 'Alameda Dom Afonso Henriques',
+    x: 1920,
+    y: -498,
+    w: 560,
+    h: 52
+  },
+  {
+    id: 'park-belem-imperio',
+    kind: 'belem-imperio',
+    name: 'Jardim da Praca do Imperio (Belem)',
+    x: -2140,
+    y: 660,
+    w: 620,
+    h: 205,
+    fountainX: -1830,
+    fountainY: 762
+  }
+];
+
+// 3D & 2D Outdoor Park Monuments, Parterre Hedges, Sete Rios Zoo Animals, Teleferico Gondolas & Botanical Features
+export const OUTER_LISBOA_PARK_STRUCTURES = [
+  // 1) Marques de Pombal & Parque Eduardo VII (Rotunda Column + Sculpted Boxwood Parterres + Estufa Fria Dome + Summit Twin Pillars & Portuguese Flag)
+  { id: 'pombal-rotunda-column', type: 'pombal-column', name: 'Monumento ao Marques de Pombal (1934)', x: 820, y: -1210, radius: 22 },
+  { id: 'parque-boxwood-1', type: 'boxwood-parterre', name: 'Sebes Geometricas do Parque Eduardo VII', x: 710, y: -1385, w: 110, h: 72 },
+  { id: 'parque-boxwood-2', type: 'boxwood-parterre', name: 'Sebes Geometricas do Parque Eduardo VII', x: 1060, y: -1385, w: 110, h: 72 },
+  { id: 'parque-boxwood-3', type: 'boxwood-parterre', name: 'Sebes Geometricas do Parque Eduardo VII', x: 710, y: -1495, w: 110, h: 72 },
+  { id: 'parque-boxwood-4', type: 'boxwood-parterre', name: 'Sebes Geometricas do Parque Eduardo VII', x: 1060, y: -1495, w: 110, h: 72 },
+  { id: 'parque-summit-pillar-w', type: 'park-summit-pillar', name: 'Coluna Monumental Parque Eduardo VII', x: 825, y: -1585, flag: false },
+  { id: 'parque-summit-pillar-e', type: 'park-summit-pillar', name: 'Miradouro & Bandeira Parque Eduardo VII', x: 1065, y: -1585, flag: true },
+  { id: 'parque-estufa-dome', type: 'estufa-conservatory', name: 'Estufa Fria Slatted Conservatory', x: 520, y: -1490, w: 136, h: 86 },
+
+  // 2) Jardim Zoologico de Lisboa at Sete Rios (Giraffes, Elephants, Flamingo Lagoon, Dolphin Bay, Teleferico Pylons & Gliding Cable Cars!)
+  { id: 'zoo-teleferico-line', type: 'zoo-teleferico', name: 'Teleferico do Jardim Zoologico (1994)', x0: -2960, x1: -2370, y: -1465, x: -2665, w: 590, h: 28 },
+  { id: 'zoo-giraffe-1', type: 'zoo-giraffe', name: 'Girafa de Angola (Savana Sete Rios)', x: -2885, y: -1430, scale: 1.0, phase: 0.2 },
+  { id: 'zoo-giraffe-2', type: 'zoo-giraffe', name: 'Girafa do Jardim Zoologico', x: -2835, y: -1475, scale: 0.84, phase: 1.9 },
+  { id: 'zoo-elephant-1', type: 'zoo-elephant', name: 'Elefante Africano (Jardim Zoologico)', x: -2675, y: -1440, scale: 1.0, phase: 0.7 },
+  { id: 'zoo-elephant-2', type: 'zoo-elephant', name: 'Cria de Elefante (Sete Rios)', x: -2622, y: -1482, scale: 0.72, phase: 2.3 },
+  { id: 'zoo-flamingo-lagoon', type: 'zoo-flamingos', name: 'Lago dos Flamingos (Entrada Sete Rios)', x: -2470, y: -1425, radius: 34 },
+  { id: 'zoo-dolphin-pool', type: 'zoo-dolphin-pool', name: 'Baia dos Golfinhos (Jardim Zoologico)', x: -2510, y: -810, radius: 42 },
+
+  // 3) Gulbenkian Reflecting Lake Pagoda, Campo Grande Lake Gazebo & Praca do Imperio Fountain
+  { id: 'gulbenkian-duck-pond', type: 'park-fountain-jet', name: 'Lago dos Jardins da Gulbenkian', x: -760, y: -1475, radius: 24 },
+  { id: 'campo-grande-boat-pier', type: 'park-fountain-jet', name: 'Lago dos Barcos do Campo Grande', x: 1075, y: -1525, radius: 24 },
+  { id: 'belem-imperio-fountain', type: 'park-fountain-jet', name: 'Fonte Luminosa da Praca do Imperio (Belem)', x: -1830, y: 762, radius: 28 }
+];
 
 export function getNeighborhoodAt(x, y = 500) {
   const byId = (id) => ALL_LISBOA_NEIGHBORHOODS.find((n) => n.id === id) || NEIGHBORHOODS[1];
   if (y < -1440) {
-    if (x >= 2860) return byId('aeroporto-lisboa');
-    if (x < -900) return byId('sao-sebastiao-sete-rios');
+    if (x >= 3320 && x < 4420 && y > -2350) return byId('aeroporto-lisboa');
+    if (x >= 4420 && y > -2100) return byId('oriente-parque-nacoes');
+    if (x >= 4420) return byId('aeroporto-lisboa');
+    if (x < -1100) return byId('sao-sebastiao-sete-rios');
     return byId('campo-grande-alvalade');
   }
   if (y < -760) {
-    if (x < 320) return byId('sao-sebastiao-sete-rios');
-    if (x < 1680) return byId('marques-pombal-avenida');
-    if (x < 2960) return byId('saldanha-campo-pequeno');
-    if (x >= 3800) return byId('aeroporto-lisboa');
+    if (x < 120) return byId('sao-sebastiao-sete-rios');
+    if (x < 1760) return byId('marques-pombal-avenida');
+    if (x < 3420) return byId('saldanha-campo-pequeno');
     return byId('oriente-parque-nacoes');
   }
   if (y < -60) {
-    if (x < 80) return byId('rato-principe-real');
+    if (x < -420) return byId('rato-principe-real');
     if (x < 1680) return byId('rossio-restauradores');
     if (x < 2980) return byId('alameda-arroios');
     return byId('oriente-parque-nacoes');
   }
   if (x < 0) return byId('cais-sodre-belem');
-  if (x >= 2460) return byId('oriente-parque-nacoes');
+  if (x >= 2460) {
+    if (y < 420 && x >= 2700 && x < 4800) return byId('alameda-arroios');
+    return byId('oriente-parque-nacoes');
+  }
   for (const hood of NEIGHBORHOODS) {
     if (x >= hood.minX && x < hood.maxX) {
       return hood;

@@ -88,7 +88,7 @@ export const TRANSIT_LINES = [
       en: 'Tram 15 goes straight to Jeronimos and Belem Tower.'
     },
     waypoints: [
-      { x: -1200, y: 932, stopId: 'stop-tram15-belem', stopName: 'Torre de Belem / Jeronimos (15E)', platformY: 878 },
+      { x: -1680, y: 932, stopId: 'stop-tram15-belem', stopName: 'Torre de Belem / Jeronimos (15E)', platformY: 878 },
       { x: -890, y: 932, stopId: 'stop-tram15-maat', stopName: 'MAAT & Alcantara Waterfront (15E)', platformY: 878 },
       { x: -326, y: 932, stopId: 'stop-tram15-cais', stopName: 'Cais do Sodre / Mercado da Ribeira (15E)', platformY: 878 },
       { x: 1550, y: 932, stopId: 'stop-tram15-comercio', stopName: 'Praca do Comercio / Terreiro do Paco (15E)', platformY: 878 }
@@ -116,8 +116,8 @@ export const TRANSIT_LINES = [
       { x: 892, y: 285, stopId: 'stop-tram24-camoes', stopName: 'Chiado / Camoes Norte (24E)', platformX: 892, platformY: 224 },
       { x: -560, y: 285 },
       { x: -560, y: -384 },
-      { x: -406, y: -384, stopId: 'stop-tram24-rato', stopName: 'Largo do Rato / Metro Rato (24E)', platformY: -454 },
-      { x: -700, y: -384, stopId: 'stop-tram24-principe', stopName: 'Principe Real / Mae d Agua (24E)', platformY: -454 }
+      { x: -700, y: -384, stopId: 'stop-tram24-principe', stopName: 'Principe Real / Mae d Agua (24E)', platformY: -454 },
+      { x: -926, y: -384, stopId: 'stop-tram24-rato', stopName: 'Largo do Rato / Metro Rato (24E)', platformY: -454 }
     ]
   },
   {
@@ -169,14 +169,14 @@ export const TRANSIT_LINES = [
       en: 'Bus 728 runs along the entire Tagus waterfront from Belem to Oriente.'
     },
     waypoints: [
-      { x: -1310, y: 932, stopId: 'stop-bus728-belem', stopName: 'Belem / Mosteiro dos Jeronimos (728)', platformY: 878 },
+      { x: -1820, y: 932, stopId: 'stop-bus728-belem', stopName: 'Belem / Mosteiro dos Jeronimos (728)', platformY: 878 },
       { x: -160, y: 932, stopId: 'stop-bus728-cais', stopName: 'Cais do Sodre Waterfront (728)', platformY: 878 },
       { x: 1460, y: 932, stopId: 'stop-bus728-terreiro', stopName: 'Terreiro do Paco (728)', platformY: 878 },
       { x: 2040, y: 932, stopId: 'stop-bus728-santa-apolonia', stopName: 'Santa Apolonia Rail Hub (728)', platformY: 878 },
       { x: 3020, y: 932, stopId: 'stop-bus728-oceanario', stopName: 'Doca das Nacoes / Oceanario (728)', platformY: 878 },
       { x: 3360, y: 932 },
       { x: 3360, y: -384 },
-      { x: 3110, y: -384, stopId: 'stop-bus728-oriente', stopName: 'Gare do Oriente / Parque das Nacoes (728)', platformY: -454 }
+      { x: 3714, y: -384, stopId: 'stop-bus728-oriente', stopName: 'Gare do Oriente / Parque das Nacoes (728)', platformY: -454 }
     ]
   },
   {
@@ -200,7 +200,7 @@ export const TRANSIT_LINES = [
     waypoints: [
       { x: 1270, y: -1064, stopId: 'stop-bus746-marques', stopName: 'Marques de Pombal / Parque Eduardo VII (746)', platformY: -1134 },
       { x: -406, y: -1064, stopId: 'stop-bus746-saoseb', stopName: 'Metro Sao Sebastiao / Gulbenkian (746)', platformY: -1134 },
-      { x: -940, y: -1064, stopId: 'stop-bus746-zoo', stopName: 'Sete Rios / Jardim Zoologico (746)', platformY: -1134 },
+      { x: -2826, y: -1064, stopId: 'stop-bus746-zoo', stopName: 'Sete Rios / Jardim Zoologico (746)', platformY: -1134 },
       { x: -560, y: -1064 },
       { x: -560, y: -1744 },
       { x: 740, y: -1744, stopId: 'stop-bus746-universidade', stopName: 'Cidade Universitaria / Alvalade (746)', platformY: -1814 }
@@ -255,14 +255,14 @@ export const TRANSIT_LINES = [
       { x: 1270, y: -384, stopId: 'stop-bus744-rossio', stopName: 'Rossio / Restauradores (744)', platformY: -454 },
       { x: 1745, y: -384 },
       { x: 1745, y: -1064 },
-      { x: 2090, y: -1064, stopId: 'stop-bus744-saldanha', stopName: 'Saldanha / Campo Pequeno (744)', platformY: -1134 },
-      { x: 2560, y: -1064, stopId: 'stop-bus744-avenidas', stopName: 'Avenidas Novas / Olaias Norte (744)', platformY: -1134 },
+      { x: 2194, y: -1064, stopId: 'stop-bus744-saldanha', stopName: 'Saldanha / Campo Pequeno (744)', platformY: -1134 },
+      { x: 2754, y: -1064, stopId: 'stop-bus744-avenidas', stopName: 'Avenidas Novas / Campo Pequeno (744)', platformY: -1134 },
       { x: 3360, y: -1064 },
       { x: 3360, y: -1744 },
-      { x: 3484, y: -1744, stopId: 'stop-bus744-aeroporto', stopName: 'Aeroporto Humberto Delgado (744)', platformY: -1814 },
+      { x: 3574, y: -1744, stopId: 'stop-bus744-aeroporto', stopName: 'Aeroporto Humberto Delgado (744)', platformY: -1814 },
       { x: 3360, y: -1744 },
       { x: 3360, y: -384 },
-      { x: 3580, y: -384, stopId: 'stop-bus744-oriente', stopName: 'Gare do Oriente / Calatrava (744)', platformY: -454 }
+      { x: 3714, y: -384, stopId: 'stop-bus744-oriente', stopName: 'Gare do Oriente / Calatrava (744)', platformY: -454 }
     ]
   }
 ];

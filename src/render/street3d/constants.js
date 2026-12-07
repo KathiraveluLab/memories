@@ -75,14 +75,35 @@ export const STREET_TREES = [
   { x: 1895, y: 984, c: '#7a58ab', highlight: '#b093dc' },
   { x: 2070, y: 984, c: '#3f7d52', highlight: '#65a676' },
   // Greater Lisboa Suburban Boulevards & Parque das Nacoes Jacarandas, Plane Trees & Stone Pines
-  ...[-2120, -1620, -1080, -320, 420, 1180, 1980, 2240, 2500, 2760, 3120, 3560, 3920].flatMap((tx, i) => [
+  ...[-4160, -3520, -2960, -2420, -1720, -1120, -320, 420, 1180, 1980, 2500, 3120, 3760, 4460, 5020].flatMap((tx, i) => [
+    { x: tx, y: -3192, c: i % 2 === 0 ? '#3f7d52' : '#7a58ab', highlight: i % 2 === 0 ? '#65a676' : '#b093dc' },
+    { x: tx + 50, y: -2512, c: i % 3 === 0 ? '#7a58ab' : '#487f57', highlight: i % 3 === 0 ? '#b093dc' : '#73ad82' },
     { x: tx, y: -1832, c: i % 2 === 0 ? '#7a58ab' : '#3f7d52', highlight: i % 2 === 0 ? '#b093dc' : '#65a676' },
     { x: tx + 60, y: -1664, c: i % 2 === 1 ? '#7a58ab' : '#487f57', highlight: i % 2 === 1 ? '#b093dc' : '#73ad82' },
     { x: tx, y: -1152, c: i % 3 === 0 ? '#7a58ab' : '#3f7d52', highlight: i % 3 === 0 ? '#b093dc' : '#65a676' },
     { x: tx + 40, y: -472, c: i % 2 === 0 ? '#487f57' : '#7a58ab', highlight: i % 2 === 0 ? '#73ad82' : '#b093dc' }
   ]),
+  // Parque Eduardo VII Formal Tree-Lined Lateral Promenades (Marques de Pombal -> Parque Summit)
+  ...[-1580, -1500, -1420, -1340].flatMap((ty, i) => [
+    { x: 675, y: ty, c: i % 2 === 0 ? '#7a58ab' : '#3f7d52', highlight: i % 2 === 0 ? '#b093dc' : '#65a676' },
+    { x: 1215, y: ty, c: i % 2 === 0 ? '#7a58ab' : '#3f7d52', highlight: i % 2 === 0 ? '#b093dc' : '#65a676' }
+  ]),
+  // Jardim Zoologico de Lisboa (Sete Rios) Savanna Acacias, Palms & Botanical Canopy
+  ...[[-2950, -1540], [-2760, -1560], [-2560, -1545], [-2390, -1520], [-2950, -1360], [-2380, -1360], [-2880, -780], [-2420, -780]].map(([tx, ty], i) => ({
+    x: tx,
+    y: ty,
+    c: i % 3 === 0 ? '#487f57' : '#2f7a48',
+    highlight: '#73ad82'
+  })),
+  // Jardins da Gulbenkian, Campo Grande Lake, Quinta das Conchas, Bela Vista & Belem Imperio Groves
+  ...[[-1010, -1520], [-880, -1370], [-610, -1530], [740, -1540], [1340, -1540], [1160, -2860], [1480, -2860], [3780, -1510], [4120, -1510], [-2100, 740], [-1560, 740]].map(([tx, ty], i) => ({
+    x: tx,
+    y: ty,
+    c: i % 2 === 0 ? '#3f7d52' : '#7a58ab',
+    highlight: i % 2 === 0 ? '#65a676' : '#b093dc'
+  })),
   // Parque das Nacoes Expo 98 Waterfront & Alameda dos Oceanos Tree Promenade
-  ...[2520, 2820, 3120, 3440, 3760, 4020].flatMap((tx, i) => [
+  ...[2520, 2820, 3120, 3440, 3760, 4020, 4560, 4980].flatMap((tx, i) => [
     { x: tx, y: -316, c: i % 2 === 0 ? '#3f7d52' : '#7a58ab', highlight: i % 2 === 0 ? '#65a676' : '#b093dc' },
     { x: tx, y: 352, c: i % 2 === 1 ? '#3f7d52' : '#487f57', highlight: i % 2 === 1 ? '#65a676' : '#73ad82' },
     { x: tx, y: 984, c: i % 2 === 0 ? '#7a58ab' : '#3f7d52', highlight: i % 2 === 0 ? '#b093dc' : '#65a676' }
@@ -104,7 +125,9 @@ export const STREET_LAMPS = [
   { x: 1180, y: 992 },
   { x: 1680, y: 992 },
   // Greater Lisboa Suburban & Parque das Nacoes Cast-Iron Streetlamps
-  ...[-1980, -1240, -280, 620, 1420, 2060, 2360, 2660, 3140, 3540, 3920].flatMap((lx) => [
+  ...[-4020, -3320, -2720, -1980, -1240, -280, 620, 1420, 2060, 2660, 3140, 3660, 4220, 4820].flatMap((lx) => [
+    { x: lx, y: -3186 },
+    { x: lx, y: -2506 },
     { x: lx, y: -1826 },
     { x: lx, y: -1146 },
     { x: lx, y: -466 },

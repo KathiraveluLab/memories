@@ -14,6 +14,8 @@ import {
   getNeighborhoodAt,
   DECORATIVE_STRUCTURES,
   EXPO98_PARK_STRUCTURES,
+  OUTER_LISBOA_PARK_ZONES,
+  OUTER_LISBOA_PARK_STRUCTURES,
   LISBOA_STAIRCASES,
   MIRADOURO_VIEWPOINTS,
   FADO_TRACKS,
@@ -2232,12 +2234,12 @@ test('Unified seamless open-world Lisboa: ZERO portals, continuous foot walking,
   assert.equal(getNeighborhoodAt(1151, 546).id, 'chiado');
 
   // 8. All non-residential landmarks (including Aeroporto Terminal 1, Estadio da Luz, Torre Vasco da Gama, Centro Comercial Vasco da Gama, Colombo, IST Alameda & Hard Rock Cafe Restauradores) are enterable; private residences are excluded; energy & fullness drain gently!
-  assert.equal(LISBOA_CORRIDOR_LANDMARKS.length, 71);
-  assert.equal(ENTERABLE_LANDMARK_VENUES.length, 100);
+  assert.equal(LISBOA_CORRIDOR_LANDMARKS.length, 95);
+  assert.equal(ENTERABLE_LANDMARK_VENUES.length, 124);
   assert.equal(ALL_ENTERABLE_VENUES.length, VENUES.length + ENTERABLE_LANDMARK_VENUES.length);
   assert.ok(ALL_ENTERABLE_VENUES.every((v) => !v.isPrivateResidence), 'Private residential buildings must not be enterable');
 
-  for (const landmarkId of ['aeroporto-terminal1-landmark', 'site-estadio-da-luz', 'site-torre-vasco-da-gama', 'site-cc-vasco-da-gama', 'site-centro-colombo-benfica', 'site-ist-alameda', 'site-hard-rock-restauradores', 'site-pastelaria-mexicana', 'site-livraria-barata-roma', 'site-oceanario-de-lisboa', 'site-pavilhao-de-portugal', 'belem-torre-15e', 'site-mosteiro-odivelas']) {
+  for (const landmarkId of ['aeroporto-terminal1-landmark', 'site-estadio-da-luz', 'site-torre-vasco-da-gama', 'site-cc-vasco-da-gama', 'site-centro-colombo-benfica', 'site-ist-alameda', 'site-hard-rock-restauradores', 'site-pastelaria-mexicana', 'site-livraria-barata-roma', 'site-oceanario-de-lisboa', 'site-pavilhao-de-portugal', 'belem-torre-15e', 'site-mosteiro-odivelas', 'site-jardim-zoologico-portico', 'site-estufa-fria-conservatory']) {
     const enterRes = engine.enterVenue(landmarkId);
     assert.equal(enterRes.ok, true, `Should be able to enter landmark ${landmarkId}`);
     assert.equal(state.mode, 'interior');
@@ -2852,6 +2854,158 @@ test('spoken Portuguese greetings without typed speech bubbles and randomized wa
         txt.includes(enterBar.venue.phrase.pt),
       false,
       `Indoor interactions & orders must be spoken Portuguese audio, never rendered as canvas text bubbles ("${txt}")`
+    );
+  }
+});
+
+test('outer Lisbon & suburban Metro station spacing, station-side landmarks, Parque Eduardo VII, and Sete Rios Jardim Zoologico', () => {
+  // 1) Generous pairwise separation across all 47 outer/suburban Metro stations and all 50 official stations
+  for (let i = 0; i < CITY_METRO_STATIONS.length; i += 1) {
+    for (let j = i + 1; j < CITY_METRO_STATIONS.length; j += 1) {
+      const a = CITY_METRO_STATIONS[i];
+      const b = CITY_METRO_STATIONS[j];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      assert.ok(
+        dist >= 500,
+        `Outer Metro stations ${a.id} and ${b.id} are too close (${Math.round(dist)}px < 500px)`
+      );
+    }
+  }
+  for (let i = 0; i < ALL_METRO_STATIONS.length; i += 1) {
+    for (let j = i + 1; j < ALL_METRO_STATIONS.length; j += 1) {
+      const a = ALL_METRO_STATIONS[i];
+      const b = ALL_METRO_STATIONS[j];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      assert.ok(
+        dist >= 460,
+        `Metro stations ${a.id} and ${b.id} are too close (${Math.round(dist)}px < 460px)`
+      );
+    }
+  }
+
+  // Geographic sequence checks: Sete Rios / Jardim Zoologico well west of Praca de Espanha; Marques -> Picoas -> Saldanha
+  const stZoo = ALL_METRO_STATIONS.find((s) => s.canonicalStopName === 'Jardim Zoologico');
+  const stEspanha = ALL_METRO_STATIONS.find((s) => s.canonicalStopName === 'Praca de Espanha');
+  const stMarques = ALL_METRO_STATIONS.find((s) => s.canonicalStopName === 'Marques de Pombal');
+  const stPicoas = ALL_METRO_STATIONS.find((s) => s.canonicalStopName === 'Picoas');
+  const stSaldanha = ALL_METRO_STATIONS.find((s) => s.canonicalStopName === 'Saldanha');
+  assert.ok(stEspanha.x - stZoo.x >= 1400, 'Jardim Zoologico must sit well west of Praca de Espanha in Sete Rios');
+  assert.ok(stMarques.x < stPicoas.x && stPicoas.x < stSaldanha.x, 'Picoas must sit geographically between Marques de Pombal and Saldanha');
+
+  // 2) Every single Metro station (all 50) has at least one enterable real-world landmark or venue right beside it
+  for (const st of ALL_METRO_STATIONS) {
+    let nearestDist = Infinity;
+    for (const v of ALL_ENTERABLE_VENUES) {
+      const d = Math.hypot(v.doorX - st.doorX, v.doorY - st.doorY);
+      if (d < nearestDist) nearestDist = d;
+    }
+    assert.ok(
+      nearestDist <= 380,
+      `Metro station ${st.id} (${st.canonicalStopName}) is missing a nearby enterable landmark (nearest=${Math.round(nearestDist)}px)`
+    );
+  }
+
+  // 3) Parque Eduardo VII, Sete Rios Zoo, and outer Lisbon parks & structures sit off vehicle lanes
+  const parkIds = new Set(OUTER_LISBOA_PARK_ZONES.map((p) => p.id));
+  for (const expectedPark of [
+    'park-eduardo-vii',
+    'park-jardim-zoologico',
+    'park-gulbenkian',
+    'park-campo-grande',
+    'park-quinta-conchas',
+    'park-bela-vista',
+    'park-alameda-lawn',
+    'park-belem-imperio'
+  ]) {
+    assert.ok(parkIds.has(expectedPark), `Missing outer Lisbon park zone ${expectedPark}`);
+  }
+  const structTypes = new Set(OUTER_LISBOA_PARK_STRUCTURES.map((s) => s.type));
+  for (const expectedStruct of [
+    'pombal-column',
+    'boxwood-parterre',
+    'park-summit-pillar',
+    'estufa-conservatory',
+    'zoo-teleferico',
+    'zoo-giraffe',
+    'zoo-elephant',
+    'zoo-flamingos',
+    'zoo-dolphin-pool',
+    'park-fountain-jet'
+  ]) {
+    assert.ok(structTypes.has(expectedStruct), `Missing outer Lisbon park structure type ${expectedStruct}`);
+  }
+  for (const st of OUTER_LISBOA_PARK_STRUCTURES) {
+    const cx = st.w ? st.x + st.w * 0.5 : st.x;
+    const cy = st.h ? st.y + st.h * 0.5 : st.y;
+    assert.equal(isPointInVehicleLane(cx, cy), false, `Outer park structure ${st.id} must not sit in a vehicle lane`);
+  }
+
+  // 4) Sete Rios Jardim Zoologico bespoke 'zoo' interior, bundled pt-PT audio, and 3D + 2D rendering at Marques & Zoo
+  const zooPortico = findEnterableVenueById('site-jardim-zoologico-portico');
+  const dolphinBay = findEnterableVenueById('site-baia-golfinhos-zoo');
+  assert.equal(zooPortico.skylineStyle, 'lisbon-zoo-gate');
+  assert.equal(zooPortico.interiorTheme.layout, 'zoo');
+  assert.equal(dolphinBay.interiorTheme.layout, 'zoo');
+
+  const drawnTexts = [];
+  const noop = () => { };
+  const mockCtx = new Proxy(
+    {
+      fillText: (txt) => { drawnTexts.push(String(txt)); },
+      strokeText: (txt) => { drawnTexts.push(String(txt)); },
+      measureText: (txt) => ({ width: String(txt).length * 7 }),
+      createLinearGradient: () => ({ addColorStop: noop }),
+      createRadialGradient: () => ({ addColorStop: noop }),
+      createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
+    },
+    { get: (t, k) => (k in t ? t[k] : noop), set: () => true }
+  );
+  const mockCanvas = {
+    width: 960,
+    height: 540,
+    getContext: () => mockCtx
+  };
+  const renderer = new LisboaCanvasRenderer(mockCanvas);
+  const eng = new MemoriesGameEngine();
+  const state = eng.getState();
+
+  // Render Marques de Pombal / Parque Eduardo VII and Sete Rios / Jardim Zoologico in both 3D and 2D
+  for (const [px, py, yaw] of [
+    [950, -1096, -Math.PI * 0.5],
+    [-2800, -1096, -Math.PI * 0.5]
+  ]) {
+    state.player.x = px;
+    state.player.y = py;
+    state.cameraYaw = yaw;
+    state.viewMode = 'street3d';
+    assert.doesNotThrow(() => renderer.render(state, eng.getNearbyInteraction(), 0.016));
+    state.viewMode = 'overhead';
+    assert.doesNotThrow(() => renderer.render(state, eng.getNearbyInteraction(), 0.016));
+  }
+
+  // Enter Jardim Zoologico de Lisboa, order first item, verify bundled pt-PT audio & zero text bubbles
+  assert.equal(eng.enterVenue('site-jardim-zoologico-portico').ok, true);
+  assert.equal(state.mode, 'interior');
+  const se = new LisboaSoundEngine();
+  const orderRes = eng.purchaseVenueItem(zooPortico.items[0].id);
+  assert.equal(orderRes.ok, true);
+  assert.equal(state.spokenDialogue?.turns.length, 3);
+  for (const turn of state.spokenDialogue.turns) {
+    const norm = se.normalizePortugueseSpeech(turn.text);
+    const manifestUrl = PT_AUDIO_MANIFEST[norm];
+    assert.ok(manifestUrl, `Missing bundled pt-PT clip in PT_AUDIO_MANIFEST for "${norm}"`);
+    assert.equal(fs.existsSync(path.join(ROOT_DIR, manifestUrl)), true);
+  }
+  drawnTexts.length = 0;
+  state.viewMode = 'street3d';
+  assert.doesNotThrow(() => renderer.render(state, eng.getNearbyInteraction(), 0.016));
+  state.viewMode = 'overhead';
+  assert.doesNotThrow(() => renderer.render(state, eng.getNearbyInteraction(), 0.016));
+  for (const txt of drawnTexts) {
+    assert.equal(
+      txt.includes('Speak with ') || txt.includes('COUNTER [E]') || txt.includes('KEEPSAKE WRAPPED'),
+      false,
+      `Unexpected text bubble inside Sete Rios Zoo: "${txt}"`
     );
   }
 });

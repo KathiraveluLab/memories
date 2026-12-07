@@ -211,6 +211,8 @@ export class LisboaStreetView3DRenderer {
         this.drawCamoesMonument3D(ctx, cam, item.struct, isEvening, animTime, item.highlighted);
       } else if (item.kind === 'expo98-structure') {
         this.drawExpo98Structure3D(ctx, cam, item.struct, isEvening, animTime);
+      } else if (item.kind === 'outer-park-structure') {
+        this.drawOuterParkStructure3D(ctx, cam, item.struct, isEvening, animTime);
       } else if (item.kind === 'vehicle') {
         this.drawTransitVehicle3D(ctx, cam, item.vehicle, isEvening);
       } else if (item.kind === 'funicular-car') {

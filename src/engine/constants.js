@@ -279,7 +279,10 @@ export function toSpokenPortugueseItemName(rawName = '') {
     [/^Reader Card$/i, 'cartao de leitor da biblioteca'],
     [/^Pessoa Poetry Volume$/i, 'livro de poesia de Fernando Pessoa'],
     [/^Legendary Lisboa Burger e Fries$/i, 'hamburguer artesanal com batata frita'],
-    [/^Avenida Citrus Cooler$/i, 'refresco fresco de citrinos']
+    [/^Avenida Citrus Cooler$/i, 'refresco fresco de citrinos'],
+    [/^Teleferico do Zoo Panoramic Ticket$/i, 'bilhete para o teleferico do Jardim Zoologico'],
+    [/^Iberian Lynx Plush$/i, 'lince iberico de peluche'],
+    [/^Sete Rios Gelado Artesanal$/i, 'gelado artesanal do Jardim Zoologico']
   ];
 
   for (const [rx, pt] of exactMap) {
@@ -344,6 +347,7 @@ export function buildPortugueseProprietorReply(venue, kind = 'talk', { minutesOf
     if (layout === 'bookshop') return `${salutation}! Seja bem-vindo à nossa livraria em Lisboa.`;
     if (layout === 'cathedral') return `${salutation}. Seja bem-vindo à Se de Lisboa.`;
     if (layout === 'aquarium') return `${salutation}! Bem-vindo ao Oceanario de Lisboa!`;
+    if (layout === 'zoo') return `${salutation}! Bem-vindo ao Jardim Zoologico de Lisboa em Sete Rios!`;
     if (layout === 'mall') return `${salutation}! Bem-vindo ao centro comercial!`;
     if (layout === 'university') return `${salutation}! Bem-vindo à universidade em Lisboa!`;
     return `${salutation}! Seja muito bem-vindo!`;
@@ -366,6 +370,7 @@ export function buildPortugueseProprietorReply(venue, kind = 'talk', { minutesOf
     }
     if (layout === 'cathedral') return 'Repare na pedra antiga e nos claustros historicos da nossa catedral.';
     if (layout === 'aquarium') return 'Observe de perto as especies marinhas de todos os oceanos neste grande tanque.';
+    if (layout === 'zoo') return 'Daqui pode observar as girafas, os elefantes, os golfinhos e o teleferico do Jardim Zoologico.';
     if (layout === 'bakery' || layout === 'cafe') return 'Preparamos tudo todos os dias segundo a receita tradicional de Lisboa.';
     return 'Esta montra reune pecas tradicionais e memorias da historia de Lisboa.';
   }
@@ -397,6 +402,7 @@ export function buildPortugueseProprietorReply(venue, kind = 'talk', { minutesOf
   }
 
   if (layout === 'aquarium') return 'Bem-vindo ao Oceanario! O nosso tanque central reune lontras, raias e tubaroes.';
+  if (layout === 'zoo') return 'Bem-vindo ao Jardim Zoologico! As girafas, a Baia dos Golfinhos e o teleferico estao prontos para visitar.';
   if (layout === 'mall') return 'Seja bem-vindo! As galerias e as lojas do centro comercial estao todas abertas.';
   if (layout === 'university') return 'Bem-vindo ao campus universitario! Os anfiteatros e jardins estao abertos.';
   if (layout === 'theatre' || layout === 'arena') return 'Seja bem-vindo! O espetaculo de hoje celebra a musica e a cultura de Lisboa.';
@@ -492,19 +498,21 @@ export function isPedestrianAheadOfVehicle(vehicle, px, py, radius = PLAYER_RADI
 export function isPointInVehicleLane(px, py) {
   // Horizontal transit corridors across unified Lisboa:
   // Row 0 Tagus Waterfront (Tram 15E, Bus 728, Bus 737, Bus 706): y 908..956
-  if (px >= -1460 && px <= 3400 && py >= 908 && py <= 956) return true;
+  if (px >= -2000 && px <= 3400 && py >= 908 && py <= 956) return true;
   // Row 1 Historic Ridge (Tram 28E): y 586..634
   if (px >= 200 && px <= 2200 && py >= 586 && py <= 634) return true;
   // Row 2 Historic North (Bus 737, Tram 24E, Bus 736): y 262..308
   if (px >= -584 && px <= 2240 && py >= 262 && py <= 308) return true;
   // Row 3 Rato / Rossio / Alameda / Oriente (Tram 24E, Bus 706, Bus 736, Bus 744, Bus 728): y -408..-360
-  if (px >= -960 && px <= 3620 && py >= -408 && py <= -360) return true;
-  // Row 4 Sao Sebastiao / Marques de Pombal / Saldanha / Olivais (Bus 746, Bus 736, Bus 744): y -1088..-1040
-  if (px >= -980 && px <= 3384 && py >= -1088 && py <= -1040) return true;
+  if (px >= -1120 && px <= 4020 && py >= -408 && py <= -360) return true;
+  // Row 4 Sete Rios Zoo / Sao Sebastiao / Marques de Pombal / Saldanha / Olivais (Bus 746, Bus 736, Bus 744): y -1088..-1040
+  if (px >= -2960 && px <= 3400 && py >= -1088 && py <= -1040) return true;
   // Row 5 Campo Grande / Cidade Universitaria / Aeroporto Humberto Delgado (Bus 746, Bus 736, Bus 744): y -1768..-1720
-  if (px >= -584 && px <= 3540 && py >= -1768 && py <= -1720) return true;
-  // Row 6 Northern Ring (Reboleira - Amadora - Pontinha - Odivelas - Lumiar): y -2448..-2400
-  if (px >= -2300 && px <= 4180 && py >= -2448 && py <= -2400) return true;
+  if (px >= -584 && px <= 3700 && py >= -1768 && py <= -1720) return true;
+  // Row 6 Northern Ring (Reboleira - Carnide - Luz - Telheiras - Lumiar - Encarnacao): y -2448..-2400
+  if (px >= -4450 && px <= 5550 && py >= -2448 && py <= -2400) return true;
+  // Row 7 Outer Suburban Ring (Amadora Este - Alfornelos - Pontinha - Odivelas - Senhor Roubado - Ameixoeira): y -3128..-3080
+  if (px >= -4450 && px <= 5550 && py >= -3128 && py <= -3080) return true;
   // Vertical transit corridors:
   // Col W1 Cais do Sodre - Rato - Sao Sebastiao - Forcas Armadas (Bus 706, Tram 24E, Bus 746): x -584..-536
   if (py >= -1768 && py <= 956 && px >= -584 && px <= -536) return true;
@@ -525,6 +533,7 @@ export function isPointOnSidewalk(px, py) {
   if (isPointInVehicleLane(px, py)) return false;
   if (!isOverworldPositionValid(px, py, PLAYER_RADIUS)) return false;
   // Exclude roadway curb-to-curb lanes of horizontal avenues while preserving full stone sidewalks
+  if (py > -3144 && py < -3066) return false;
   if (py > -2464 && py < -2386) return false;
   if (py > -1784 && py < -1706) return false;
   if (py > -1104 && py < -1026) return false;

@@ -927,44 +927,44 @@ export const LISBOA_CITY_DISTRICTS = [
 export const CITY_DISTRICT_SPOT_LAYOUT = {
   // Cais do Sodre & Belem Waterfront (Row 0 West, facing Av. da India / Av. 24 de Julho)
   'belem-confeitaria': { x: -240, y: 710, w: 196, h: 140, spawnOutside: { x: -142, y: 878 } },
-  'belem-torre-15e': { x: -1290, y: 700, w: 185, h: 150, spawnOutside: { x: -1198, y: 878 } },
+  'belem-torre-15e': { x: -1780, y: 700, w: 185, h: 150, spawnOutside: { x: -1688, y: 878 } },
   'belem-maritime-shop': { x: -990, y: 710, w: 196, h: 140, spawnOutside: { x: -892, y: 878 } },
-  // Rato & Principe Real (Row 3 West, facing Rua da Escola Politecnica)
-  'principe-real-esplanada': { x: -1020, y: -624, w: 196, h: 140, spawnOutside: { x: -922, y: -454 } },
-  'rato-mae-dagua-24e': { x: -780, y: -624, w: 170, h: 140, spawnOutside: { x: -695, y: -454 } },
-  'rato-ceramica-amalia': { x: -290, y: -624, w: 196, h: 140, spawnOutside: { x: -192, y: -454 } },
+  // Rato & Principe Real (Row 3 West, facing Largo do Rato & Rua da Escola Politecnica)
+  'principe-real-esplanada': { x: -1190, y: -624, w: 196, h: 140, spawnOutside: { x: -1092, y: -454 } },
+  'rato-mae-dagua-24e': { x: -860, y: -624, w: 170, h: 140, spawnOutside: { x: -775, y: -454 } },
+  'rato-ceramica-amalia': { x: -490, y: -624, w: 196, h: 140, spawnOutside: { x: -392, y: -454 } },
   // Rossio & Restauradores (Row 3 Center, facing Praca Dom Pedro IV)
-  'rossio-ginjinha-cafe': { x: 620, y: -624, w: 196, h: 140, spawnOutside: { x: 718, y: -454 } },
-  'rossio-santa-justa-lift': { x: 1180, y: -624, w: 180, h: 140, spawnOutside: { x: 1270, y: -454 } },
-  'rossio-chapelaria': { x: 1420, y: -624, w: 196, h: 140, spawnOutside: { x: 1518, y: -454 } },
+  'rossio-ginjinha-cafe': { x: 640, y: -624, w: 196, h: 140, spawnOutside: { x: 738, y: -454 } },
+  'rossio-santa-justa-lift': { x: 1150, y: -624, w: 180, h: 140, spawnOutside: { x: 1240, y: -454 } },
+  'rossio-chapelaria': { x: 1450, y: -624, w: 196, h: 140, spawnOutside: { x: 1548, y: -454 } },
   // Marques de Pombal & Parque Eduardo VII (Row 4 Center, top of Avenida da Liberdade)
-  'avenida-quiosque-ribeira': { x: 620, y: -1304, w: 196, h: 140, spawnOutside: { x: 718, y: -1134 } },
-  'pombal-monument-lavra': { x: 1180, y: -1304, w: 180, h: 140, spawnOutside: { x: 1270, y: -1134 } },
-  'estufa-fria-boutique': { x: 1420, y: -1304, w: 196, h: 140, spawnOutside: { x: 1518, y: -1134 } },
-  // Sao Sebastiao, Gulbenkian & Sete Rios Zoo (Row 4 West)
+  'avenida-quiosque-ribeira': { x: 640, y: -1304, w: 196, h: 140, spawnOutside: { x: 738, y: -1134 } },
+  'pombal-monument-lavra': { x: 1160, y: -1304, w: 180, h: 140, spawnOutside: { x: 1250, y: -1134 } },
+  'estufa-fria-boutique': { x: 1375, y: -1304, w: 196, h: 140, spawnOutside: { x: 1473, y: -1134 } },
+  // Sao Sebastiao & Gulbenkian Gardens (Row 4 West)
   'gulbenkian-garden-cafe': { x: -1040, y: -1304, w: 196, h: 140, spawnOutside: { x: -942, y: -1134 } },
-  'gulbenkian-zoo-teleferico': { x: -790, y: -1304, w: 180, h: 140, spawnOutside: { x: -700, y: -1134 } },
-  'gulbenkian-museum-shop': { x: -290, y: -1304, w: 196, h: 140, spawnOutside: { x: -192, y: -1134 } },
+  'gulbenkian-zoo-teleferico': { x: -810, y: -1304, w: 180, h: 140, spawnOutside: { x: -720, y: -1134 } },
+  'gulbenkian-museum-shop': { x: -340, y: -1304, w: 196, h: 140, spawnOutside: { x: -242, y: -1134 } },
   // Saldanha & Campo Pequeno 1892 (Row 4 East)
-  'saldanha-cervejaria': { x: 1980, y: -1304, w: 196, h: 140, spawnOutside: { x: 2078, y: -1134 } },
-  'campo-pequeno-dome': { x: 2230, y: -1304, w: 185, h: 140, spawnOutside: { x: 2322, y: -1134 } },
-  'avenidas-art-nouveau-shop': { x: 2470, y: -1304, w: 196, h: 140, spawnOutside: { x: 2568, y: -1134 } },
+  'saldanha-cervejaria': { x: 1930, y: -1304, w: 196, h: 140, spawnOutside: { x: 2028, y: -1134 } },
+  'avenidas-art-nouveau-shop': { x: 2260, y: -1304, w: 196, h: 140, spawnOutside: { x: 2358, y: -1134 } },
+  'campo-pequeno-dome': { x: 2505, y: -1304, w: 190, h: 140, spawnOutside: { x: 2600, y: -1134 } },
   // Campo Grande, Cidade Universitaria & Alvalade (Row 5 North)
   'alvalade-pastelaria-universitaria': { x: 620, y: -1984, w: 196, h: 140, spawnOutside: { x: 718, y: -1814 } },
   'campo-grande-reitoria-lake': { x: 1180, y: -1984, w: 196, h: 140, spawnOutside: { x: 1278, y: -1814 } },
   'alvalade-livraria-academica': { x: 1430, y: -1984, w: 196, h: 140, spawnOutside: { x: 1528, y: -1814 } },
-  // Alameda, Arroios & Fonte Luminosa 1948 (Row 3 East)
+  // Alameda, Fonte Luminosa 1948 & Olaias (Row 3 East)
   'alameda-esplanada-luminosa': { x: 1960, y: -624, w: 180, h: 140, spawnOutside: { x: 2050, y: -454 } },
-  'alameda-fonte-luminosa-monument': { x: 2340, y: -624, w: 190, h: 140, spawnOutside: { x: 2435, y: -454 } },
-  'olaias-galeria-arquitetura': { x: 2590, y: -624, w: 196, h: 140, spawnOutside: { x: 2688, y: -454 } },
+  'alameda-fonte-luminosa-monument': { x: 2310, y: -624, w: 190, h: 140, spawnOutside: { x: 2405, y: -454 } },
+  'olaias-galeria-arquitetura': { x: 2610, y: -624, w: 196, h: 140, spawnOutside: { x: 2708, y: -454 } },
   // Oriente, Parque das Nacoes & Oceanario (East Riverfront & Gare do Oriente)
   'oriente-marina-restaurante': { x: 2920, y: 710, w: 196, h: 140, spawnOutside: { x: 3018, y: 878 } },
-  'oriente-calatrava-telecabine': { x: 3480, y: -624, w: 220, h: 140, spawnOutside: { x: 3590, y: -454 } },
+  'oriente-calatrava-telecabine': { x: 3440, y: -624, w: 220, h: 140, spawnOutside: { x: 3550, y: -454 } },
   'oriente-oceanario-loja': { x: 3500, y: 710, w: 196, h: 140, spawnOutside: { x: 3598, y: 878 } },
   // Aeroporto Humberto Delgado - Terminal 1 (Row 5 Northeast, Linha Vermelha Terminus)
-  'aeroporto-pastelaria-t1': { x: 2940, y: -1984, w: 196, h: 140, spawnOutside: { x: 3038, y: -1814 } },
-  'aeroporto-terminal1-landmark': { x: 3550, y: -1984, w: 180, h: 140, spawnOutside: { x: 3640, y: -1814 } },
-  'aeroporto-dutyfree-loja': { x: 3760, y: -1984, w: 170, h: 140, spawnOutside: { x: 3845, y: -1814 } }
+  'aeroporto-pastelaria-t1': { x: 3630, y: -1984, w: 196, h: 140, spawnOutside: { x: 3728, y: -1814 } },
+  'aeroporto-terminal1-landmark': { x: 3850, y: -1984, w: 180, h: 140, spawnOutside: { x: 3940, y: -1814 } },
+  'aeroporto-dutyfree-loja': { x: 4060, y: -1984, w: 170, h: 140, spawnOutside: { x: 4145, y: -1814 } }
 };
 
 export const CITY_DISTRICT_SPOTS = [];

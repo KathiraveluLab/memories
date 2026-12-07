@@ -181,6 +181,40 @@ class _Mixin {
         ctx.fillStyle = idx === 0 ? '#4ade80' : '#f8fafc';
         ctx.fillText(r, 424, 56 + idx * 17);
       });
+    } else if (theme.layout === 'zoo') {
+      // Jardim Zoologico de Lisboa (Sete Rios) Panoramic Savanna, Teleferico & Dolphin Bay Window
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(24, 16, INTERIOR_WIDTH - 48, 114);
+      ctx.fillStyle = '#84cc16';
+      ctx.fillRect(24, 78, 430, 52);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(454, 78, INTERIOR_WIDTH - 478, 52);
+      // Overhead Teleferico cable & basket
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(24, 34);
+      ctx.lineTo(INTERIOR_WIDTH - 24, 34);
+      ctx.stroke();
+      const cabX = 60 + ((this.animTime * 42) % (INTERIOR_WIDTH - 140));
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(cabX, 36, 18, 13);
+      // Spotted Giraffe in savanna window
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.ellipse(180, 96, 22, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.moveTo(194, 92);
+      ctx.lineTo(212, 54);
+      ctx.stroke();
+      // Leaping Dolphin in Baia dos Golfinhos
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.ellipse(590, 82, 18, 7, -0.35, 0, Math.PI * 2);
+      ctx.fill();
     } else if (theme.layout === 'stadium') {
       // Panoramic Stadium Concourse overlooking the Football Pitch & Tiered Stands
       ctx.fillStyle = '#38bdf8';

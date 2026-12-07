@@ -10,6 +10,9 @@ import {
   CROSSWALKS,
   DECORATIVE_STRUCTURES,
   EXPO98_PARK_STRUCTURES,
+  OUTER_LISBOA_PARK_ZONES,
+  OUTER_LISBOA_PARK_STRUCTURES,
+  EAST_TAGUS_SHORE_X,
   LISBOA_STAIRCASES,
   MIRADOURO_VIEWPOINTS,
   FERRY_TERMINAL,
@@ -877,16 +880,16 @@ class _Mixin {
         ],
         waterNear
       );
-      // Eastern Parque das Nacoes Tagus Estuary shoreline (east of x = 4220) so Oriente looks directly out over the Tagus River!
+      // Eastern Parque das Nacoes Tagus Estuary shoreline (east of x = EAST_TAGUS_SHORE_X) so Oriente & Moscavide look directly out over the Tagus River!
       if (riverVis.canSeeEastRiver) {
         this.drawPoly3D(
           ctx,
           cam,
           [
-            [4220, -1800, 0.02],
-            [WORLD_MAX_X + 14000, -1800, 0.02],
+            [EAST_TAGUS_SHORE_X, -2800, 0.02],
+            [WORLD_MAX_X + 14000, -2800, 0.02],
             [WORLD_MAX_X + 14000, WATERFRONT_Y + 600, 0.02],
-            [4220, WATERFRONT_Y + 600, 0.02]
+            [EAST_TAGUS_SHORE_X, WATERFRONT_Y + 600, 0.02]
           ],
           waterMid
         );
@@ -963,6 +966,84 @@ class _Mixin {
     // Perspective-Correct Hand-Laid Lisbon Calçada Portuguesa & Curved Leque Cobblestone Floor-Caster!
     // Renders true-scale 5cm limestone/basalt mosaic tesserae across every street, sidewalk, plaza, and Tagus promenade.
     const renderedTexGround = this.renderPerspectiveCalcadaGround(ctx, cam, hy, isEvening, isGolden, wet, brightSummer);
+
+    // Outer-Lisbon Landscaped Park Lawns, Parque Eduardo VII Formal Boxwood Parterre Avenue, Gulbenkian & Campo Grande Lakes, and Sete Rios Zoo Grounds!
+    for (const pz of OUTER_LISBOA_PARK_ZONES) {
+      const pcx = pz.x + pz.w * 0.5;
+      const pcy = pz.y + pz.h * 0.5;
+      if (Math.hypot(pcx - cam.camX, pcy - cam.camY) > MAX_VIEW_DIST + 420) continue;
+      if (pz.kind === 'parque-eduardo-vii') {
+        const x0 = pz.parterreX;
+        const y0 = pz.parterreY;
+        const x1 = x0 + pz.parterreW;
+        const y1 = y0 + pz.parterreH;
+        const zN = getTerrainElevation((x0 + x1) * 0.5, y0) + 0.32;
+        const zS = getTerrainElevation((x0 + x1) * 0.5, y1) + 0.32;
+        // Sloped emerald parterre lawn ascending from Marques de Pombal up to Parque summit
+        this.drawPoly3D(
+          ctx, cam,
+          [[x0, y0, zN], [x1, y0, zN], [x1, y1, zS], [x0, y1, zS]],
+          isEvening ? '#153827' : '#3a7d4c',
+          '#e5ded0',
+          1.4
+        );
+        // Central white limestone promenade & flanking boxwood parterre quadrants
+        const mx = pz.rotundaX;
+        this.drawPoly3D(
+          ctx, cam,
+          [[mx - 42, y0, zN + 0.2], [mx + 42, y0, zN + 0.2], [mx + 42, y1, zS + 0.2], [mx - 42, y1, zS + 0.2]],
+          isEvening ? '#94a3b8' : '#efe9dc'
+        );
+        // Circular Marques de Pombal Rotunda turf & mosaic ring
+        const rz = getTerrainElevation(pz.rotundaX, pz.rotundaY) + 0.35;
+        const rotPts = [];
+        for (let k = 0; k < 14; k += 1) {
+          const a = (k / 14) * Math.PI * 2;
+          rotPts.push([pz.rotundaX + Math.cos(a) * 58, pz.rotundaY + Math.sin(a) * 58, rz]);
+        }
+        this.drawPoly3D(ctx, cam, rotPts, isEvening ? '#163a2a' : '#2f7a48', '#f5efe2', 1.8);
+      } else if (pz.kind === 'jardim-zoologico') {
+        // Sete Rios Zoo botanical savanna & garden lawns north and south of Metro Jardim Zoologico
+        for (const [bx, by, bw, bh, col] of [
+          [pz.x, pz.y, pz.w, 310, isEvening ? '#1b3b2a' : '#4d8a54'],
+          [pz.southLawnX, pz.southLawnY, pz.southLawnW, pz.southLawnH, isEvening ? '#173828' : '#3e7c4c']
+        ]) {
+          const gz = getTerrainElevation(bx + bw * 0.5, by + bh * 0.5) + 0.32;
+          this.drawPoly3D(
+            ctx, cam,
+            [[bx, by, gz], [bx + bw, by, gz], [bx + bw, by + bh, gz], [bx, by + bh, gz]],
+            col,
+            '#b5835a',
+            1.2
+          );
+        }
+      } else if (pz.lakeX != null) {
+        // Jardins da Gulbenkian & Jardim do Campo Grande landscaped lawns + shimmering reflecting lakes
+        const gz = getTerrainElevation(pcx, pcy) + 0.3;
+        this.drawPoly3D(
+          ctx, cam,
+          [[pz.x, pz.y, gz], [pz.x + pz.w, pz.y, gz], [pz.x + pz.w, pz.y + pz.h, gz], [pz.x, pz.y + pz.h, gz]],
+          isEvening ? '#173626' : '#448250'
+        );
+        const lz = gz + 0.25;
+        this.drawPoly3D(
+          ctx, cam,
+          [[pz.lakeX, pz.lakeY, lz], [pz.lakeX + pz.lakeW, pz.lakeY, lz], [pz.lakeX + pz.lakeW, pz.lakeY + pz.lakeH, lz], [pz.lakeX, pz.lakeY + pz.lakeH, lz]],
+          isEvening ? '#0e3a5c' : '#0284c7',
+          '#bae6fd',
+          1.3
+        );
+      } else {
+        const gz = getTerrainElevation(pcx, pcy) + 0.3;
+        this.drawPoly3D(
+          ctx, cam,
+          [[pz.x, pz.y, gz], [pz.x + pz.w, pz.y, gz], [pz.x + pz.w, pz.y + pz.h, gz], [pz.x, pz.y + pz.h, gz]],
+          isEvening ? '#173626' : '#3f7d52',
+          '#d6cfc2',
+          1.1
+        );
+      }
+    }
 
     // Parque das Nacoes (Expo '98) Jardins da Agua ground-level reflecting pools, stepped cascades & wooden boardwalks
     if (cam.camX >= 2700 && cam.camY >= -700) {
@@ -1519,6 +1600,35 @@ class _Mixin {
       }
     }
 
+    // Outer-Lisbon Park Monuments, Parque Eduardo VII Hedges & Columns, and Sete Rios Zoo Animals + Teleferico Cable Cars!
+    for (const st of OUTER_LISBOA_PARK_STRUCTURES) {
+      if (st.type === 'zoo-teleferico') {
+        if (!inRange(st.x0 - 20, st.y - 20, st.x1 + 20, st.y + 20)) continue;
+        list.push({
+          kind: 'outer-park-structure',
+          x0: st.x0,
+          y0: st.y - 12,
+          x1: st.x1,
+          y1: st.y + 12,
+          struct: st
+        });
+        continue;
+      }
+      const halfW = st.w ? st.w * 0.5 : (st.radius || 18);
+      const halfH = st.h ? st.h * 0.5 : (st.radius || 18);
+      const cx = st.w ? st.x + halfW : st.x;
+      const cy = st.h ? st.y + halfH : st.y;
+      if (!inRange(cx - halfW - 16, cy - halfH - 16, cx + halfW + 16, cy + halfH + 16)) continue;
+      list.push({
+        kind: 'outer-park-structure',
+        x0: cx - halfW,
+        y0: cy - halfH,
+        x1: cx + halfW,
+        y1: cy + halfH,
+        struct: st
+      });
+    }
+
     for (const vehicle of state.vehicles) {
       if (state.ridingVehicleId === vehicle.id) continue;
       const r = 34;
@@ -2006,7 +2116,8 @@ class _Mixin {
         g = buf[ti + 1];
         b = buf[ti + 2];
       } else {
-        const inXSpan = wx >= -2320 && wx <= 4320;
+        const inXSpan = wx >= -4520 && wx <= 6320;
+        const inSuburbanNorthRoad = inXSpan && wy >= -3142 && wy <= -3068;
         const inNorthernRoad = inXSpan && wy >= -2462 && wy <= -2388;
         const inCampoRoad = inXSpan && wy >= -1782 && wy <= -1708;
         const inMarquesRoad = inXSpan && wy >= -1102 && wy <= -1028;
@@ -2014,16 +2125,19 @@ class _Mixin {
         const inNorthRoad = inXSpan && wy >= 248 && wy <= 322;
         const inTramRoad = inXSpan && wy >= 577 && wy <= 643;
         const inSouthRoad = inXSpan && wy >= 893 && wy <= 972;
-        const inHorizRoad = inNorthernRoad || inCampoRoad || inMarquesRoad || inRossioRoad || inNorthRoad || inTramRoad || inSouthRoad;
+        const inHorizRoad = inSuburbanNorthRoad || inNorthernRoad || inCampoRoad || inMarquesRoad || inRossioRoad || inNorthRoad || inTramRoad || inSouthRoad;
         const inVertRoad =
-          (wy >= -2462 && wy <= 972 && (
+          (wy >= -3142 && wy <= 972 && (
+            (wx >= -4402 && wx <= -4318) ||
+            (wx >= -3102 && wx <= -3018) ||
             (wx >= -2302 && wx <= -2218) ||
             (wx >= -1502 && wx <= -1418) ||
             (wx >= -602 && wx <= -518) ||
             (wx >= 892 && wx <= 978 && wy <= 322) ||
             (wx >= 1692 && wx <= 1798 && wy <= 322) ||
             (wx >= 3318 && wx <= 3402) ||
-            (wx >= 4110 && wx <= 4195)
+            (wx >= 4310 && wx <= 4395) ||
+            (wx >= 5470 && wx <= 5555)
           )) ||
           (wy >= -422 && wy <= 972 && (
             (wx >= 475 && wx <= 550) ||
@@ -2039,6 +2153,7 @@ class _Mixin {
         if (inHorizRoad || inVertRoad) {
           const onHorizCurb =
             !inVertRoad && (
+              (inSuburbanNorthRoad && (wy < -3139 || wy > -3071)) ||
               (inNorthernRoad && (wy < -2459 || wy > -2391)) ||
               (inCampoRoad && (wy < -1779 || wy > -1711)) ||
               (inMarquesRoad && (wy < -1099 || wy > -1031)) ||

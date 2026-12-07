@@ -7,8 +7,8 @@ import {
   nudgeToValidOverworldPosition
 } from '../engine.js';
 
-export const HORIZONTAL_SIDEWALKS = [-2494, -2356, -1814, -1676, -1134, -996, -454, -316, 214, 355, 546, 682, 878, 996];
-export const VERTICAL_SIDEWALKS = [-2260, -1460, -560, 512, 892, 1014, 1380, 1745, 2215, 3360, 4152];
+export const HORIZONTAL_SIDEWALKS = [-3174, -3036, -2494, -2356, -1814, -1676, -1134, -996, -454, -316, 214, 355, 546, 682, 878, 996];
+export const VERTICAL_SIDEWALKS = [-4360, -3060, -2260, -1460, -560, 512, 892, 1014, 1380, 1745, 2215, 3360, 4352, 5512];
 
 export function escapeHtml(text) {
   return String(text ?? '')

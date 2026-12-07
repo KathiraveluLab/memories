@@ -1696,6 +1696,20 @@ class _Mixin {
         const trim = style === 'teatro-tivoli' ? '#9a3412' : '#15803d';
         drawRectBox(x0 + 6, y0 + 12, x1 - 6, y1, gz, gz + 106, wall, '#d8d0c2', trim, highlighted ? '#facc15' : '#334155');
         drawRectBox(x0 + 22, y1 - 6, x1 - 22, y1 + 6, gz + 34, gz + 48, trim, '#1e293b', '#facc15', '#facc15');
+      } else if (style === 'lisbon-zoo-gate') {
+        // Historic 1884 Jardim Zoologico de Lisboa Moorish-Style Sete Rios Entrance Gate:
+        // Twin crenellated ochre-and-terracotta turrets, horseshoe entrance archway & Julio Pomar ceramic fauna frieze!
+        drawRectBox(x0 + 8, y0 + 22, x1 - 8, y1, gz, gz + 64, '#f6e7cb', '#dfd0b4', '#15803d', highlighted ? '#facc15' : '#78350f');
+        // Twin Moorish crenellated entrance towers flanking the Sete Rios gate
+        drawRectBox(x0 + 4, y0 + 14, x0 + 52, y1 + 4, gz, gz + 108, '#d97706', '#b45309', '#166534', '#78350f');
+        drawRectBox(x1 - 52, y0 + 14, x1 - 4, y1 + 4, gz, gz + 108, '#d97706', '#b45309', '#166534', '#78350f');
+        drawRectBox(x0 + 16, y0 + 22, x0 + 40, y1 - 4, gz + 108, gz + 124, '#15803d', '#14532d', '#facc15', '#78350f');
+        drawRectBox(x1 - 40, y0 + 22, x1 - 16, y1 - 4, gz + 108, gz + 124, '#15803d', '#14532d', '#facc15', '#78350f');
+        // Grand central horseshoe archway & emerald botanical pediment
+        drawRectBox(cx - 46, y1 - 10, cx + 46, y1 + 3, gz + 64, gz + 92, '#15803d', '#14532d', '#facc15', '#fef08a');
+        if (cam.camY > y1) {
+          this.drawPoly3D(ctx, cam, [[cx - 28, y1 + 3.5, gz], [cx + 28, y1 + 3.5, gz], [cx + 28, y1 + 3.5, gz + 48], [cx, y1 + 3.5, gz + 58], [cx - 28, y1 + 3.5, gz + 48]], '#1e293b', '#fde047', 1.8);
+        }
       } else if (style === 'park-pavilion') {
         // Shaded Lisbon woodland garden pavilion & cypress canopy
         drawRectBox(x0 + 14, y0 + 22, x1 - 14, y1 - 8, gz, gz + 58, '#f5efe2', '#ded6c6', '#15803d', highlighted ? '#facc15' : '#14532d');
