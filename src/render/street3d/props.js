@@ -414,8 +414,17 @@ class _Mixin {
 
     // Fallen purple Jacaranda petals (May/June) OR fallen autumn leaves (Oct/Nov) around the tree base
     if (canopyR > 12 && ((isJacaranda && (monthInfo.jacarandaBloom || 0) >= 0.5) || foliageMode === 'autumn')) {
+      if (isJacaranda && tree.corridor && (monthInfo.jacarandaBloom || 0) >= 0.8) {
+        ctx.save();
+        ctx.globalAlpha = isEvening ? 0.34 : 0.46;
+        ctx.fillStyle = shadeColor('#a879e0', 0.96, isEvening);
+        ctx.beginPath();
+        ctx.ellipse(base.x + canopyR * 0.08, base.y + 2, canopyR * 0.84, canopyR * 0.24, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       ctx.fillStyle = shadeColor(foliageMode === 'autumn' ? '#d97706' : '#9b72cf', 0.95, isEvening);
-      for (const [px, py] of [[-0.55, 0.08], [0.48, 0.12], [-0.25, 0.16], [0.22, -0.06], [0.62, -0.02]]) {
+      for (const [px, py] of [[-0.55, 0.08], [0.48, 0.12], [-0.25, 0.16], [0.22, -0.06], [0.62, -0.02], [-0.42, -0.05], [0.06, 0.19]]) {
         ctx.beginPath();
         ctx.arc(base.x + px * canopyR, base.y + py * canopyR, Math.max(1.3, 2.2 * scale), 0, Math.PI * 2);
         ctx.fill();

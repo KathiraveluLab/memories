@@ -587,6 +587,110 @@ export const OUTER_LISBOA_PARK_STRUCTURES = [
   { id: 'belem-imperio-fountain', type: 'park-fountain-jet', name: 'Fonte Luminosa da Praca do Imperio (Belem)', x: -1830, y: 762, radius: 28 }
 ];
 
+// Double-row Jacaranda mimosifolia trees lining Avenida da Liberdade and Parque Eduardo VII promenades
+export const AV_LIBERDADE_PARQUE_JACARANDAS = [
+  // Avenida da Liberdade western & eastern calcada portuguesa promenade rows (Restauradores -> Marques de Pombal)
+  ...[-980, -840, -700, -560, -300, -160, -20, 120].flatMap((ty) => [
+    { x: 852, y: ty, c: '#7a58ab', shadow: '#54387d', highlight: '#b79ae0', jacaranda: true, corridor: 'avenida-liberdade' },
+    { x: 1048, y: ty, c: '#7a58ab', shadow: '#54387d', highlight: '#b79ae0', jacaranda: true, corridor: 'avenida-liberdade' }
+  ]),
+  // Parque Eduardo VII central parterre curbs & Feira do Livro lateral Jacaranda alleys
+  ...[-1580, -1500, -1420, -1340, -1260].flatMap((ty) => [
+    { x: 675, y: ty, c: '#7a58ab', shadow: '#54387d', highlight: '#b79ae0', jacaranda: true, corridor: 'parque-eduardo-vii' },
+    { x: 845, y: ty, c: '#7a58ab', shadow: '#54387d', highlight: '#b79ae0', jacaranda: true, corridor: 'parque-eduardo-vii' },
+    { x: 1055, y: ty, c: '#7a58ab', shadow: '#54387d', highlight: '#b79ae0', jacaranda: true, corridor: 'parque-eduardo-vii' },
+    { x: 1215, y: ty, c: '#7a58ab', shadow: '#54387d', highlight: '#b79ae0', jacaranda: true, corridor: 'parque-eduardo-vii' }
+  ])
+];
+
+// Spatial envelopes for seasonal May & June Jacaranda blossom particle drift
+export const JACARANDA_CORRIDOR_ZONES = [
+  {
+    id: 'jacaranda-avenida-liberdade',
+    name: 'Avenida da Liberdade Jacaranda Promenade',
+    x: 780,
+    y: -1120,
+    w: 340,
+    h: 1340,
+    falloffPx: 260
+  },
+  {
+    id: 'jacaranda-parque-eduardo-vii',
+    name: 'Parque Eduardo VII & Marques de Pombal Jacaranda Alleys',
+    x: 180,
+    y: -1635,
+    w: 1320,
+    h: 535,
+    falloffPx: 260
+  }
+];
+
+export const JACARANDA_PETAL_PALETTE = ['#9b72cf', '#b796e6', '#c4b5fd', '#7c55b5', '#ddd6fe'];
+
+export function isJacarandaDriftSeason(month) {
+  const m = Number(month);
+  return m === 5 || m === 6;
+}
+
+export function getJacarandaCorridorIntensity(wx, wy, month) {
+  if (!isJacarandaDriftSeason(month)) return 0;
+  const monthScale = Number(month) === 5 ? 1.0 : 0.85;
+  let best = 0;
+  for (const z of JACARANDA_CORRIDOR_ZONES) {
+    const dx = wx < z.x ? z.x - wx : wx > z.x + z.w ? wx - (z.x + z.w) : 0;
+    const dy = wy < z.y ? z.y - wy : wy > z.y + z.h ? wy - (z.y + z.h) : 0;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= 0) {
+      best = 1;
+      break;
+    }
+    const falloff = z.falloffPx || 260;
+    if (dist < falloff) {
+      const t = 1 - dist / falloff;
+      const smooth = t * t * (3 - 2 * t);
+      if (smooth > best) best = smooth;
+    }
+  }
+  return best * monthScale;
+}
+
+export function sampleJacarandaBlossomParticles(animTime = 0, month = 5) {
+  if (!isJacarandaDriftSeason(month)) return [];
+  const densityScale = Number(month) === 5 ? 3 : 2;
+  const particles = [];
+  const paletteLen = JACARANDA_PETAL_PALETTE.length;
+  for (let ti = 0; ti < AV_LIBERDADE_PARQUE_JACARANDAS.length; ti += 1) {
+    const tree = AV_LIBERDADE_PARQUE_JACARANDAS[ti];
+    for (let k = 0; k < densityScale; k += 1) {
+      const seed = ti * 7 + k * 19;
+      const cycleSec = 5.4 + (seed % 5) * 0.65;
+      const phase = ((animTime + seed * 0.43) % cycleSec) / cycleSec;
+      const breezeX = Math.sin(animTime * 1.35 + seed * 0.9) * 18 + phase * (22 + (seed % 3) * 8);
+      const breezeY = Math.cos(animTime * 1.05 + seed * 1.1) * 12 + phase * (16 + (seed % 4) * 5);
+      const spreadX = ((seed * 37) % 44) - 22;
+      const spreadY = ((seed * 29) % 36) - 18;
+      const wx = tree.x + spreadX + breezeX;
+      const wy = tree.y + spreadY + breezeY;
+      const zAboveGround = Math.max(1.5, (1 - phase) * 52);
+      const fadeIn = Math.min(1, phase * 5.5);
+      const fadeOut = phase > 0.84 ? Math.max(0.18, 1 - (phase - 0.84) / 0.16) : 1;
+      particles.push({
+        x: wx,
+        y: wy,
+        z: zAboveGround,
+        angle: animTime * (1.7 + (seed % 3) * 0.45) + seed,
+        rx: k === 0 ? 3.8 : 3.1,
+        ry: k === 0 ? 2.1 : 1.7,
+        isTrumpetBell: k === 0 && ti % 2 === 0,
+        alpha: fadeIn * fadeOut * (Number(month) === 5 ? 0.92 : 0.84),
+        color: JACARANDA_PETAL_PALETTE[seed % paletteLen],
+        corridor: tree.corridor
+      });
+    }
+  }
+  return particles;
+}
+
 export function getNeighborhoodAt(x, y = 500) {
   const byId = (id) => ALL_LISBOA_NEIGHBORHOODS.find((n) => n.id === id) || NEIGHBORHOODS[1];
   if (y < -1440) {

@@ -23,6 +23,7 @@ import {
   CASTANHA_VENDORS,
   FUNICULAR_LINES,
   BAIRRO_ALTO_PARTY_REVELERS,
+  AV_LIBERDADE_PARQUE_JACARANDAS,
   isBairroAltoPartyTime,
   getTerrainElevation as getRawTerrainElevation,
   getAllTransitStops,
@@ -83,11 +84,14 @@ export const STREET_TREES = [
     { x: tx, y: -1152, c: i % 3 === 0 ? '#7a58ab' : '#3f7d52', highlight: i % 3 === 0 ? '#b093dc' : '#65a676' },
     { x: tx + 40, y: -472, c: i % 2 === 0 ? '#487f57' : '#7a58ab', highlight: i % 2 === 0 ? '#73ad82' : '#b093dc' }
   ]),
-  // Parque Eduardo VII Formal Tree-Lined Lateral Promenades (Marques de Pombal -> Parque Summit)
-  ...[-1580, -1500, -1420, -1340].flatMap((ty, i) => [
-    { x: 675, y: ty, c: i % 2 === 0 ? '#7a58ab' : '#3f7d52', highlight: i % 2 === 0 ? '#b093dc' : '#65a676' },
-    { x: 1215, y: ty, c: i % 2 === 0 ? '#7a58ab' : '#3f7d52', highlight: i % 2 === 0 ? '#b093dc' : '#65a676' }
-  ]),
+  // Avenida da Liberdade & Parque Eduardo VII Double-Row Blooming Jacaranda Boulevard Canopies
+  ...AV_LIBERDADE_PARQUE_JACARANDAS.map((t) => ({
+    x: t.x,
+    y: t.y,
+    c: t.c,
+    highlight: '#b093dc',
+    corridor: t.corridor
+  })),
   // Jardim Zoologico de Lisboa (Sete Rios) Savanna Acacias, Palms & Botanical Canopy
   ...[[-2950, -1540], [-2760, -1560], [-2560, -1545], [-2390, -1520], [-2950, -1360], [-2380, -1360], [-2880, -780], [-2420, -780]].map(([tx, ty], i) => ({
     x: tx,

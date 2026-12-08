@@ -358,7 +358,7 @@ export const LISBOA_MONTHS = [
     decorStyle: 'jacaranda-bloom',
     eventTitle: 'Floracao dos Jacarandas & Feira do Livro',
     eventTag: 'JACARANDAS',
-    eventNote: 'Iconic 23C Lisbon spring when violet Jacaranda canopies carpet Bairro Alto, Chiado, and the Tagus promenade in purple blossoms.'
+    eventNote: 'Iconic 23C Lisbon spring when violet Jacaranda canopies drift purple blossoms along Avenida da Liberdade, Parque Eduardo VII, Bairro Alto, and Chiado.'
   },
   {
     month: 6,
@@ -384,7 +384,7 @@ export const LISBOA_MONTHS = [
     decorStyle: 'santos-populares',
     eventTitle: 'Festas de Lisboa & Santo Antonio',
     eventTag: 'SANTOS POPULARES',
-    eventNote: 'Peak Lisbon festival month: colorful overhead arraiais garlands, glowing lanterns, sweet basil manjericos, grilled sardines, and festive Alfama crowds.'
+    eventNote: 'Peak Lisbon festival month: drifting late-bloom Jacaranda blossoms along Avenida da Liberdade and Parque Eduardo VII, overhead arraiais garlands, sweet basil manjericos, and grilled sardines.'
   },
   {
     month: 7,

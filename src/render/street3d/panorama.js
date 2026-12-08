@@ -12,6 +12,10 @@ import {
   EXPO98_PARK_STRUCTURES,
   OUTER_LISBOA_PARK_ZONES,
   OUTER_LISBOA_PARK_STRUCTURES,
+  JACARANDA_PETAL_PALETTE,
+  isJacarandaDriftSeason,
+  getJacarandaCorridorIntensity,
+  sampleJacarandaBlossomParticles,
   EAST_TAGUS_SHORE_X,
   LISBOA_STAIRCASES,
   MIRADOURO_VIEWPOINTS,
@@ -2023,7 +2027,7 @@ class _Mixin {
 
     // 3. Seasonal Floating Particles (Carnaval confetti, 25 de Abril red carnation petals, May Jacaranda blossoms, Oct autumn leaves)
     if (style === 'carnaval' || style === 'cravos-25-abril' || style === 'jacaranda-bloom' || style === 'autumn-leaves') {
-      const pCount = style === 'carnaval' ? 42 : 28;
+      const pCount = style === 'carnaval' ? 42 : style === 'jacaranda-bloom' ? 14 : 28;
       const pCols =
         style === 'carnaval'
           ? ['#ec4899', '#facc15', '#06b6d4', '#10b981', '#ef4444']
@@ -2040,6 +2044,59 @@ class _Mixin {
         ctx.ellipse(px, py, style === 'autumn-leaves' ? 4.2 : 3.2, 1.9, animTime * 1.8 + i, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+
+    // 4. May & June Jacaranda Blossom Particle Drift along Avenida da Liberdade and Parque Eduardo VII
+    if (isJacarandaDriftSeason(monthInfo?.month)) {
+      const isEvening = phase?.id === 'evening';
+      const worldParticles = sampleJacarandaBlossomParticles(animTime, monthInfo.month);
+      for (let i = 0; i < worldParticles.length; i += 1) {
+        const p = worldParticles[i];
+        const dist = Math.hypot(p.x - cam.camX, p.y - cam.camY);
+        if (dist > MAX_VIEW_DIST * 0.85) continue;
+        const gz = getTerrainElevation(p.x, p.y);
+        const proj = this.projectWorldPt(cam, p.x, p.y, gz + p.z);
+        if (!proj || proj.x < -20 || proj.x > w + 20 || proj.y < -20 || proj.y > h + 20) continue;
+        const pScale = clamp(this.focal / Math.max(18, proj.cz), 0.32, 2.35);
+        const rx = p.rx * pScale;
+        const ry = p.ry * pScale;
+        ctx.globalAlpha = p.alpha * clamp(1.12 - dist / (MAX_VIEW_DIST * 0.85), 0.22, 1);
+        ctx.fillStyle = isEvening ? shadeColor(p.color, 0.82, true) : p.color;
+        ctx.beginPath();
+        ctx.ellipse(proj.x, proj.y, rx, ry, p.angle, 0, Math.PI * 2);
+        ctx.fill();
+        if (p.isTrumpetBell && pScale >= 0.65) {
+          ctx.fillStyle = isEvening ? '#a78bfa' : '#ede9fe';
+          ctx.beginPath();
+          ctx.arc(proj.x + Math.cos(p.angle) * rx * 0.42, proj.y + Math.sin(p.angle) * rx * 0.42, Math.max(0.8, ry * 0.52), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Near-camera wind-borne Jacaranda blossoms when strolling Avenida da Liberdade or Parque Eduardo VII
+      const corridorIntensity = getJacarandaCorridorIntensity(cam.camX, cam.camY, monthInfo.month);
+      if (corridorIntensity > 0.02) {
+        const driftCount = Math.max(4, Math.round(40 * corridorIntensity));
+        for (let i = 0; i < driftCount; i += 1) {
+          const sway = Math.sin(animTime * 1.65 + i * 0.85) * 26;
+          const px = ((i * 89.3 + animTime * (24 + (i % 5) * 7) + sway) % (w + 48)) - 24;
+          const py = ((i * 59.1 + animTime * (30 + (i % 4) * 10)) % (h + 36)) - 18;
+          const col = JACARANDA_PETAL_PALETTE[i % JACARANDA_PETAL_PALETTE.length];
+          const rot = animTime * (1.4 + (i % 3) * 0.4) + i;
+          ctx.globalAlpha = (isEvening ? 0.68 : 0.86) * Math.min(1, 0.35 + corridorIntensity * 0.75);
+          ctx.fillStyle = isEvening ? shadeColor(col, 0.84, true) : col;
+          ctx.beginPath();
+          ctx.ellipse(px, py, i % 3 === 0 ? 4.3 : 3.3, i % 3 === 0 ? 2.3 : 1.75, rot, 0, Math.PI * 2);
+          ctx.fill();
+          if (i % 4 === 0) {
+            ctx.fillStyle = isEvening ? '#c4b5fd' : '#f5f3ff';
+            ctx.beginPath();
+            ctx.ellipse(px - Math.cos(rot) * 1.4, py - Math.sin(rot) * 1.4, 1.5, 1.0, rot, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      ctx.globalAlpha = 1;
     }
 
     ctx.restore();
