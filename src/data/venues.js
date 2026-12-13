@@ -757,7 +757,7 @@ export const VENUES = [
     archStyle: 'arcaded-azulejo',
     x: 1070,
     y: 695,
-    w: 210,
+    w: 130,
     h: 145,
     doorSide: 'north',
     doorX: 1175,
