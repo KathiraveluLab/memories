@@ -65,7 +65,7 @@ export const LISBOA_LANDMARK_GEO_PINS = [
   { id: 'site-padrao-descobrimentos-belem', name: 'Padrao dos Descobrimentos', kind: 'landmark', lat: 38.6936, lon: -9.2057, color: '#0284c7' },
   { id: 'belem-confeitaria', name: 'Pasteis de Belem', kind: 'eatery', lat: 38.6975, lon: -9.2032, color: '#d97706' },
   { id: 'site-timeout-mercado-ribeira', name: 'Time Out Market', kind: 'eatery', lat: 38.7071, lon: -9.1459, color: '#16a34a' },
-  { id: 'cafe-a-brasileira', name: 'Cafe A Brasileira (Chiado)', kind: 'venue', lat: 38.7106, lon: -9.1421, color: '#b45309' },
+  { id: 'cafe-do-poeta', name: 'Cafe A Brasileira (Chiado)', kind: 'venue', lat: 38.7106, lon: -9.1421, color: '#b45309' },
   { id: 'rossio-santa-justa-lift', name: 'Elevador de Santa Justa', kind: 'santa-justa', lat: 38.7121, lon: -9.1394, color: '#7c3aed' },
   { id: 'site-arco-rua-augusta', name: 'Arco da Rua Augusta', kind: 'landmark', lat: 38.7084, lon: -9.1368, color: '#ca8a04' },
   { id: 'site-hard-rock-restauradores', name: 'Hard Rock Cafe Restauradores', kind: 'eatery', lat: 38.7159, lon: -9.1422, color: '#dc2626' },
