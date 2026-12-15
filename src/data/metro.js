@@ -731,7 +731,7 @@ export function computeMetroNetworkRoute(fromStationId, toStationId, preferredSt
       const dir = idxB > idxA ? 1 : -1;
       const steps = [];
       for (let i = idxA; i !== idxB; i += dir) {
-        steps.push({ from: line.stations[i], to: line.stations[i + 1], line });
+        steps.push({ from: line.stations[i], to: line.stations[i + dir], line });
       }
       if (!bestSteps || (preferredStartLineId && line.id === preferredStartLineId) || (!preferredStartLineId && steps.length < bestSteps.length)) {
         bestSteps = steps;

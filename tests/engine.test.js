@@ -3010,6 +3010,94 @@ test('outer Lisbon & suburban Metro station spacing, station-side landmarks, Par
   }
 });
 
+test('reverse-direction Metro routing and public transport from line termini', () => {
+  const reverseCases = [
+    {
+      from: 'metro-santa-apolonia',
+      to: 'metro-baixa-chiado',
+      lineId: 'linha-azul',
+      expectedPath: ['Santa Apolonia', 'Terreiro do Paco', 'Baixa-Chiado']
+    },
+    {
+      from: 'metro-baixa-chiado',
+      to: 'metro-rossio',
+      lineId: 'linha-verde',
+      expectedPath: ['Baixa-Chiado', 'Rossio']
+    },
+    {
+      from: 'metro-cais-sodre',
+      to: 'metro-rossio',
+      lineId: 'linha-verde',
+      expectedPath: ['Cais do Sodre', 'Baixa-Chiado', 'Rossio']
+    },
+    {
+      from: 'metro-rato',
+      to: 'metro-marques-pombal',
+      lineId: 'linha-amarela',
+      expectedPath: ['Rato', 'Marques de Pombal']
+    },
+    {
+      from: 'metro-aeroporto',
+      to: 'metro-oriente',
+      lineId: 'linha-vermelha',
+      expectedPath: ['Aeroporto', 'Encarnacao', 'Moscavide', 'Oriente']
+    }
+  ];
+
+  for (const c of reverseCases) {
+    const route = computeMetroNetworkRoute(c.from, c.to, c.lineId);
+    assert.equal(route.isDirect, true, `Expected direct route for ${c.from} -> ${c.to}`);
+    assert.deepEqual(route.stationPath, c.expectedPath);
+    assert.equal(route.hopCount, c.expectedPath.length - 1);
+    assert.equal(route.legs.length, 1);
+    assert.equal(route.legs[0].fromStationId, c.from);
+    assert.equal(route.legs[0].toStationId, c.to);
+  }
+
+  for (const from of ALL_METRO_STATIONS) {
+    for (const to of ALL_METRO_STATIONS) {
+      if (from.id === to.id) continue;
+      const route = computeMetroNetworkRoute(from.id, to.id);
+      assert.equal(route.stationPath[0], from.canonicalStopName);
+      assert.equal(route.stationPath[route.stationPath.length - 1], to.canonicalStopName);
+      assert.equal(route.stationPath.includes(undefined), false, `Unexpected undefined stop in ${from.id} -> ${to.id}`);
+      assert.ok(route.legs.length >= 1);
+      for (const leg of route.legs) {
+        assert.ok(leg.fromStationId && leg.toStationId, `Missing station id in leg for ${from.id} -> ${to.id}`);
+      }
+    }
+  }
+
+  // End-to-end public transport journey starting from eastern terminus Santa Apolonia westbound to Baixa-Chiado
+  const santaApolonia = ALL_METRO_STATIONS.find((s) => s.id === 'metro-santa-apolonia');
+  const baixaChiado = ALL_METRO_STATIONS.find((s) => s.id === 'metro-baixa-chiado');
+  const eng = new MemoriesGameEngine();
+  const st = eng.getState();
+  st.npcs = [];
+  st.joggers = [];
+  st.vehicles = [];
+  eng.setPlayerPosition(santaApolonia.spawnOutside.x, santaApolonia.spawnOutside.y);
+
+  const journey = eng.travelByPublicTransport(baixaChiado.spawnOutside.x, baixaChiado.spawnOutside.y, {
+    finalAction: { type: 'openMetro', id: baixaChiado.id },
+    buildPathFn: buildOverworldPath,
+    label: baixaChiado.name
+  });
+  assert.equal(journey.ok, true);
+  assert.equal(journey.transitMode, 'metro');
+
+  for (let i = 0; i < 400 && (st.mode === 'metro' || st.player.walkTarget || st.player.walkQueue.length > 0 || st.autoTransit); i += 1) {
+    eng.tick(0.1, { x: 0, y: 0 });
+  }
+  assert.equal(st.mode, 'overworld');
+  assert.ok(
+    Math.hypot(st.player.x - baixaChiado.spawnOutside.x, st.player.y - baixaChiado.spawnOutside.y) <= 16,
+    'Expected player to emerge outside Metro Baixa-Chiado'
+  );
+  assert.ok(st.visitedMetroStations.includes(baixaChiado.id));
+  assert.ok(st.stats.metroRides >= 1, 'Expected at least 1 Metro ride from Santa Apolonia to Baixa-Chiado');
+});
+
 test('compliance check: no emojis, no license mentions, and no prohibited internal naming', () => {
   const walkJsFiles = (dir, relBase) => {
     const out = [];
