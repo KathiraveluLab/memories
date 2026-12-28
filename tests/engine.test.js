@@ -16,6 +16,12 @@ import {
   EXPO98_PARK_STRUCTURES,
   OUTER_LISBOA_PARK_ZONES,
   OUTER_LISBOA_PARK_STRUCTURES,
+  AV_LIBERDADE_PARQUE_JACARANDAS,
+  JACARANDA_CORRIDOR_ZONES,
+  JACARANDA_PETAL_PALETTE,
+  isJacarandaDriftSeason,
+  getJacarandaCorridorIntensity,
+  sampleJacarandaBlossomParticles,
   LISBOA_STAIRCASES,
   MIRADOURO_VIEWPOINTS,
   FADO_TRACKS,
@@ -3007,6 +3013,105 @@ test('outer Lisbon & suburban Metro station spacing, station-side landmarks, Par
       false,
       `Unexpected text bubble inside Sete Rios Zoo: "${txt}"`
     );
+  }
+});
+
+test('seasonal May and June Jacaranda blossom drift along Avenida da Liberdade and Parque Eduardo VII (3D and 2D)', () => {
+  // 1) Drift season is May and June only
+  for (let m = 1; m <= 12; m += 1) {
+    assert.equal(isJacarandaDriftSeason(m), m === 5 || m === 6, `Unexpected drift season flag for month ${m}`);
+  }
+
+  // 2) Corridor zones cover Avenida da Liberdade and Parque Eduardo VII
+  assert.deepEqual(
+    JACARANDA_CORRIDOR_ZONES.map((z) => z.id),
+    ['jacaranda-avenida-liberdade', 'jacaranda-parque-eduardo-vii']
+  );
+  assert.equal(getJacarandaCorridorIntensity(1000, -600, 5), 1, 'Avenida da Liberdade peaks in May');
+  assert.equal(getJacarandaCorridorIntensity(950, -1450, 5), 1, 'Parque Eduardo VII peaks in May');
+  assert.equal(getJacarandaCorridorIntensity(1000, -600, 6), 0.85, 'June keeps a late-bloom drift');
+  for (const m of [4, 7, 12]) {
+    assert.equal(getJacarandaCorridorIntensity(1000, -600, m), 0, `No drift on Avenida in month ${m}`);
+  }
+  assert.equal(getJacarandaCorridorIntensity(1900, 500, 5), 0, 'Alfama sits outside the Avenida drift corridor');
+  assert.equal(getJacarandaCorridorIntensity(-1180, 878, 5), 0, 'Belem sits outside the Avenida drift corridor');
+  const edgeIntensity = getJacarandaCorridorIntensity(1240, -600, 5);
+  assert.ok(edgeIntensity > 0 && edgeIntensity < 1, `Drift fades smoothly past the corridor edge (${edgeIntensity})`);
+
+  // 3) Double-row Jacaranda trees line both corridors and stay off vehicle lanes
+  const avenidaTrees = AV_LIBERDADE_PARQUE_JACARANDAS.filter((t) => t.corridor === 'avenida-liberdade');
+  const parqueTrees = AV_LIBERDADE_PARQUE_JACARANDAS.filter((t) => t.corridor === 'parque-eduardo-vii');
+  assert.ok(avenidaTrees.length >= 12, `Expected >= 12 Avenida Jacarandas, got ${avenidaTrees.length}`);
+  assert.ok(parqueTrees.length >= 12, `Expected >= 12 Parque Eduardo VII Jacarandas, got ${parqueTrees.length}`);
+  for (const t of AV_LIBERDADE_PARQUE_JACARANDAS) {
+    assert.equal(t.jacaranda, true);
+    assert.equal(isPointInVehicleLane(t.x, t.y), false, `Jacaranda at (${t.x}, ${t.y}) must not stand in a vehicle lane`);
+  }
+
+  // 4) Deterministic particle sampler: denser in May, lighter in June, none outside the season
+  const treeCount = AV_LIBERDADE_PARQUE_JACARANDAS.length;
+  assert.equal(sampleJacarandaBlossomParticles(1.5, 5).length, treeCount * 3);
+  assert.equal(sampleJacarandaBlossomParticles(1.5, 6).length, treeCount * 2);
+  assert.equal(sampleJacarandaBlossomParticles(1.5, 4).length, 0);
+  assert.equal(sampleJacarandaBlossomParticles(1.5, 7).length, 0);
+  assert.deepEqual(sampleJacarandaBlossomParticles(2.25, 5), sampleJacarandaBlossomParticles(2.25, 5));
+  const palette = new Set(JACARANDA_PETAL_PALETTE);
+  for (const p of sampleJacarandaBlossomParticles(3.7, 5)) {
+    assert.ok(palette.has(p.color), `Unexpected petal color ${p.color}`);
+    assert.ok(p.alpha >= 0 && p.alpha <= 1, `Petal alpha out of range (${p.alpha})`);
+    assert.ok(p.z >= 1.5 && p.z <= 52, `Petal height out of range (${p.z})`);
+    const nearest = Math.min(...AV_LIBERDADE_PARQUE_JACARANDAS.map((t) => Math.hypot(t.x - p.x, t.y - p.y)));
+    assert.ok(nearest <= 110, `Petal drifted too far from its Jacaranda canopy (${Math.round(nearest)}px)`);
+  }
+
+  // 5) Render 3D Street View and 2D Overworld: count petal-colored ellipses per scene
+  const noop = () => { };
+  const renderPetalCount = (viewMode, month, px, py) => {
+    const t = {
+      fillStyle: '#000000',
+      petalEllipses: 0,
+      measureText: (s) => ({ width: String(s).length * 7 }),
+      createLinearGradient: () => ({ addColorStop: noop }),
+      createRadialGradient: () => ({ addColorStop: noop }),
+      createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      ellipse: () => {
+        if (palette.has(t.fillStyle)) t.petalEllipses += 1;
+      }
+    };
+    const ctx = new Proxy(t, {
+      get: (o, k) => (k in o ? o[k] : noop),
+      set: (o, k, v) => {
+        o[k] = v;
+        return true;
+      }
+    });
+    const renderer = new LisboaCanvasRenderer({ width: 960, height: 540, getContext: () => ctx });
+    const eng = new MemoriesGameEngine();
+    eng.setMonth(month, { silent: true });
+    const st = eng.getState();
+    st.minutesOfDay = 10 * 60;
+    st.player.x = px;
+    st.player.y = py;
+    st.cameraYaw = -Math.PI * 0.5;
+    st.viewMode = viewMode;
+    assert.doesNotThrow(() => renderer.render(st, null, 1.3));
+    return t.petalEllipses;
+  };
+
+  for (const viewMode of ['street3d', 'overhead']) {
+    const mayAvenida = renderPetalCount(viewMode, 5, 1000, -600);
+    const juneParque = renderPetalCount(viewMode, 6, 950, -1450);
+    const julyAvenida = renderPetalCount(viewMode, 7, 1000, -600);
+    const mayBelem = renderPetalCount(viewMode, 5, -1180, 878);
+    assert.ok(
+      mayAvenida >= mayBelem + 30,
+      `${viewMode}: Avenida da Liberdade in May (${mayAvenida}) should drift far more blossoms than Belem (${mayBelem})`
+    );
+    assert.ok(
+      juneParque >= mayBelem + 20,
+      `${viewMode}: Parque Eduardo VII in June (${juneParque}) should drift more blossoms than Belem in May (${mayBelem})`
+    );
+    assert.ok(julyAvenida <= 4, `${viewMode}: Avenida da Liberdade in July should have no blossom drift (${julyAvenida})`);
   }
 });
 

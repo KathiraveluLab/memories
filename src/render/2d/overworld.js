@@ -39,6 +39,12 @@ import {
   TRANSIT_LINES,
   FUNICULAR_LINES,
   BAIRRO_ALTO_PARTY_REVELERS,
+  AV_LIBERDADE_PARQUE_JACARANDAS,
+  JACARANDA_CORRIDOR_ZONES,
+  JACARANDA_PETAL_PALETTE,
+  isJacarandaDriftSeason,
+  getJacarandaCorridorIntensity,
+  sampleJacarandaBlossomParticles,
   isBairroAltoPartyTime,
   getTerrainElevation,
   getAllTransitStops,
@@ -434,6 +440,9 @@ class _Mixin {
     for (const traveler of overworldTravelers) {
       this.drawCharacterSprite(ctx, traveler.x, traveler.y, traveler);
     }
+
+    // 15b. May & June Jacaranda blossom drift along Avenida da Liberdade and Parque Eduardo VII
+    this.drawJacarandaBlossomDrift2D(ctx, state, monthInfo, isEvening);
 
     ctx.restore();
 
@@ -1363,11 +1372,76 @@ class _Mixin {
     }
   }
 
+  drawJacarandaBlossomDrift2D(ctx, state, monthInfo, isEvening) {
+    if (!isJacarandaDriftSeason(monthInfo?.month ?? state.month)) return;
+    const month = monthInfo?.month ?? state.month;
+    const camX0 = this.camera.x - 40;
+    const camX1 = this.camera.x + this.viewWidth + 40;
+    const camY0 = this.camera.y - 60;
+    const camY1 = this.camera.y + this.viewHeight + 40;
+    const zoneVisible = JACARANDA_CORRIDOR_ZONES.some(
+      (z) => z.x < camX1 && z.x + z.w > camX0 && z.y < camY1 && z.y + z.h > camY0
+    );
+    if (!zoneVisible) return;
+
+    ctx.save();
+    const particles = sampleJacarandaBlossomParticles(this.animTime, month);
+    for (const p of particles) {
+      if (p.x < camX0 || p.x > camX1 || p.y < camY0 || p.y > camY1) continue;
+      // Soft ground shadow so falling blossoms read as airborne in the top-down view
+      ctx.globalAlpha = p.alpha * 0.22;
+      ctx.fillStyle = '#3b2a55';
+      ctx.beginPath();
+      ctx.ellipse(p.x + 2, p.y + 2, p.rx * 0.8, p.ry * 0.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const lift = p.z * 0.55;
+      ctx.globalAlpha = p.alpha * (isEvening ? 0.78 : 1);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y - lift, p.rx, p.ry, p.angle, 0, Math.PI * 2);
+      ctx.fill();
+      if (p.isTrumpetBell) {
+        ctx.fillStyle = '#f5f3ff';
+        ctx.beginPath();
+        ctx.arc(p.x + Math.cos(p.angle) * p.rx * 0.4, p.y - lift + Math.sin(p.angle) * p.rx * 0.4, Math.max(0.8, p.ry * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Wind-borne breeze layer: loose blossoms gliding across the corridor between canopies
+    const breezeCount = month === 5 ? 48 : 36;
+    const spanW = this.viewWidth + 80;
+    const spanH = this.viewHeight + 100;
+    for (let i = 0; i < breezeCount; i += 1) {
+      const sway = Math.sin(this.animTime * 1.6 + i * 0.9) * 22;
+      const wx = camX0 + ((i * 97.3 + this.animTime * (22 + (i % 5) * 6) + sway) % spanW);
+      const wy = camY0 + ((i * 61.7 + this.animTime * (26 + (i % 4) * 8)) % spanH);
+      const local = getJacarandaCorridorIntensity(wx, wy, month);
+      if (local < 0.08) continue;
+      const rot = this.animTime * (1.5 + (i % 3) * 0.4) + i;
+      ctx.globalAlpha = (isEvening ? 0.7 : 0.88) * Math.min(1, 0.3 + local * 0.75);
+      ctx.fillStyle = JACARANDA_PETAL_PALETTE[i % JACARANDA_PETAL_PALETTE.length];
+      ctx.beginPath();
+      ctx.ellipse(wx, wy, i % 3 === 0 ? 3.9 : 3.0, i % 3 === 0 ? 2.1 : 1.6, rot, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   drawTreesAndBenches(ctx, state) {
     const monthInfo = getMonthInfo(state.month);
     const foliageMode = monthInfo.foliageMode || 'bloom';
     const jacBloom = monthInfo.jacarandaBloom || 0;
+    const corridorJacarandas = AV_LIBERDADE_PARQUE_JACARANDAS.filter(
+      (t) =>
+        t.x > this.camera.x - 40 &&
+        t.x < this.camera.x + this.viewWidth + 40 &&
+        t.y > this.camera.y - 40 &&
+        t.y < this.camera.y + this.viewHeight + 40
+    );
     const trees = [
+      ...corridorJacarandas,
       { x: 482, y: 125, c: '#7a58ab', shadow: '#54387d', highlight: '#b79ae0', jacaranda: true },
       { x: 545, y: 125, c: '#7a58ab', shadow: '#54387d', highlight: '#b79ae0', jacaranda: true },
       { x: 890, y: 492, c: '#3f7d52', shadow: '#295738', highlight: '#74b886', jacaranda: false },
@@ -1432,6 +1506,14 @@ class _Mixin {
       ctx.strokeRect(t.x - 10, t.y + 4, 20, 10);
       ctx.fillStyle = '#473628';
       ctx.fillRect(t.x - 7, t.y + 6, 14, 6);
+
+      // Lilac blossom carpet beneath Avenida da Liberdade & Parque Eduardo VII Jacarandas at peak bloom
+      if (t.corridor && jacBloom >= 0.8) {
+        ctx.fillStyle = 'rgba(168, 121, 224, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(t.x + 3, t.y + 10, 26, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Fallen Jacaranda petals (May/June) or golden autumn leaves (Oct/Nov) around sidewalk tree well
       if ((t.jacaranda && jacBloom >= 0.5) || foliageMode === 'autumn') {
