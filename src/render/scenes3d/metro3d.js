@@ -237,17 +237,31 @@ class _Mixin {
         this.drawPoly3D(ctx, cam, gPts, '#1d4ed8', '#93c5fd', 1.2);
       }
     } else if (muralStyle === 'taveira-polychrome-arches') {
-      // Alameda & Olaias (Costa Pinheiro & Tomas Taveira polychrome cathedral arches & navigator caravels)
-      this.drawPoly3D(ctx, cam, polyPts, '#fef2f2', '#dc2626', 1.5);
-      const archCols = ['#dc2626', '#eab308', '#0284c7', '#16a34a'];
-      for (let i = 0; i < 5; i += 1) {
-        const gx = panX0 + 14 + i * 44;
+      // Olaias & Alameda (Tomas Taveira bold diagonal & vertical polychrome geometric panels above mosaic dado tiles, DSCF3564/3569.JPG)
+      this.drawPoly3D(ctx, cam, polyPts, '#f4efe6', '#8c3224', 1.5);
+      // Lower speckled mosaic tile dado strip
+      const dadoPts = reverseX
+        ? [[panX1, detailY, z0], [panX0, detailY, z0], [panX0, detailY, z0 + 14], [panX1, detailY, z0 + 14]]
+        : [[panX0, detailY, z0], [panX1, detailY, z0], [panX1, detailY, z0 + 14], [panX0, detailY, z0 + 14]];
+      this.drawPoly3D(ctx, cam, dadoPts, '#dfd5c3', '#9a8c76', 0.8);
+      const tCols = ['#b91c1c', '#1d4ed8', '#eab308', '#52796f', '#ea580c', '#cbd5e1'];
+      for (let i = 0; i < 6; i += 1) {
+        const gx = panX0 + 8 + i * 36;
         if (gx + 32 > panX1) break;
-        const gPts = reverseX
-          ? [[gx + 32, detailY, z0 + 4], [gx, detailY, z0 + 4], [gx + 16, detailY, z1 - 4]]
-          : [[gx, detailY, z0 + 4], [gx + 32, detailY, z0 + 4], [gx + 16, detailY, z1 - 4]];
-        this.drawPoly3D(ctx, cam, gPts, archCols[i % archCols.length]);
+        const gPts = i % 2 === 0
+          ? (reverseX
+            ? [[gx + 32, detailY, z0 + 14], [gx, detailY, z0 + 14], [gx + 8, detailY, z1 - 3], [gx + 28, detailY, z1 - 3]]
+            : [[gx, detailY, z0 + 14], [gx + 32, detailY, z0 + 14], [gx + 24, detailY, z1 - 3], [gx + 4, detailY, z1 - 3]])
+          : (reverseX
+            ? [[gx + 28, detailY, z0 + 14], [gx + 6, detailY, z0 + 14], [gx, detailY, z1 - 3], [gx + 34, detailY, z1 - 3]]
+            : [[gx + 6, detailY, z0 + 14], [gx + 28, detailY, z0 + 14], [gx + 34, detailY, z1 - 3], [gx, detailY, z1 - 3]]);
+        this.drawPoly3D(ctx, cam, gPts, tCols[i % tCols.length], 'rgba(30,41,59,0.22)', 0.9);
       }
+      // Subtle warm top geometric ribbon
+      const ribbonPts = reverseX
+        ? [[panX1, detailY, z1 - 6], [panX0, detailY, z1 - 6], [panX0, detailY, z1], [panX1, detailY, z1]]
+        : [[panX0, detailY, z1 - 6], [panX1, detailY, z1 - 6], [panX1, detailY, z1], [panX0, detailY, z1]];
+      this.drawPoly3D(ctx, cam, ribbonPts, '#f59e0b');
     } else if (muralStyle === 'calatrava-oceans-mural') {
       // Oriente (Santiago Calatrava white steel arches + Hundertwasser/Kusama/Zao Wou-Ki five-continent ocean waves)
       this.drawPoly3D(ctx, cam, polyPts, '#e0f2fe', '#0284c7', 1.5);
@@ -315,6 +329,9 @@ class _Mixin {
     const otherLine = otherLineIds.length > 0 ? getMetroLineById(otherLineIds[0]) : null;
     const primaryLineColor = activeLine?.color || (station.lineColors && station.lineColors[0]) || '#2563eb';
     const secondaryLineColor = otherLine?.color || null;
+    const isOlaias = station.id === 'metro-olaias';
+    const isSiza = theme.muralStyle === 'siza-limestone-gold';
+    const isCalatrava = theme.muralStyle === 'calatrava-oceans-mural';
 
     // A) 3D Escalator Shaft Descent / Ascent
     if (m.phase === 'descending' || m.phase === 'ascending') {
@@ -326,13 +343,19 @@ class _Mixin {
 
       // Vaulted azulejo tunnel walls converging to vanishing point
       const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, goingDown ? '#1e3a5f' : '#3b82c4');
-      bg.addColorStop(1, '#0f172a');
+      if (isOlaias) {
+        bg.addColorStop(0, goingDown ? '#7c2d12' : '#fbbf24');
+        bg.addColorStop(0.45, '#2b1b14');
+        bg.addColorStop(1, '#120d0a');
+      } else {
+        bg.addColorStop(0, goingDown ? '#1e3a5f' : '#3b82c4');
+        bg.addColorStop(1, '#0f172a');
+      }
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      // Left & Right tiled escalator shaft walls
-      ctx.fillStyle = theme.wallPrimary;
+      // Left & Right tiled escalator shaft walls (Olaias speckled mosaic left + diagonal polychrome right!)
+      ctx.fillStyle = isOlaias ? '#cfc3ae' : theme.wallPrimary;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(vpX - 110, vpY - 70);
@@ -341,7 +364,7 @@ class _Mixin {
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = shadeColor(theme.wallPrimary, 0.88);
+      ctx.fillStyle = isOlaias ? '#e5ddd0' : shadeColor(theme.wallPrimary, 0.88);
       ctx.beginPath();
       ctx.moveTo(w, 0);
       ctx.lineTo(vpX + 110, vpY - 70);
@@ -350,11 +373,116 @@ class _Mixin {
       ctx.closePath();
       ctx.fill();
 
-      // Ceiling light strips & central portal opening (underground vault OR sunlit Lisboa sky)
-      ctx.fillStyle = goingDown ? '#1e293b' : '#93c5fd';
+      if (isOlaias) {
+        // Olaias polychrome diagonal color-block panels on right shaft wall & cross-band mosaic left (DSCF3569/3574.JPG)
+        const rightBands = ['#b91c1c', '#1d4ed8', '#eab308', '#52796f', '#ea580c'];
+        for (let bi = 0; bi < 5; bi += 1) {
+          const t0 = bi / 5;
+          const t1 = (bi + 0.72) / 5;
+          ctx.fillStyle = rightBands[bi];
+          ctx.beginPath();
+          ctx.moveTo(vpX + 110 + (w - vpX - 110) * t0, vpY - 70 * (1 - t0));
+          ctx.lineTo(vpX + 110 + (w - vpX - 110) * t1, vpY - 70 * (1 - t1));
+          ctx.lineTo(vpX + 110 + (w - vpX - 110) * t1, vpY + 60 + (h - vpY - 60) * t1);
+          ctx.lineTo(vpX + 110 + (w - vpX - 110) * t0, vpY + 60 + (h - vpY - 60) * t0);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Iconic backlit polychrome stained-glass diamond-grid canopy overhead framed by yellow steel trusses (DSCF3572.JPG)
+        const glassCols = ['#dc2626', '#2563eb', '#eab308', '#f97316', '#16a34a', '#fef9c3'];
+        for (let row = 0; row < 4; row += 1) {
+          const r0 = row / 4;
+          const r1 = (row + 1) / 4;
+          const y0 = r0 * (vpY - 70);
+          const y1 = r1 * (vpY - 70);
+          const half0 = w * 0.5 - r0 * (w * 0.5 - 110);
+          const half1 = w * 0.5 - r1 * (w * 0.5 - 110);
+          for (let col = 0; col < 6; col += 1) {
+            const c0 = -1 + (col * 2) / 6;
+            const c1 = -1 + ((col + 1) * 2) / 6;
+            ctx.fillStyle = glassCols[(row * 3 + col) % glassCols.length];
+            ctx.beginPath();
+            ctx.moveTo(vpX + c0 * half0, y0);
+            ctx.lineTo(vpX + c1 * half0, y0);
+            ctx.lineTo(vpX + c1 * half1, y1);
+            ctx.lineTo(vpX + c0 * half1, y1);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#eab308';
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+          }
+        }
+        // Multicolored splayed structural struts fanning upward from left/right riveted terracotta columns (DSCF3574.JPG)
+        const strutCols = ['#dc2626', '#eab308', '#2563eb', '#16a34a'];
+        for (let si = 0; si < 4; si += 1) {
+          ctx.strokeStyle = strutCols[si];
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(vpX - 135, vpY + 55);
+          ctx.lineTo(vpX - 240 + si * 48, 8);
+          ctx.moveTo(vpX + 135, vpY + 55);
+          ctx.lineTo(vpX + 240 - si * 48, 8);
+          ctx.stroke();
+        }
+        // Signature lime-green structural truss beam across mezzanine portal top (DSCF3567.JPG)
+        ctx.fillStyle = '#65a30d';
+        ctx.fillRect(vpX - 120, vpY - 78, 240, 12);
+      } else {
+        // Subtle vertical perspective tile joints & active line-color guiding stripe on shaft walls
+        for (let ti = 1; ti < 6; ti += 1) {
+          const t = ti / 6;
+          ctx.strokeStyle = 'rgba(30, 41, 59, 0.16)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo((vpX - 110) * t, (vpY - 70) * t);
+          ctx.lineTo((vpX - 110) * t, h + (vpY + 60 - h) * t);
+          ctx.moveTo(w + (vpX + 110 - w) * t, (vpY - 70) * t);
+          ctx.lineTo(w + (vpX + 110 - w) * t, h + (vpY + 60 - h) * t);
+          ctx.stroke();
+        }
+        ctx.fillStyle = primaryLineColor;
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.44);
+        ctx.lineTo(vpX - 110, vpY - 6);
+        ctx.lineTo(vpX - 110, vpY + 10);
+        ctx.lineTo(0, h * 0.52);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(w, h * 0.44);
+        ctx.lineTo(vpX + 110, vpY - 6);
+        ctx.lineTo(vpX + 110, vpY + 10);
+        ctx.lineTo(w, h * 0.52);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Portal opening (warm golden mezzanine glow at Olaias, cool vault or sunlit sky elsewhere)
+      const portalGrad = ctx.createLinearGradient(0, vpY - 70, 0, vpY + 60);
+      if (isOlaias) {
+        portalGrad.addColorStop(0, goingDown ? '#b45309' : '#fde047');
+        portalGrad.addColorStop(1, '#f59e0b');
+      } else if (goingDown) {
+        portalGrad.addColorStop(0, '#0f172a');
+        portalGrad.addColorStop(1, '#1e3a5f');
+      } else {
+        portalGrad.addColorStop(0, '#60a5fa');
+        portalGrad.addColorStop(1, '#dbeafe');
+      }
+      ctx.fillStyle = portalGrad;
       ctx.fillRect(vpX - 110, vpY - 70, 220, 130);
 
-      // Animated moving metallic escalator stair treads in perspective
+      // Glowing green SAIDA / CAIS exit sign
+      drawRoundedRect(ctx, vpX - 42, vpY - 62, 84, 18, 3);
+      ctx.fillStyle = '#15803d';
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 9px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(goingDown ? 'CAIS / METRO' : 'SAIDA / EXIT', vpX, vpY - 49);
+
+      // Animated moving metallic escalator stair treads in perspective + twin stepped side granite stair lane (Olaias)
       ctx.fillStyle = '#475569';
       ctx.beginPath();
       ctx.moveTo(vpX - 110, vpY + 55);
@@ -378,7 +506,16 @@ class _Mixin {
         ctx.stroke();
       }
 
-      // Black rubber handrails
+      // Brushed-steel escalator balustrades & black rubber handrails
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(vpX - 108, vpY + 34);
+      ctx.lineTo(w * 0.145, h - 10);
+      ctx.moveTo(vpX + 108, vpY + 34);
+      ctx.lineTo(w * 0.855, h - 10);
+      ctx.stroke();
+
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 10;
       ctx.beginPath();
@@ -643,24 +780,138 @@ class _Mixin {
     // C) Full 3D Walkable Underground Metro Platform!
     const cam = this.buildCamera(state);
     const ceilZ = 148;
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = isOlaias ? '#140e0b' : '#0f172a';
     ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
 
-    // Vaulted station ceiling & fluorescent light panels
-    this.drawPoly3D(ctx, cam, [[50, 140, ceilZ], [710, 140, ceilZ], [710, 420, ceilZ], [50, 420, ceilZ]], '#1e293b');
-    for (const lx of [180, 380, 580]) {
-      this.drawPoly3D(ctx, cam, [[lx - 55, 200, ceilZ - 2], [lx + 55, 200, ceilZ - 2], [lx + 55, 224, ceilZ - 2], [lx - 55, 224, ceilZ - 2]], '#e0f2fe');
+    const drawAoWall = (pts, baseHex, shade, strokeHex = null, lineW = 1.4) => {
+      const poly = typeof this.projectPolygon === 'function' ? this.projectPolygon(cam, pts) : null;
+      if (poly && typeof ctx.createLinearGradient === 'function') {
+        let minY = poly[0].y;
+        let maxY = poly[0].y;
+        for (let i = 1; i < poly.length; i += 1) {
+          if (poly[i].y < minY) minY = poly[i].y;
+          if (poly[i].y > maxY) maxY = poly[i].y;
+        }
+        ctx.beginPath();
+        ctx.moveTo(poly[0].x, poly[0].y);
+        for (let i = 1; i < poly.length; i += 1) ctx.lineTo(poly[i].x, poly[i].y);
+        ctx.closePath();
+        const wg = ctx.createLinearGradient(0, minY, 0, Math.max(minY + 2, maxY));
+        wg.addColorStop(0, shadeColor(baseHex, shade * 0.78));
+        wg.addColorStop(0.38, shadeColor(baseHex, shade * 1.04));
+        wg.addColorStop(1, shadeColor(baseHex, shade * 0.74));
+        ctx.fillStyle = wg;
+        ctx.fill();
+        if (strokeHex) {
+          ctx.strokeStyle = strokeHex;
+          ctx.lineWidth = lineW;
+          ctx.stroke();
+        }
+      } else {
+        this.drawPoly3D(ctx, cam, pts, shadeColor(baseHex, shade), strokeHex, lineW);
+      }
+    };
+
+    // Vaulted coffered station ceiling & station-specific overhead canopy / fluorescent banks
+    this.drawPoly3D(ctx, cam, [[50, 140, ceilZ], [710, 140, ceilZ], [710, 420, ceilZ], [50, 420, ceilZ]], isOlaias ? '#1f1815' : '#1e293b');
+    for (let cxRib = 110; cxRib < 700; cxRib += 90) {
+      this.drawLine3D(ctx, cam, [cxRib, 140, ceilZ - 1], [cxRib, 420, ceilZ - 1], isOlaias ? 'rgba(234, 179, 8, 0.25)' : 'rgba(15, 23, 42, 0.45)', 2.0);
+    }
+    if (isOlaias) {
+      // Luminous backlit polychrome stained-glass diamond-grid ceiling canopy framed by yellow steel trusses (DSCF3572/3575.JPG)
+      const cCols = ['#dc2626', '#2563eb', '#eab308', '#f97316', '#16a34a', '#fef9c3'];
+      for (let gx = 0; gx < 8; gx += 1) {
+        const px0 = 90 + gx * 65;
+        const px1 = px0 + 62;
+        for (let gy = 0; gy < 2; gy += 1) {
+          const py0 = 152 + gy * 48;
+          const py1 = py0 + 44;
+          this.drawPoly3D(ctx, cam, [[px0, py0, ceilZ - 2], [px1, py0, ceilZ - 2], [px1, py1, ceilZ - 2], [px0, py1, ceilZ - 2]], cCols[(gx * 3 + gy * 2) % cCols.length], '#eab308', 1.4);
+        }
+      }
+      // Tomas Taveira's iconic glowing stained-glass "Whale / Canoe" sculptural pendant fixture (DSCF3570.JPG)
+      this.drawPoly3D(ctx, cam, [[320, 214, ceilZ - 20], [380, 206, ceilZ - 32], [440, 214, ceilZ - 20], [380, 224, ceilZ - 12]], '#facc15', '#78350f', 1.6);
+      this.drawPoly3D(ctx, cam, [[334, 214, ceilZ - 19], [362, 209, ceilZ - 27], [362, 220, ceilZ - 15]], '#dc2626');
+      this.drawPoly3D(ctx, cam, [[366, 209, ceilZ - 27], [398, 209, ceilZ - 27], [398, 220, ceilZ - 15], [366, 220, ceilZ - 15]], '#16a34a');
+      this.drawPoly3D(ctx, cam, [[402, 209, ceilZ - 26], [428, 214, ceilZ - 20], [402, 220, ceilZ - 15]], '#1d4ed8');
+      if (typeof ctx.createRadialGradient === 'function') {
+        const wPt = this.projectWorldPt(cam, 380, 214, ceilZ - 20);
+        if (wPt && wPt.cz > 20) {
+          const wr = clamp((58 * this.focal) / wPt.cz, 24, 120);
+          const wg = ctx.createRadialGradient(wPt.x, wPt.y, 4, wPt.x, wPt.y, wr);
+          wg.addColorStop(0, 'rgba(255, 244, 178, 0.42)');
+          wg.addColorStop(1, 'rgba(250, 204, 21, 0)');
+          ctx.fillStyle = wg;
+          ctx.beginPath();
+          ctx.arc(wPt.x, wPt.y, wr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else {
+      for (const lx of [180, 380, 580]) {
+        this.drawPoly3D(ctx, cam, [[lx - 55, 200, ceilZ - 2], [lx + 55, 200, ceilZ - 2], [lx + 55, 224, ceilZ - 2], [lx - 55, 224, ceilZ - 2]], '#f0f9ff', '#94a3b8', 1.0);
+        if (typeof ctx.createRadialGradient === 'function') {
+          const lp = this.projectWorldPt(cam, lx, 212, ceilZ - 2);
+          if (lp && lp.cz > 20) {
+            const lr = clamp((42 * this.focal) / lp.cz, 16, 90);
+            const lg = ctx.createRadialGradient(lp.x, lp.y, 2, lp.x, lp.y, lr);
+            lg.addColorStop(0, 'rgba(224, 242, 254, 0.34)');
+            lg.addColorStop(1, 'rgba(224, 242, 254, 0)');
+            ctx.fillStyle = lg;
+            ctx.beginPath();
+            ctx.arc(lp.x, lp.y, lr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
     }
 
-    // Underground tiled concourse floor + yellow safety curb + sunken track bed
-    this.drawPoly3D(ctx, cam, [[50, 140, 0], [710, 140, 0], [710, 286, 0], [50, 286, 0]], theme.platformFloor);
-    this.drawPoly3D(ctx, cam, [[50, 276, 0.3], [710, 276, 0.3], [710, 286, 0.3], [50, 286, 0.3]], '#facc15');
+    // Glossy perspective-tiled station floor (Olaias terracotta/slate/charcoal striped stone, DSCF3564/3569.JPG)
+    const tileW = 44;
+    const tileH = 36;
+    for (let ty = 140; ty < 276; ty += tileH) {
+      const ty2 = Math.min(276, ty + tileH);
+      for (let tx = 50; tx < 710; tx += tileW) {
+        const tx2 = Math.min(710, tx + tileW);
+        const ix = Math.floor((tx - 50) / tileW);
+        const iy = Math.floor((ty - 140) / tileH);
+        let floorCol = theme.platformFloor;
+        if (isOlaias) {
+          floorCol = ((ix + iy * 2) % 4 === 0) ? '#3b3532' : ((ix + iy) % 2 === 0) ? '#b86f46' : '#8c8a85';
+        } else {
+          floorCol = (ix + iy) % 2 === 0 ? theme.platformFloor : shadeColor(theme.platformFloor, 0.92);
+        }
+        this.drawPoly3D(ctx, cam, [[tx, ty, 0], [tx2, ty, 0], [tx2, ty2, 0], [tx, ty2, 0]], floorCol, isOlaias ? 'rgba(30,22,18,0.28)' : 'rgba(60,65,75,0.16)', 0.7);
+      }
+    }
+    // Soft overhead specular reflection pool across polished stone floor
+    if (typeof ctx.createRadialGradient === 'function') {
+      const fp = this.projectWorldPt(cam, 380, 206, 0.2);
+      if (fp && fp.cz > 18) {
+        const fr = clamp((140 * this.focal) / fp.cz, 42, 240);
+        ctx.save();
+        ctx.translate(fp.x, fp.y);
+        ctx.scale(1, 0.34);
+        const fg = ctx.createRadialGradient(0, 0, fr * 0.08, 0, 0, fr);
+        fg.addColorStop(0, isOlaias ? 'rgba(255, 224, 150, 0.24)' : 'rgba(224, 242, 254, 0.16)');
+        fg.addColorStop(1, 'rgba(255, 224, 150, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(0, 0, fr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    // Yellow tactile safety curb with ribbed tactile strips
+    this.drawPoly3D(ctx, cam, [[50, 276, 0.3], [710, 276, 0.3], [710, 286, 0.3], [50, 286, 0.3]], '#facc15', '#a16207', 0.8);
+    this.drawLine3D(ctx, cam, [50, 279, 0.45], [710, 279, 0.45], '#ca8a04', 1.0);
+    this.drawLine3D(ctx, cam, [50, 283, 0.45], [710, 283, 0.45], '#ca8a04', 1.0);
     this.drawPoly3D(ctx, cam, [[50, 286, -16], [710, 286, -16], [710, 420, -16], [50, 420, -16]], '#1e2430');
     this.drawLine3D(ctx, cam, [50, 322, -15], [710, 322, -15], '#94a3b8', 2.4);
     this.drawLine3D(ctx, cam, [50, 356, -15], [710, 356, -15], '#94a3b8', 2.4);
 
-    // North Concourse Wall (with station-specific Lisboa Azulejo art mural & Escalator Exit to Street!)
-    this.drawPoly3D(ctx, cam, [[50, 140, 0], [710, 140, 0], [710, 140, ceilZ], [50, 140, ceilZ]], theme.wallPrimary, theme.trim, 1.4);
+    // North Concourse Wall (with AO gradient, station-specific Lisboa Azulejo art mural & true 3D Escalator/Stair Alcove!)
+    drawAoWall([[50, 140, 0], [710, 140, 0], [710, 140, ceilZ], [50, 140, ceilZ]], theme.wallPrimary, 1.0, theme.trim, 1.4);
     this.drawPoly3D(ctx, cam, [[50, 140, 0], [710, 140, 0], [710, 140, 44], [50, 140, 44]], theme.tileAccent);
     // Continuous active Metro line color wayfinding frieze along North Concourse Wall
     this.drawPoly3D(ctx, cam, [[50, 140.4, 44], [710, 140.4, 44], [710, 140.4, 54], [50, 140.4, 54]], primaryLineColor);
@@ -697,10 +948,28 @@ class _Mixin {
       }
     }
 
-    // Ascending Escalator Alcove (clickable to return to street or city district plaza!)
-    const escPoly = this.drawPoly3D(ctx, cam, [[328, 141, 0], [432, 141, 0], [432, 141, 86], [328, 141, 86]], '#1e3a5f', '#fde047', 2);
+    // True 3D Recessed Escalator & Stairway Alcove (DSCF3567/3569.JPG) — clickable to return to street or city district plaza!
+    const escPoly = this.drawPoly3D(ctx, cam, [[328, 141, 0], [432, 141, 0], [432, 141, 90], [328, 141, 90]], isOlaias ? '#b45309' : '#0f172a', isOlaias ? '#65a30d' : '#fde047', 2.2);
     if (escPoly) this.lastHitTargets.push({ kind: 'metro-exit', poly: escPoly });
-    const escPt = this.projectWorldPt(cam, 380, 142, 92);
+    // Warm golden-amber backlit upper mezzanine glow (Olaias signature!) or cool station stairwell glow
+    this.drawPoly3D(ctx, cam, [[330, 141.2, 46], [430, 141.2, 46], [430, 141.2, 88], [330, 141.2, 88]], isOlaias ? '#f59e0b' : '#1e3a5f');
+    // Left half: stepped granite staircase with metallic handrails
+    for (let si = 0; si < 7; si += 1) {
+      const sz = si * 7.2;
+      this.drawPoly3D(ctx, cam, [[332, 141.3, sz], [374, 141.3, sz], [374, 141.3, sz + 4.8], [332, 141.3, sz + 4.8]], si % 2 === 0 ? '#78716c' : '#57534e');
+    }
+    this.drawLine3D(ctx, cam, [332, 141.5, 4], [332, 141.5, 58], isOlaias ? '#eab308' : '#cbd5e1', 1.8);
+    this.drawLine3D(ctx, cam, [374, 141.5, 4], [374, 141.5, 58], isOlaias ? '#eab308' : '#cbd5e1', 1.8);
+    // Right half: twin dark brushed-steel escalators rising into the lit mezzanine
+    this.drawPoly3D(ctx, cam, [[378, 141.3, 0], [428, 141.3, 0], [428, 141.3, 62], [378, 141.3, 62]], '#334155', '#cbd5e1', 1.1);
+    this.drawLine3D(ctx, cam, [378, 141.5, 2], [378, 141.5, 64], isOlaias ? '#fde047' : '#cbd5e1', 2.2);
+    this.drawLine3D(ctx, cam, [403, 141.5, 2], [403, 141.5, 64], isOlaias ? '#f59e0b' : '#cbd5e1', 2.4);
+    this.drawLine3D(ctx, cam, [428, 141.5, 2], [428, 141.5, 64], isOlaias ? '#fde047' : '#cbd5e1', 2.2);
+    if (isOlaias) {
+      // Signature lime-green structural truss beam across Olaias mezzanine opening (DSCF3567.JPG)
+      this.drawPoly3D(ctx, cam, [[322, 141.8, 86], [438, 141.8, 86], [438, 141.8, 94], [322, 141.8, 94]], '#65a30d', '#365314', 1.0);
+    }
+    const escPt = this.projectWorldPt(cam, 380, 142, isOlaias ? 100 : 94);
     if (escPt) {
       ctx.save();
       ctx.font = '700 10.5px "Segoe UI", sans-serif';
@@ -711,12 +980,101 @@ class _Mixin {
       ctx.stroke();
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
-      ctx.fillText(station.districtId ? 'EXIT TO DISTRICT PLAZA' : 'ESCALATOR TO STREET', escPt.x, escPt.y + 4);
+      ctx.fillText(station.districtId ? 'EXIT TO DISTRICT PLAZA' : 'SAIDA / ESCALATOR', escPt.x, escPt.y + 4);
       ctx.restore();
     }
 
-    // South Far Tunnel Wall across the tracks (with station-specific Azulejo murals, red diamond Lisbon Metro M signs & line color frieze!)
-    this.drawPoly3D(ctx, cam, [[710, 420, -16], [50, 420, -16], [50, 420, ceilZ], [710, 420, ceilZ]], shadeColor(theme.wallPrimary, 0.84));
+    // Illuminated vertical advertising mupi lightboxes against concourse wall (DSCF3567.JPG)
+    for (const mx of [62, 694]) {
+      this.drawBox3D(ctx, cam, mx - 5, 142, mx + 5, 148, 4, 48, {
+        front: '#fef3c7',
+        side: '#334155',
+        top: '#1e293b',
+        stroke: '#0f172a',
+        lineWidth: 1
+      });
+    }
+
+    // Monumental 3D Station Columns along concourse (clear of central escalator alcove 328..432)
+    for (const colX of [126, 268, 492, 634]) {
+      const colY = 212;
+      if (isOlaias) {
+        // Monumental riveted terracotta-red cylindrical columns with bolted flange rings, rivet dots, gold capitals & multicolored splayed struts (DSCF3564/3574.JPG)
+        const cw = 13;
+        this.drawBox3D(ctx, cam, colX - cw, colY - cw, colX + cw, colY + cw, 0, 126, {
+          front: '#9a3426',
+          back: '#7c281d',
+          side: '#852b20',
+          top: '#6e231a',
+          stroke: '#4a1711',
+          lineWidth: 1.0
+        });
+        // Gold collar capital ring near canopy ceiling
+        this.drawBox3D(ctx, cam, colX - cw - 1.5, colY - cw - 1.5, colX + cw + 1.5, colY + cw + 1.5, 126, 144, {
+          front: '#ca8a04',
+          back: '#a16207',
+          side: '#b45309',
+          top: '#fde047',
+          stroke: '#713f12',
+          lineWidth: 0.9
+        });
+        // Horizontal bolted flange rings & rivet boss dots
+        for (const fz of [22, 52, 82, 112]) {
+          this.drawBox3D(ctx, cam, colX - cw - 1.6, colY - cw - 1.6, colX + cw + 1.6, colY + cw + 1.6, fz, fz + 4.5, {
+            front: '#7c281d',
+            side: '#641e15',
+            top: '#a33b2a',
+            stroke: '#4a1711',
+            lineWidth: 0.7
+          });
+          for (const rxOff of [-8, 0, 8]) {
+            const rp = this.projectWorldPt(cam, colX + rxOff, colY - cw - 2, fz + 2.2);
+            if (rp && rp.cz > 20) {
+              ctx.fillStyle = '#4a1711';
+              ctx.beginPath();
+              ctx.arc(rp.x, rp.y, clamp((1.7 * this.focal) / rp.cz, 0.9, 3.0), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+        // Multicolored splayed steel struts fanning upward from column capital into polychrome ceiling canopy
+        this.drawLine3D(ctx, cam, [colX, colY, 134], [colX - 38, colY - 30, ceilZ - 2], '#dc2626', 3.4);
+        this.drawLine3D(ctx, cam, [colX, colY, 134], [colX + 38, colY - 30, ceilZ - 2], '#eab308', 3.4);
+        this.drawLine3D(ctx, cam, [colX, colY, 134], [colX - 30, colY + 34, ceilZ - 2], '#2563eb', 3.2);
+        this.drawLine3D(ctx, cam, [colX, colY, 134], [colX + 30, colY + 34, ceilZ - 2], '#16a34a', 3.2);
+      } else {
+        const pW = isSiza ? 9 : 7.5;
+        const pCol = isSiza ? '#ece6db' : isCalatrava ? '#f1f5f9' : shadeColor(theme.wallPrimary, 0.95);
+        this.drawBox3D(ctx, cam, colX - pW, colY - pW, colX + pW, colY + pW, 0, ceilZ, {
+          front: pCol,
+          back: shadeColor(pCol, 0.88),
+          side: shadeColor(pCol, 0.92),
+          top: pCol,
+          stroke: '#475569',
+          lineWidth: 0.9
+        });
+        this.drawBox3D(ctx, cam, colX - pW - 0.5, colY - pW - 0.5, colX + pW + 0.5, colY + pW + 0.5, 44, 54, {
+          front: primaryLineColor,
+          back: primaryLineColor,
+          side: primaryLineColor,
+          top: primaryLineColor
+        });
+      }
+    }
+
+    // Two Lisbon Metro brushed-steel & timber platform benches
+    for (const bx of [185, 575]) {
+      this.drawBox3D(ctx, cam, bx - 22, 232, bx + 22, 244, 0, 11, {
+        front: '#64748b',
+        side: '#475569',
+        top: isOlaias ? '#b45309' : '#94a3b8',
+        stroke: '#1e293b',
+        lineWidth: 0.9
+      });
+    }
+
+    // South Far Tunnel Wall across the tracks (with AO gradient, Azulejo murals, red diamond Lisbon Metro M signs & line color frieze!)
+    drawAoWall([[710, 420, -16], [50, 420, -16], [50, 420, ceilZ], [710, 420, ceilZ]], theme.wallPrimary, 0.84, null, 1.0);
     this.drawPoly3D(ctx, cam, [[710, 420, 32], [50, 420, 32], [50, 420, 56], [710, 420, 56]], primaryLineColor);
     if (secondaryLineColor) {
       this.drawPoly3D(ctx, cam, [[710, 419.6, 56], [50, 419.6, 56], [50, 419.6, 62], [710, 419.6, 62]], secondaryLineColor);
@@ -905,6 +1263,17 @@ class _Mixin {
     ];
     if (otherLine) {
       platformPois.push({ x: 658, y: 206, color: otherLine.color });
+    }
+
+    // Subtle underground atmospheric edge vignette
+    if (typeof ctx.createRadialGradient === 'function') {
+      const vw = this.viewWidth;
+      const vh = this.viewHeight;
+      const vig = ctx.createRadialGradient(vw * 0.5, vh * 0.48, Math.min(vw, vh) * 0.30, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.72);
+      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vig.addColorStop(1, isOlaias ? 'rgba(20, 10, 6, 0.28)' : 'rgba(8, 12, 24, 0.24)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, vw, vh);
     }
 
     const activeLineDisplay = activeLine?.name || station.lines[0] || 'Metropolitano de Lisboa';

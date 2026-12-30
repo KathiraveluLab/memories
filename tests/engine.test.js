@@ -3259,6 +3259,33 @@ test('Lisboa 3D realism overhaul: fog blending, directional sun shadows, outdoor
     assert.ok(stats.linearGrads >= 2, `Expected AO wall gradients inside ${ic.venue.id}, got ${stats.linearGrads}`);
     assert.ok(stats.radialGrads >= 1, `Expected lamp glow / vignette radial gradients inside ${ic.venue.id}`);
   }
+
+  // 5) Underground Metro 3D station interiors: Metro Olaias showcase, Baixa-Chiado, Oriente, Cais do Sodre
+  const metroCases = [
+    { stationId: 'metro-olaias', phase: 'platform', yaw: -Math.PI * 0.5, x: 380, y: 266 },
+    { stationId: 'metro-olaias', phase: 'platform', yaw: Math.PI * 0.5, x: 380, y: 196 },
+    { stationId: 'metro-olaias', phase: 'descending', yaw: -Math.PI * 0.5, x: 380, y: 240 },
+    { stationId: 'metro-baixa-chiado', phase: 'platform', yaw: -Math.PI * 0.5, x: 380, y: 266 },
+    { stationId: 'metro-baixa-chiado', phase: 'platform', yaw: Math.PI * 0.5, x: 380, y: 196 },
+    { stationId: 'metro-oriente', phase: 'platform', yaw: -Math.PI * 0.5, x: 380, y: 266 },
+    { stationId: 'metro-cais-sodre', phase: 'transferring', yaw: -Math.PI * 0.5, x: 380, y: 240 }
+  ];
+  for (const mc of metroCases) {
+    const { ctx, stats } = makeCtx();
+    const renderer = new LisboaCanvasRenderer({ width: 920, height: 560, getContext: () => ctx });
+    const eng = new MemoriesGameEngine();
+    const st = eng.getState();
+    st.viewMode = 'street3d';
+    st.mode = 'metro';
+    st.activeMetroStationId = mc.stationId;
+    st.metro.stationId = mc.stationId;
+    st.metro.phase = mc.phase;
+    st.player.x = mc.x;
+    st.player.y = mc.y;
+    st.cameraYaw = mc.yaw;
+    assert.doesNotThrow(() => renderer.render(st, null, 1.5), `Metro 3D render failed for ${mc.stationId} (${mc.phase})`);
+    assert.ok(stats.calls > 80, `Expected substantial draw calls for ${mc.stationId} (${mc.phase}), got ${stats.calls}`);
+  }
 });
 
 test('compliance check: no emojis, no license mentions, and no prohibited internal naming', () => {
