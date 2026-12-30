@@ -929,6 +929,28 @@ class _Mixin {
           ],
           waterMid
         );
+        // Brighter nearshore Tagus band & gentle drifting wave glints right beside Passeio das Tagides boardwalk
+        this.drawPoly3D(
+          ctx,
+          cam,
+          [
+            [EAST_TAGUS_SHORE_X, -1200, 0.04],
+            [EAST_TAGUS_SHORE_X + 260, -1200, 0.04],
+            [EAST_TAGUS_SHORE_X + 260, WATERFRONT_Y + 100, 0.04],
+            [EAST_TAGUS_SHORE_X, WATERFRONT_Y + 100, 0.04]
+          ],
+          waterNear
+        );
+        const eastWaveShift = (animTime * 22) % 90;
+        const eastWaveCol = isEvening ? 'rgba(186, 230, 253, 0.22)' : 'rgba(224, 242, 254, 0.34)';
+        for (let wy = -600; wy <= 940; wy += 76) {
+          for (let wxOff = 24; wxOff <= 380; wxOff += 88) {
+            const gx = EAST_TAGUS_SHORE_X + wxOff + ((wy * 17) % 28);
+            const gy = wy + eastWaveShift * 0.35;
+            if (Math.hypot(gx - cam.camX, gy - cam.camY) > 1550) continue;
+            this.drawLine3D(ctx, cam, [gx, gy, 0.08], [gx + 34, gy + 8, 0.08], eastWaveCol, 1.5);
+          }
+        }
       }
 
       // Animated Tagus River wave crests, foam glints & golden sunlight reflection path
@@ -2538,6 +2560,36 @@ class _Mixin {
           continue;
         }
 
+        if (wx >= EAST_TAGUS_SHORE_X && wy >= -2800) {
+          if (prevWx < EAST_TAGUS_SHORE_X && rdx > 0.0001) {
+            const tEdge = clamp((EAST_TAGUS_SHORE_X - prevWx) / (wx - prevWx), 0, 1);
+            const edgeCz = prevCz + (nextCz - prevCz) * tEdge;
+            const edgeWy = prevWy + (wy - prevWy) * tEdge;
+            const edgeSy = horizonY - ((0 - camZ) * focal) / edgeCz;
+            if (edgeSy < topRow) {
+              const yStart = Math.max(0, Math.ceil(edgeSy));
+              const yEnd = Math.min(h - 1, topRow - 1);
+              const span = Math.max(0.001, prevSy - edgeSy);
+              for (let py = yStart; py <= yEnd; py += 1) {
+                const frac = clamp((prevSy - py) / span, 0, 1);
+                const pCz = prevCz + (edgeCz - prevCz) * frac;
+                const pWx = prevWx + (EAST_TAGUS_SHORE_X - 0.5 - prevWx) * frac;
+                const pWy = prevWy + (edgeWy - prevWy) * frac;
+                u32[py * w + sx] = sampleCalcadaPixel(pWx, pWy, pCz, 1.0);
+              }
+              topRow = yStart;
+            }
+          }
+          if (rdx >= 0) break;
+          prevCz = nextCz;
+          prevWx = wx;
+          prevWy = wy;
+          prevGz = 0;
+          prevSy = horizonY - ((0 - camZ) * focal) / nextCz;
+          cz = nextCz;
+          continue;
+        }
+
         const gz = getTerrainElevation(wx, wy);
         const sy = horizonY - ((gz - camZ) * focal) / nextCz;
         if (sy < topRow) {
@@ -2551,7 +2603,9 @@ class _Mixin {
             const pCz = prevCz + (nextCz - prevCz) * frac;
             const pWx = prevWx + (wx - prevWx) * frac;
             const pWy = prevWy + (wy - prevWy) * frac;
-            u32[py * w + sx] = sampleCalcadaPixel(pWx, pWy, pCz, slopeShade);
+            if (pWx < EAST_TAGUS_SHORE_X || pWy < -2800) {
+              u32[py * w + sx] = sampleCalcadaPixel(pWx, pWy, pCz, slopeShade);
+            }
           }
           topRow = yStart;
         }
