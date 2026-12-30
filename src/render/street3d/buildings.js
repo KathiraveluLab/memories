@@ -1721,6 +1721,14 @@ class _Mixin {
     const cx = (x0 + x1) * 0.5;
     const cy = (y0 + y1) * 0.5;
     const gz = getTerrainElevation(cx, spot.doorSide === 'north' ? cy : y1);
+    const minSpotZ = Math.min(
+      getTerrainElevation(x0, y0),
+      getTerrainElevation(x1, y0),
+      getTerrainElevation(x0, y1),
+      getTerrainElevation(x1, y1),
+      getTerrainElevation(cx, y0),
+      getTerrainElevation(cx, y1)
+    );
     const streetGz = getTerrainElevation(cx, spot.doorSide === 'north' ? y0 - 70 : y1 + 70);
     const accent = spot.accentColor || '#1b4d89';
     const hitMeta = { kind: 'city-district-spot', spotId: spot.id, spot };
@@ -1728,18 +1736,19 @@ class _Mixin {
 
     const drawRectBox = (bx0, by0, bx1, by1, z0, z1, frontCol, sideCol, roofCol, strokeCol) => {
       // Exact back-face culled solid architectural prism (never renders interior walls over front faces!)
+      const groundedZ0 = Math.abs(z0 - gz) < 1.5 ? Math.min(z0, minSpotZ - 1.5) : z0;
       const faces = [];
       if (cam.camY > by1) {
-        faces.push({ pts: [[bx0, by1, z0], [bx1, by1, z0], [bx1, by1, z1], [bx0, by1, z1]], col: frontCol, shade: 1.0, hit: true });
+        faces.push({ pts: [[bx0, by1, groundedZ0], [bx1, by1, groundedZ0], [bx1, by1, z1], [bx0, by1, z1]], col: frontCol, shade: 1.0, hit: true });
       }
       if (cam.camY < by0) {
-        faces.push({ pts: [[bx1, by0, z0], [bx0, by0, z0], [bx0, by0, z1], [bx1, by0, z1]], col: sideCol, shade: 0.85, hit: true });
+        faces.push({ pts: [[bx1, by0, groundedZ0], [bx0, by0, groundedZ0], [bx0, by0, z1], [bx1, by0, z1]], col: sideCol, shade: 0.85, hit: true });
       }
       if (cam.camX < bx0) {
-        faces.push({ pts: [[bx0, by0, z0], [bx0, by1, z0], [bx0, by1, z1], [bx0, by0, z1]], col: sideCol, shade: 0.92, hit: true });
+        faces.push({ pts: [[bx0, by0, groundedZ0], [bx0, by1, groundedZ0], [bx0, by1, z1], [bx0, by0, z1]], col: sideCol, shade: 0.92, hit: true });
       }
       if (cam.camX > bx1) {
-        faces.push({ pts: [[bx1, by1, z0], [bx1, by0, z0], [bx1, by0, z1], [bx1, by1, z1]], col: sideCol, shade: 0.82, hit: true });
+        faces.push({ pts: [[bx1, by1, groundedZ0], [bx1, by0, groundedZ0], [bx1, by0, z1], [bx1, by1, z1]], col: sideCol, shade: 0.82, hit: true });
       }
       if (cam.camZ > z1) {
         faces.push({ pts: [[bx0, by0, z1], [bx1, by0, z1], [bx1, by1, z1], [bx0, by1, z1]], col: roofCol, shade: 0.96, hit: false });
@@ -1904,27 +1913,48 @@ class _Mixin {
         }
       } else if (style === 'ist-alameda-campus') {
         // Elaborate Multi-Building Instituto Superior Tecnico (Alameda Campus, Porfirio Pardal Monteiro 1936):
-        // Monumental terraced hillside retaining wall + 5-step grand stone staircase rising steeply from Alameda valley & Fonte Luminosa!
-        const baseWallZ = Math.min(gz - 6, streetGz - 10, getTerrainElevation(cx, y1 + 24) - 4);
-        drawRectBox(x0 - 10, y0 - 4, x1 + 10, y1 + 6, baseWallZ, gz + 18, '#d6cfc2', '#bfb6a6', '#3f7d52', '#475569');
-        for (let step = 0; step < 5; step += 1) {
-          const t0 = step / 5;
-          const t1 = (step + 1) / 5;
-          const sz0 = baseWallZ + (gz + 18 - baseWallZ) * t0;
-          const sz1 = baseWallZ + (gz + 18 - baseWallZ) * t1;
-          const sy0 = y0 - 26 + step * 6;
-          drawRectBox(cx - 28, sy0, cx + 28, sy0 + 8, sz0, sz1, '#f1ece2', '#d6cfc2', '#faf7f0', '#64748b');
+        // Monumental terraced hillside retaining wall + solid grounded 5-step grand stone staircases on north and south flanks
+        const northGroundZ = getTerrainElevation(cx, y0 - 28);
+        const southGroundZ = getTerrainElevation(cx, y1 + 30);
+        const baseWallZ = Math.min(minSpotZ - 2, streetGz - 2, northGroundZ - 2, southGroundZ - 2);
+        const terraceZ = gz + 18;
+        drawRectBox(x0 - 10, y0 - 4, x1 + 10, y1 + 6, baseWallZ, terraceZ, '#d6cfc2', '#bfb6a6', '#3f7d52', '#475569');
+        const drawGrandStairFlank = (isNorth) => {
+          const syStart = isNorth ? y0 - 28 : y1 + 6;
+          const syEnd = isNorth ? y0 - 4 : y1 + 30;
+          const groundZ = isNorth ? northGroundZ : southGroundZ;
+          const farLeft = cam.camX >= cx;
+          const drawCheek = (cx0, cx1) => {
+            drawRectBox(cx0, syStart, cx1, syEnd, baseWallZ, terraceZ + 2, '#d8d0c2', '#c2b8a8', '#ebe5d9', '#64748b');
+          };
+          drawCheek(farLeft ? cx - 32 : cx + 28, farLeft ? cx - 28 : cx + 32);
+          for (let step = 4; step >= 0; step -= 1) {
+            const t1 = (step + 1) / 5;
+            const sz1 = groundZ + (terraceZ - groundZ) * t1;
+            const sy0 = isNorth ? y0 - 28 + step * 4.8 : y1 + 6 + (4 - step) * 4.8;
+            const sy1 = sy0 + 4.8;
+            const localGroundZ = getTerrainElevation(cx, isNorth ? sy0 : sy1) - 1.5;
+            const sz0 = Math.min(baseWallZ, localGroundZ);
+            drawRectBox(cx - 28, sy0, cx + 28, sy1, sz0, sz1, '#f1ece2', '#d6cfc2', '#faf7f0', '#64748b');
+          }
+          drawCheek(farLeft ? cx + 28 : cx - 32, farLeft ? cx + 32 : cx - 28);
+        };
+        if (cam.camY < y0) {
+          drawGrandStairFlank(true);
+        }
+        if (cam.camY > y1) {
+          drawGrandStairFlank(false);
         }
         // Pavilhao Central (crisp modernist white limestone with rhythmic horizontal ribbon windows)
-        drawRectBox(cx - 48, y0 + 14, cx + 48, y0 + 96, gz + 18, gz + 108, '#f8fafc', '#e2e8f0', '#1d4ed8', highlighted ? '#facc15' : '#334155');
+        drawRectBox(cx - 48, y0 + 14, cx + 48, y0 + 96, terraceZ, gz + 108, '#f8fafc', '#e2e8f0', '#1d4ed8', highlighted ? '#facc15' : '#334155');
         if (cam.camY > y0 + 94) {
           for (const rz of [gz + 42, gz + 70]) {
             this.drawPoly3D(ctx, cam, [[cx - 42, y0 + 96.6, rz], [cx + 42, y0 + 96.6, rz], [cx + 42, y0 + 96.6, rz + 14], [cx - 42, y0 + 96.6, rz + 14]], isEvening ? '#fde68a' : '#1e293b', '#64748b', 1.0);
           }
         }
         // Flanking Twin 12-story Torre Norte & Torre Sul jet-black mirrored curtain-wall glass towers + white mullions + cobalt 100/IST banner!
-        drawRectBox(x0 + 2, y0 + 68, x0 + 46, y1, gz + 18, gz + 168, '#0d1524', '#162033', '#0f172a', '#334155');
-        drawRectBox(x1 - 46, y0 + 68, x1 - 2, y1, gz + 18, gz + 168, '#0d1524', '#162033', '#0f172a', '#334155');
+        drawRectBox(x0 + 2, y0 + 68, x0 + 46, y1, terraceZ, gz + 168, '#0d1524', '#162033', '#0f172a', '#334155');
+        drawRectBox(x1 - 46, y0 + 68, x1 - 2, y1, terraceZ, gz + 168, '#0d1524', '#162033', '#0f172a', '#334155');
         if (cam.camY > y1 - 2) {
           for (const [tx0, tx1] of [[x0 + 2, x0 + 46], [x1 - 46, x1 - 2]]) {
             for (let mz = gz + 38; mz < gz + 166; mz += 18) {
@@ -1932,7 +1962,7 @@ class _Mixin {
             }
             for (let f = 1; f < 4; f += 1) {
               const mx = tx0 + ((tx1 - tx0) * f) / 4;
-              this.drawLine3D(ctx, cam, [mx, y1 + 0.6, gz + 18], [mx, y1 + 0.6, gz + 168], 'rgba(226, 232, 240, 0.45)', 0.9);
+              this.drawLine3D(ctx, cam, [mx, y1 + 0.6, terraceZ], [mx, y1 + 0.6, gz + 168], 'rgba(226, 232, 240, 0.45)', 0.9);
             }
           }
           // Bold vertical cobalt-blue 100 / IST centennial banner on Torre Norte front face
@@ -1950,32 +1980,34 @@ class _Mixin {
           }
         }
         // Civil & Mecanica Side Academic Wings (crisp white modernist limestone with dark horizontal ribbon windows)
-        drawRectBox(x0 + 4, y0 + 12, x0 + 52, y0 + 62, gz + 18, gz + 82, '#f8fafc', '#e2e8f0', '#b84a32', '#475569');
-        drawRectBox(x1 - 52, y0 + 12, x1 - 4, y0 + 62, gz + 18, gz + 82, '#f8fafc', '#e2e8f0', '#b84a32', '#475569');
-        // 4 Art Deco emerald-green vertical lantern pylons mounted on white limestone piers along esplanade
-        for (const pxOff of [-68, -28, 28, 68]) {
-          const lx = cx + pxOff;
-          const ly = y1 + 5;
-          drawRectBox(lx - 4, ly - 4, lx + 4, ly + 4, gz, gz + 18, '#f1f5f9', '#cbd5e1', '#e2e8f0', '#64748b');
-          drawRectBox(lx - 2.6, ly - 2.6, lx + 2.6, ly + 2.6, gz + 18, gz + 34, isEvening ? '#4ade80' : '#15803d', '#14532d', '#166534', '#052e16');
-        }
-        // Tuna Universitaria students in black traje academico capes gathered on the campus esplanade
-        for (let si = 0; si < 5; si += 1) {
-          const sp = this.projectWorldPt(cam, cx - 26 + si * 13, y1 + 16, gz + 12);
-          if (sp && sp.cz > 24 && sp.cz < 580) {
-            const ss = clamp(this.focal / sp.cz, 0.3, 1.3);
-            ctx.fillStyle = '#0f172a';
-            ctx.beginPath();
-            ctx.moveTo(sp.x - 4 * ss, sp.y + 9 * ss);
-            ctx.lineTo(sp.x - 2.5 * ss, sp.y - 3 * ss);
-            ctx.lineTo(sp.x + 2.5 * ss, sp.y - 3 * ss);
-            ctx.lineTo(sp.x + 4 * ss, sp.y + 9 * ss);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = '#e7c09c';
-            ctx.beginPath();
-            ctx.arc(sp.x, sp.y - 5.2 * ss, 2.2 * ss, 0, Math.PI * 2);
-            ctx.fill();
+        drawRectBox(x0 + 4, y0 + 12, x0 + 52, y0 + 62, terraceZ, gz + 82, '#f8fafc', '#e2e8f0', '#b84a32', '#475569');
+        drawRectBox(x1 - 52, y0 + 12, x1 - 4, y0 + 62, terraceZ, gz + 82, '#f8fafc', '#e2e8f0', '#b84a32', '#475569');
+        // 4 Art Deco emerald-green vertical lantern pylons mounted flush on top of the south terrace parapet, flanking the grand staircase
+        if (cam.camY > y1 - 4) {
+          for (const pxOff of [-74, -36, 36, 74]) {
+            const lx = cx + pxOff;
+            const ly = y1 + 2;
+            drawRectBox(lx - 4, ly - 4, lx + 4, ly + 4, terraceZ, terraceZ + 14, '#f1f5f9', '#cbd5e1', '#e2e8f0', '#64748b');
+            drawRectBox(lx - 2.6, ly - 2.6, lx + 2.6, ly + 2.6, terraceZ + 14, terraceZ + 28, isEvening ? '#4ade80' : '#15803d', '#14532d', '#166534', '#052e16');
+          }
+          // Tuna Universitaria students in black traje academico capes standing firmly on top of the terrace esplanade
+          for (let si = 0; si < 5; si += 1) {
+            const sp = this.projectWorldPt(cam, cx - 26 + si * 13, y1 - 4, terraceZ + 9);
+            if (sp && sp.cz > 24 && sp.cz < 580) {
+              const ss = clamp(this.focal / sp.cz, 0.3, 1.3);
+              ctx.fillStyle = '#0f172a';
+              ctx.beginPath();
+              ctx.moveTo(sp.x - 4 * ss, sp.y + 9 * ss);
+              ctx.lineTo(sp.x - 2.5 * ss, sp.y - 3 * ss);
+              ctx.lineTo(sp.x + 2.5 * ss, sp.y - 3 * ss);
+              ctx.lineTo(sp.x + 4 * ss, sp.y + 9 * ss);
+              ctx.closePath();
+              ctx.fill();
+              ctx.fillStyle = '#e7c09c';
+              ctx.beginPath();
+              ctx.arc(sp.x, sp.y - 5.2 * ss, 2.2 * ss, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
         }
       } else if (style === 'colombo-complex') {

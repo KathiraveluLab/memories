@@ -1178,19 +1178,39 @@ class _Mixin {
     if (cam.camX >= 2700 && cam.camY >= -700) {
       for (const st of EXPO98_PARK_STRUCTURES) {
         if (st.type !== 'water-garden') continue;
-        const gz = getTerrainElevation(st.x + st.w * 0.5, st.y + st.h * 0.5) + 0.35;
-        // Limestone rim border
+        const zNW = getTerrainElevation(st.x, st.y) + 0.35;
+        const zNE = getTerrainElevation(st.x + st.w, st.y) + 0.35;
+        const zSE = getTerrainElevation(st.x + st.w, st.y + st.h) + 0.35;
+        const zSW = getTerrainElevation(st.x, st.y + st.h) + 0.35;
+        const zAt = (wx, wy) => {
+          const tx = clamp((wx - st.x) / st.w, 0, 1);
+          const ty = clamp((wy - st.y) / st.h, 0, 1);
+          const zTop = zNW + (zNE - zNW) * tx;
+          const zBot = zSW + (zSE - zSW) * tx;
+          return zTop + (zBot - zTop) * ty;
+        };
+        // Terrain-conforming limestone rim border
         this.drawPoly3D(
           ctx, cam,
-          [[st.x - 4, st.y - 4, gz], [st.x + st.w + 4, st.y - 4, gz], [st.x + st.w + 4, st.y + st.h + 4, gz], [st.x - 4, st.y + st.h + 4, gz]],
+          [
+            [st.x - 4, st.y - 4, zAt(st.x, st.y)],
+            [st.x + st.w + 4, st.y - 4, zAt(st.x + st.w, st.y)],
+            [st.x + st.w + 4, st.y + st.h + 4, zAt(st.x + st.w, st.y + st.h)],
+            [st.x - 4, st.y + st.h + 4, zAt(st.x, st.y + st.h)]
+          ],
           isEvening ? '#475569' : '#d6cfc2',
           '#64748b',
           1
         );
-        // Shimmering turquoise reflecting basin
+        // Terrain-conforming shimmering turquoise reflecting basin
         this.drawPoly3D(
           ctx, cam,
-          [[st.x, st.y, gz + 0.2], [st.x + st.w, st.y, gz + 0.2], [st.x + st.w, st.y + st.h, gz + 0.2], [st.x, st.y + st.h, gz + 0.2]],
+          [
+            [st.x, st.y, zAt(st.x, st.y) + 0.2],
+            [st.x + st.w, st.y, zAt(st.x + st.w, st.y) + 0.2],
+            [st.x + st.w, st.y + st.h, zAt(st.x + st.w, st.y + st.h) + 0.2],
+            [st.x, st.y + st.h, zAt(st.x, st.y + st.h) + 0.2]
+          ],
           isEvening ? '#0e3a5c' : '#0ea5e9',
           '#7dd3fc',
           1.2
@@ -1198,14 +1218,19 @@ class _Mixin {
         // Stepped hydraulic cascade channels & sparkling foam ripples
         for (let cy = st.y + 24; cy < st.y + st.h - 14; cy += 36) {
           const shift = Math.sin(animTime * 3.2 + cy * 0.08) * 6;
-          this.drawLine3D(ctx, cam, [st.x + 8, cy, gz + 0.4], [st.x + st.w - 8, cy, gz + 0.4], 'rgba(224, 242, 254, 0.72)', 2.0);
-          this.drawLine3D(ctx, cam, [st.x + 18 + shift, cy + 10, gz + 0.45], [st.x + st.w - 18 + shift, cy + 10, gz + 0.45], 'rgba(255, 255, 255, 0.55)', 1.2);
+          this.drawLine3D(ctx, cam, [st.x + 8, cy, zAt(st.x + 8, cy) + 0.4], [st.x + st.w - 8, cy, zAt(st.x + st.w - 8, cy) + 0.4], 'rgba(224, 242, 254, 0.72)', 2.0);
+          this.drawLine3D(ctx, cam, [st.x + 18 + shift, cy + 10, zAt(st.x + 18 + shift, cy + 10) + 0.45], [st.x + st.w - 18 + shift, cy + 10, zAt(st.x + st.w - 18 + shift, cy + 10) + 0.45], 'rgba(255, 255, 255, 0.55)', 1.2);
         }
         // Wooden Expo '98 boardwalk bridges crossing Jardins da Agua
         for (const by of [st.y + 52, st.y + 148]) {
           this.drawPoly3D(
             ctx, cam,
-            [[st.x - 4, by - 9, gz + 1.2], [st.x + st.w + 4, by - 9, gz + 1.2], [st.x + st.w + 4, by + 9, gz + 1.2], [st.x - 4, by + 9, gz + 1.2]],
+            [
+              [st.x - 4, by - 9, zAt(st.x, by - 9) + 1.2],
+              [st.x + st.w + 4, by - 9, zAt(st.x + st.w, by - 9) + 1.2],
+              [st.x + st.w + 4, by + 9, zAt(st.x + st.w, by + 9) + 1.2],
+              [st.x - 4, by + 9, zAt(st.x, by + 9) + 1.2]
+            ],
             isEvening ? '#6b4f35' : '#b5835a',
             '#78350f',
             1
@@ -1216,25 +1241,40 @@ class _Mixin {
       // Passeio das Tagides wooden boardwalk pier, pale concrete seating blocks, white 4-rail guardrail & overhead Telecabine Lisboa!
       const pierX0 = EAST_TAGUS_SHORE_X - 44;
       const pierX1 = EAST_TAGUS_SHORE_X;
-      const pierZ = getTerrainElevation(pierX0, 180) + 0.5;
-      // Weathered wooden boardwalk plank deck along eastern Tagus edge
-      this.drawPoly3D(ctx, cam, [[pierX0, -620, pierZ], [pierX1, -620, pierZ], [pierX1, 960, pierZ], [pierX0, 960, pierZ]], isEvening ? '#4b4137' : '#7c6c5b', '#473c32', 1.2);
-      for (let px = pierX0 + 8; px < pierX1; px += 9) {
-        this.drawLine3D(ctx, cam, [px, -620, pierZ + 0.15], [px, 960, pierZ + 0.15], isEvening ? 'rgba(30, 26, 22, 0.5)' : 'rgba(68, 56, 44, 0.48)', 0.9);
+      const pierSegZ = (py) => getTerrainElevation(pierX0, py) + 0.45;
+      // Terrain-conforming wooden boardwalk segments (prevents burying north slope or floating south end)
+      for (let sy = -620; sy < 960; sy += 120) {
+        const sy2 = Math.min(960, sy + 120);
+        const z0 = pierSegZ(sy);
+        const z1 = pierSegZ(sy2);
+        this.drawPoly3D(ctx, cam, [[pierX0, sy, z0], [pierX1, sy, z0], [pierX1, sy2, z1], [pierX0, sy2, z1]], isEvening ? '#4b4137' : '#7c6c5b', '#473c32', 1.1);
+        for (let px = pierX0 + 8; px < pierX1; px += 9) {
+          this.drawLine3D(ctx, cam, [px, sy, z0 + 0.15], [px, sy2, z1 + 0.15], isEvening ? 'rgba(30, 26, 22, 0.5)' : 'rgba(68, 56, 44, 0.48)', 0.9);
+        }
+        for (const rz of [6, 11, 16, 21.5]) {
+          this.drawLine3D(ctx, cam, [pierX1 - 1, sy, z0 + rz], [pierX1 - 1, sy2, z1 + rz], isEvening ? '#cbd5e1' : '#f8fafc', rz > 20 ? 2.2 : 1.3);
+        }
       }
-      // Pale concrete seawall seating blocks & glossy white tubular 4-rail waterfront guardrail
+      // Solid grounded pale concrete seawall seating blocks & glossy white guardrail stanchions
       for (let by = -560; by <= 880; by += 180) {
-        this.drawPoly3D(ctx, cam, [[pierX0 - 12, by, pierZ], [pierX0 - 2, by, pierZ], [pierX0 - 2, by + 58, pierZ], [pierX0 - 12, by + 58, pierZ]], isEvening ? '#64748b' : '#cbd5e1', '#475569', 1.0);
-        this.drawLine3D(ctx, cam, [pierX1 - 1, by, pierZ], [pierX1 - 1, by, pierZ + 22], '#f8fafc', 2.0);
+        const bz0 = pierSegZ(by);
+        const bz1 = pierSegZ(by + 58);
+        const topZ0 = bz0 + 8;
+        const topZ1 = bz1 + 8;
+        this.drawPoly3D(ctx, cam, [[pierX0 - 12, by, topZ0], [pierX0 - 2, by, topZ0], [pierX0 - 2, by + 58, topZ1], [pierX0 - 12, by + 58, topZ1]], isEvening ? '#94a3b8' : '#e2e8f0', '#475569', 1.0);
+        this.drawPoly3D(ctx, cam, [[pierX0 - 12, by, bz0], [pierX0 - 12, by + 58, bz1], [pierX0 - 12, by + 58, topZ1], [pierX0 - 12, by, topZ0]], isEvening ? '#64748b' : '#cbd5e1', '#475569', 0.9);
+        this.drawPoly3D(ctx, cam, [[pierX0 - 2, by, bz0], [pierX0 - 2, by + 58, bz1], [pierX0 - 2, by + 58, topZ1], [pierX0 - 2, by, topZ0]], isEvening ? '#64748b' : '#cbd5e1', '#475569', 0.9);
+        this.drawPoly3D(ctx, cam, [[pierX0 - 12, by + 58, bz1], [pierX0 - 2, by + 58, bz1], [pierX0 - 2, by + 58, topZ1], [pierX0 - 12, by + 58, topZ1]], isEvening ? '#475569' : '#b8c3d0', '#475569', 0.9);
+        this.drawPoly3D(ctx, cam, [[pierX0 - 12, by, bz0], [pierX0 - 2, by, bz0], [pierX0 - 2, by, topZ0], [pierX0 - 12, by, topZ0]], isEvening ? '#475569' : '#b8c3d0', '#475569', 0.9);
+        this.drawLine3D(ctx, cam, [pierX1 - 1, by, bz0], [pierX1 - 1, by, bz0 + 22], '#f8fafc', 2.0);
       }
-      for (const rz of [6, 11, 16, 21.5]) {
-        this.drawLine3D(ctx, cam, [pierX1 - 1, -620, pierZ + rz], [pierX1 - 1, 960, pierZ + rz], isEvening ? '#cbd5e1' : '#f8fafc', rz > 20 ? 2.2 : 1.3);
-      }
-      // Overhead Telecabine Lisboa: 3 white steel pylons, twin cables & 3 gliding blue-and-white glass gondolas
+      // Overhead Telecabine Lisboa: 3 terrain-grounded white steel pylons, twin cables & 3 gliding blue-and-white glass gondolas
       const cabX = EAST_TAGUS_SHORE_X - 18;
-      const cableZ = pierZ + 115;
+      const cableBaseZ = getTerrainElevation(cabX, 180) + 0.45;
+      const cableZ = cableBaseZ + 115;
       for (const py of [-480, 180, 820]) {
-        this.drawLine3D(ctx, cam, [cabX, py, pierZ], [cabX, py, cableZ + 10], '#f8fafc', 4.0);
+        const pyZ = getTerrainElevation(cabX, py);
+        this.drawLine3D(ctx, cam, [cabX, py, pyZ], [cabX, py, cableZ + 10], '#f8fafc', 4.0);
         this.drawLine3D(ctx, cam, [cabX - 14, py, cableZ + 6], [cabX + 14, py, cableZ + 6], '#e2e8f0', 3.0);
       }
       this.drawLine3D(ctx, cam, [cabX - 8, -620, cableZ], [cabX - 8, 960, cableZ], '#334155', 1.5);
@@ -1432,13 +1472,14 @@ class _Mixin {
     }
 
     // Vertical stone seawall face dropping down to Tagus water & cast-iron mooring bollards along WATERFRONT_Y (Belem to Parque das Nacoes)
+    const seawallMaxX = Math.min(WORLD_MAX_X, EAST_TAGUS_SHORE_X);
     this.drawPoly3D(
       ctx,
       cam,
       [
         [WORLD_MIN_X, WATERFRONT_Y, -8],
-        [WORLD_MAX_X, WATERFRONT_Y, -8],
-        [WORLD_MAX_X, WATERFRONT_Y, 3],
+        [seawallMaxX, WATERFRONT_Y, -8],
+        [seawallMaxX, WATERFRONT_Y, 3],
         [WORLD_MIN_X, WATERFRONT_Y, 3]
       ],
       isEvening ? '#475569' : '#b8afa0',
@@ -1446,7 +1487,7 @@ class _Mixin {
       1
     );
     const minBX = Math.max(WORLD_MIN_X + 80, Math.floor((cam.camX - 580) / 90) * 90);
-    const maxBX = Math.min(WORLD_MAX_X - 80, Math.ceil((cam.camX + 580) / 90) * 90);
+    const maxBX = Math.min(seawallMaxX - 80, Math.ceil((cam.camX + 580) / 90) * 90);
     if (Math.abs(WATERFRONT_Y - cam.camY) < 680) {
       for (let bx = minBX; bx <= maxBX; bx += 90) {
         if (bx >= FERRY_TERMINAL.x - 16 && bx <= FERRY_TERMINAL.x + FERRY_TERMINAL.w + 16) continue;
@@ -2418,14 +2459,18 @@ class _Mixin {
             );
           const onVertCurb =
             inVertRoad && !inHorizRoad && (
+              (wx >= -4402 && wx <= -4399) || (wx >= -4321 && wx <= -4318) ||
+              (wx >= -3102 && wx <= -3099) || (wx >= -3021 && wx <= -3018) ||
               (wx >= -2302 && wx <= -2299) || (wx >= -2221 && wx <= -2218) ||
+              (wx >= -1502 && wx <= -1499) || (wx >= -1421 && wx <= -1418) ||
               (wx >= -602 && wx <= -599) || (wx >= -521 && wx <= -518) ||
               (wx >= 475 && wx <= 478) || (wx >= 547 && wx <= 550) ||
               (wx >= 892 && wx <= 895) || (wx >= 975 && wx <= 978) ||
               (wx >= 1344 && wx <= 1347) || (wx >= 1419 && wx <= 1422) ||
               (wx >= 1685 && wx <= 1688) || (wx >= 1795 && wx <= 1798) ||
               (wx >= 3318 && wx <= 3321) || (wx >= 3399 && wx <= 3402) ||
-              (wx >= 4110 && wx <= 4113) || (wx >= 4192 && wx <= 4195)
+              (wx >= 4310 && wx <= 4313) || (wx >= 4392 && wx <= 4395) ||
+              (wx >= 5470 && wx <= 5473) || (wx >= 5552 && wx <= 5555)
             );
           if (onHorizCurb || onVertCurb) {
             const joint = (((wx + wy) % 24) + 24) % 24 < 1.3;
@@ -2455,7 +2500,9 @@ class _Mixin {
                 (wx >= 885 && wx <= 932 && ((wx - 885) % 11) < 6) ||
                 (wx >= 1361 && wx <= 1404 && ((wx - 1361) % 11) < 6) ||
                 (wx >= 1705 && wx <= 1748 && ((wx - 1705) % 11) < 6) ||
-                (wx >= 3338 && wx <= 3382 && ((wx - 3338) % 11) < 6)
+                (wx >= 3338 && wx <= 3382 && ((wx - 3338) % 11) < 6) ||
+                (wx >= 4328 && wx <= 4378 && ((wx - 4328) % 11) < 6) ||
+                (wx >= 5488 && wx <= 5538 && ((wx - 5488) % 11) < 6)
               ) {
                 r = (r * 0.34 + 244 * 0.66) | 0;
                 g = (g * 0.34 + 240 * 0.66) | 0;
