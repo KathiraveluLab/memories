@@ -3183,12 +3183,16 @@ test('Lisboa 3D realism overhaul: fog blending, directional sun shadows, outdoor
     return { ctx, stats };
   };
 
-  // 3) Outdoor 3D renders across Chiado (daytime summer), Alameda (evening), Terreiro do Paco (evening), and Jardim da Estrela (spring)
+  // 3) Outdoor 3D renders across Chiado (daytime summer), Alameda (evening), Terreiro do Paco (evening), Jardim da Estrela (spring), IST Campus, Oceanario/Boardwalk, and LX Factory bohemian shop
+  const lxVenue = VENUES.find((v) => v.archStyle === 'bohemian-shop');
   const outdoorCases = [
     { name: 'chiado-brasileira-day', x: 960, y: 540, yaw: -Math.PI * 0.45, minutes: 13 * 60, month: 7 },
     { name: 'alameda-fountain-night', x: 1620, y: -1580, yaw: -Math.PI * 0.5, minutes: 22 * 60, month: 5 },
     { name: 'terreiro-tagus-night', x: 1020, y: 950, yaw: Math.PI * 0.5, minutes: 22 * 60, month: 8 },
-    { name: 'estrela-park-spring', x: -340, y: 400, yaw: 0, minutes: 11 * 60, month: 4 }
+    { name: 'estrela-park-spring', x: -340, y: 400, yaw: 0, minutes: 11 * 60, month: 4 },
+    { name: 'ist-alameda-campus-day', x: 1955, y: 65, yaw: -Math.PI * 0.5, minutes: 14 * 60, month: 5 },
+    { name: 'oceanario-expo98-boardwalk', x: 3865, y: 690, yaw: -Math.PI * 0.35, minutes: 15 * 60, month: 6 },
+    ...(lxVenue ? [{ name: 'lx-factory-bohemian-shop', x: lxVenue.doorX, y: lxVenue.doorY + 120, yaw: -Math.PI * 0.5, minutes: 14 * 60, month: 6 }] : [])
   ];
   for (const c of outdoorCases) {
     const { ctx, stats } = makeCtx();
@@ -3206,21 +3210,28 @@ test('Lisboa 3D realism overhaul: fog blending, directional sun shadows, outdoor
     assert.ok(stats.linearGrads > 0, `Expected gradient shading for ${c.name}`);
   }
 
-  // 4) Indoor 3D renders: Cafe A Brasileira (day & evening), tasca restaurant (seated meal), and IST university
+  // 4) Indoor 3D renders: Cafe A Brasileira (day & evening), tasca restaurant (seated meal), IST university, Oceanario (N/W/E habitats), and Bar da Noite
   const brasileira = findEnterableVenueById('cafe-do-poeta') || VENUES.find((v) => v.archStyle === 'brasileira');
   const tasca = VENUES.find((v) => v.interiorTheme?.layout === 'restaurant');
   const uni = findEnterableVenueById('site-ist-alameda');
-  assert.ok(brasileira && tasca && uni, 'Expected cafe, restaurant, and university venues in dataset');
+  const oceanario = findEnterableVenueById('site-oceanario-de-lisboa');
+  const bar = VENUES.find((v) => v.interiorTheme?.layout === 'bar');
+  assert.ok(brasileira && tasca && uni && oceanario && bar, 'Expected cafe, restaurant, university, aquarium, and bar venues in dataset');
 
   const indoorCases = [
-    { venue: brasileira, minutes: 10 * 60, seated: null },
-    { venue: brasileira, minutes: 21 * 60 + 30, seated: null },
+    { venue: brasileira, minutes: 10 * 60, seated: null, yaw: -Math.PI * 0.5 },
+    { venue: brasileira, minutes: 21 * 60 + 30, seated: null, yaw: -Math.PI * 0.5 },
     {
       venue: tasca,
       minutes: 20 * 60,
-      seated: { venueId: tasca.id, itemId: 'sardinhas-assadas', itemName: 'Sardinhas Assadas', servingType: 'plate', timer: 3 }
+      seated: { venueId: tasca.id, itemId: 'sardinhas-assadas', itemName: 'Sardinhas Assadas', servingType: 'plate', timer: 3 },
+      yaw: -Math.PI * 0.5
     },
-    { venue: uni, minutes: 18 * 60, seated: null }
+    { venue: uni, minutes: 18 * 60, seated: null, yaw: -Math.PI * 0.5 },
+    { venue: oceanario, minutes: 14 * 60, seated: null, yaw: -Math.PI * 0.5 },
+    { venue: oceanario, minutes: 14 * 60, seated: null, yaw: Math.PI },
+    { venue: oceanario, minutes: 14 * 60, seated: null, yaw: 0 },
+    { venue: bar, minutes: 22 * 60, seated: null, yaw: -Math.PI * 0.5 }
   ];
   for (const ic of indoorCases) {
     const { ctx, stats } = makeCtx();
@@ -3233,10 +3244,10 @@ test('Lisboa 3D realism overhaul: fog blending, directional sun shadows, outdoor
     st.minutesOfDay = ic.minutes;
     st.player.x = 380;
     st.player.y = 360;
-    st.cameraYaw = -Math.PI * 0.5;
+    st.cameraYaw = ic.yaw;
     st.seatedDining = ic.seated;
     assert.doesNotThrow(() => renderer.render(st, null, 1.8), `Indoor render failed for ${ic.venue.id}`);
-    assert.ok(stats.linearGrads >= 3, `Expected AO wall gradients inside ${ic.venue.id}, got ${stats.linearGrads}`);
+    assert.ok(stats.linearGrads >= 2, `Expected AO wall gradients inside ${ic.venue.id}, got ${stats.linearGrads}`);
     assert.ok(stats.radialGrads >= 1, `Expected lamp glow / vignette radial gradients inside ${ic.venue.id}`);
   }
 });

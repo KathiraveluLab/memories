@@ -567,12 +567,33 @@ class _Mixin {
         this.drawPoly3D(ctx, cam, [lerpGround(0, 0), lerpGround(1, 0), lerpWall(1, 40), lerpWall(0, 40)], shadeColor('#3c2214', face.shade, isEvening), '#d4af37', 1.4);
         this.drawPoly3D(ctx, cam, [lerpWall(0.02, 34), lerpWall(0.98, 34), lerpWall(0.98, 39.5), lerpWall(0.02, 39.5)], '#141414', '#eab308', 1.2);
       } else if (style === 'bohemian-shop') {
-        // Bairro Alto Bohemian Street-Art Color-Block Mural Bands hugging the sidewalk
+        // LX Factory inspired concrete loading-dock plinth, crimson street-art mural wall & glass-block clerestory strip
+        this.drawPoly3D(ctx, cam, [lerpGround(0, 0), lerpGround(1, 0), lerpGround(1, 9), lerpGround(0, 9)], shadeColor('#9ca3af', face.shade, isEvening), '#475569', 1.0);
         if (dist < 640) {
-          const muralCols = ['#1d4ed8', '#eab308', '#e11d48', '#0d9488'];
+          this.drawPoly3D(ctx, cam, [lerpGround(0.03, 9), lerpGround(0.97, 9), lerpGround(0.97, 36), lerpGround(0.03, 36)], shadeColor('#dc2626', face.shade * 0.94, isEvening), '#7f1d1d', 1.1);
+          const muralCols = ['#f59e0b', '#fef3c7', '#fb7185', '#1d4ed8'];
           for (let mi = 0; mi < 4; mi += 1) {
-            const mu0 = 0.04 + mi * 0.23;
-            this.drawPoly3D(ctx, cam, [lerpGround(mu0, 6.5), lerpGround(mu0 + 0.21, 6.5), lerpGround(mu0 + 0.21, 18.5), lerpGround(mu0, 18.5)], shadeColor(muralCols[mi], face.shade * 0.9, isEvening));
+            const mu0 = 0.06 + mi * 0.22;
+            this.drawPoly3D(ctx, cam, [lerpGround(mu0, 12), lerpGround(mu0 + 0.16, 12), lerpGround(mu0 + 0.18, 28), lerpGround(mu0 + 0.02, 28)], shadeColor(muralCols[mi], face.shade * 0.9, isEvening));
+          }
+          if (dist < 540) {
+            const lxp = this.projectWorldPt(cam, ...lerpGround(0.5, 22));
+            if (lxp && lxp.cz > 24) {
+              const ls = clamp(this.focal / lxp.cz, 0.35, 1.25);
+              ctx.save();
+              ctx.font = `900 ${Math.max(7, Math.round(9 * ls))}px "Segoe UI", sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.fillStyle = '#1e1b18';
+              ctx.fillText('DESASSOSSEGO', lxp.x + 1.2, lxp.y + 1.2);
+              ctx.fillStyle = '#fef3c7';
+              ctx.fillText('DESASSOSSEGO', lxp.x, lxp.y);
+              ctx.restore();
+            }
+          }
+          // Industrial translucent glass-block clerestory strip across upper facade
+          this.drawPoly3D(ctx, cam, [lerpWall(0.08, wallH - 28), lerpWall(0.92, wallH - 28), lerpWall(0.92, wallH - 13), lerpWall(0.08, wallH - 13)], isEvening ? 'rgba(253, 224, 71, 0.38)' : 'rgba(219, 234, 254, 0.56)', '#334155', 1.1);
+          for (let gb = 1; gb < 8; gb += 1) {
+            this.drawLine3D(ctx, cam, lerpWall(0.08 + gb * 0.105, wallH - 28), lerpWall(0.08 + gb * 0.105, wallH - 13), 'rgba(51, 65, 85, 0.55)', 0.9);
           }
         }
       } else if (style === 'bairro-bar') {
@@ -740,7 +761,25 @@ class _Mixin {
                 [lerpWall(cu, tz + 2.5), lerpWall(cu + du, tz + 6.5), lerpWall(cu, tz + 10.5), lerpWall(cu - du, tz + 6.5)],
                 diamondCol
               );
+              // Crisp white ceramic sun-glaze center dot inside each azulejo rosette
+              const dotP = this.projectWorldPt(cam, ...lerpWall(cu, tz + 6.5));
+              if (dotP && dotP.cz > 24 && dotP.cz < 400) {
+                ctx.fillStyle = isEvening ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.56)';
+                ctx.fillRect(dotP.x - 0.9, dotP.y - 0.9, 1.8, 1.8);
+              }
             }
+          }
+        }
+        // Subtle diagonal ceramic sun-glaze specular sheen bands across glazed azulejo wall
+        const glazeAlpha = isEvening ? 0.06 : 0.14;
+        for (const gu of [0.18, 0.52, 0.78]) {
+          if (gu + 0.11 < 0.98) {
+            this.drawPoly3D(
+              ctx,
+              cam,
+              [lerpWall(gu, 44), lerpWall(gu + 0.065, 44), lerpWall(gu + 0.14, wallH - 11), lerpWall(gu + 0.075, wallH - 11)],
+              `rgba(255, 255, 255, ${glazeAlpha})`
+            );
           }
         }
         // Hand-painted Tagus Caravel Ceramic Mural Panel on Oficina de Azulejos (Alfama)!
@@ -1842,7 +1881,7 @@ class _Mixin {
       } else if (style === 'ist-alameda-campus') {
         // Elaborate Multi-Building Instituto Superior Tecnico (Alameda Campus, Porfirio Pardal Monteiro 1936):
         // Monumental terraced hillside retaining wall + 5-step grand stone staircase rising steeply from Alameda valley & Fonte Luminosa!
-        const baseWallZ = Math.min(gz - 2, streetGz);
+        const baseWallZ = Math.min(gz - 6, streetGz - 10, getTerrainElevation(cx, y1 + 24) - 4);
         drawRectBox(x0 - 10, y0 - 4, x1 + 10, y1 + 6, baseWallZ, gz + 18, '#d6cfc2', '#bfb6a6', '#3f7d52', '#475569');
         for (let step = 0; step < 5; step += 1) {
           const t0 = step / 5;
@@ -1852,14 +1891,69 @@ class _Mixin {
           const sy0 = y0 - 26 + step * 6;
           drawRectBox(cx - 28, sy0, cx + 28, sy0 + 8, sz0, sz1, '#f1ece2', '#d6cfc2', '#faf7f0', '#64748b');
         }
-        // Pavilhao Central (monumental limestone colonnade + blue IST pediment)
-        drawRectBox(cx - 48, y0 + 14, cx + 48, y0 + 96, gz + 18, gz + 108, '#f5efe2', '#ded6c6', '#1d4ed8', highlighted ? '#facc15' : '#334155');
-        // Flanking Twin 12-story Torre Norte & Torre Sul modernist glass-and-concrete towers!
-        drawRectBox(x0 + 2, y0 + 68, x0 + 46, y1, gz + 18, gz + 168, '#dbeafe', '#93c5fd', '#1e3a8a', '#1e293b');
-        drawRectBox(x1 - 46, y0 + 68, x1 - 2, y1, gz + 18, gz + 168, '#dbeafe', '#93c5fd', '#1e3a8a', '#1e293b');
-        // Civil & Mecanica Side Academic Wings
-        drawRectBox(x0 + 4, y0 + 12, x0 + 52, y0 + 62, gz + 18, gz + 82, '#efe8da', '#d8cfc0', '#b84a32', '#475569');
-        drawRectBox(x1 - 52, y0 + 12, x1 - 4, y0 + 62, gz + 18, gz + 82, '#efe8da', '#d8cfc0', '#b84a32', '#475569');
+        // Pavilhao Central (crisp modernist white limestone with rhythmic horizontal ribbon windows)
+        drawRectBox(cx - 48, y0 + 14, cx + 48, y0 + 96, gz + 18, gz + 108, '#f8fafc', '#e2e8f0', '#1d4ed8', highlighted ? '#facc15' : '#334155');
+        if (cam.camY > y0 + 94) {
+          for (const rz of [gz + 42, gz + 70]) {
+            this.drawPoly3D(ctx, cam, [[cx - 42, y0 + 96.6, rz], [cx + 42, y0 + 96.6, rz], [cx + 42, y0 + 96.6, rz + 14], [cx - 42, y0 + 96.6, rz + 14]], isEvening ? '#fde68a' : '#1e293b', '#64748b', 1.0);
+          }
+        }
+        // Flanking Twin 12-story Torre Norte & Torre Sul jet-black mirrored curtain-wall glass towers + white mullions + cobalt 100/IST banner!
+        drawRectBox(x0 + 2, y0 + 68, x0 + 46, y1, gz + 18, gz + 168, '#0d1524', '#162033', '#0f172a', '#334155');
+        drawRectBox(x1 - 46, y0 + 68, x1 - 2, y1, gz + 18, gz + 168, '#0d1524', '#162033', '#0f172a', '#334155');
+        if (cam.camY > y1 - 2) {
+          for (const [tx0, tx1] of [[x0 + 2, x0 + 46], [x1 - 46, x1 - 2]]) {
+            for (let mz = gz + 38; mz < gz + 166; mz += 18) {
+              this.drawLine3D(ctx, cam, [tx0, y1 + 0.6, mz], [tx1, y1 + 0.6, mz], 'rgba(226, 232, 240, 0.45)', 0.9);
+            }
+            for (let f = 1; f < 4; f += 1) {
+              const mx = tx0 + ((tx1 - tx0) * f) / 4;
+              this.drawLine3D(ctx, cam, [mx, y1 + 0.6, gz + 18], [mx, y1 + 0.6, gz + 168], 'rgba(226, 232, 240, 0.45)', 0.9);
+            }
+          }
+          // Bold vertical cobalt-blue 100 / IST centennial banner on Torre Norte front face
+          this.drawPoly3D(ctx, cam, [[x0 + 24, y1 + 0.8, gz + 48], [x0 + 42, y1 + 0.8, gz + 48], [x0 + 42, y1 + 0.8, gz + 156], [x0 + 24, y1 + 0.8, gz + 156]], '#0284c7', '#7dd3fc', 1.1);
+          const bPt = this.projectWorldPt(cam, x0 + 33, y1 + 1.0, gz + 108);
+          if (bPt && bPt.cz > 28 && bPt.cz < 720) {
+            const bs = clamp(this.focal / bPt.cz, 0.35, 1.3);
+            ctx.save();
+            ctx.font = `900 ${Math.max(7, Math.round(9 * bs))}px "Segoe UI", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#e0f2fe';
+            ctx.fillText('100', bPt.x, bPt.y - 5 * bs);
+            ctx.fillText('IST', bPt.x, bPt.y + 7 * bs);
+            ctx.restore();
+          }
+        }
+        // Civil & Mecanica Side Academic Wings (crisp white modernist limestone with dark horizontal ribbon windows)
+        drawRectBox(x0 + 4, y0 + 12, x0 + 52, y0 + 62, gz + 18, gz + 82, '#f8fafc', '#e2e8f0', '#b84a32', '#475569');
+        drawRectBox(x1 - 52, y0 + 12, x1 - 4, y0 + 62, gz + 18, gz + 82, '#f8fafc', '#e2e8f0', '#b84a32', '#475569');
+        // 4 Art Deco emerald-green vertical lantern pylons mounted on white limestone piers along esplanade
+        for (const pxOff of [-68, -28, 28, 68]) {
+          const lx = cx + pxOff;
+          const ly = y1 + 5;
+          drawRectBox(lx - 4, ly - 4, lx + 4, ly + 4, gz, gz + 18, '#f1f5f9', '#cbd5e1', '#e2e8f0', '#64748b');
+          drawRectBox(lx - 2.6, ly - 2.6, lx + 2.6, ly + 2.6, gz + 18, gz + 34, isEvening ? '#4ade80' : '#15803d', '#14532d', '#166534', '#052e16');
+        }
+        // Tuna Universitaria students in black traje academico capes gathered on the campus esplanade
+        for (let si = 0; si < 5; si += 1) {
+          const sp = this.projectWorldPt(cam, cx - 26 + si * 13, y1 + 16, gz + 12);
+          if (sp && sp.cz > 24 && sp.cz < 580) {
+            const ss = clamp(this.focal / sp.cz, 0.3, 1.3);
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.moveTo(sp.x - 4 * ss, sp.y + 9 * ss);
+            ctx.lineTo(sp.x - 2.5 * ss, sp.y - 3 * ss);
+            ctx.lineTo(sp.x + 2.5 * ss, sp.y - 3 * ss);
+            ctx.lineTo(sp.x + 4 * ss, sp.y + 9 * ss);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#e7c09c';
+            ctx.beginPath();
+            ctx.arc(sp.x, sp.y - 5.2 * ss, 2.2 * ss, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       } else if (style === 'colombo-complex') {
         // Elaborate Multi-Building Centro Comercial Colombo (Benfica):
         // Twin Torre Oriente & Torre Ocidente glass office towers + Central Sunlit Praca Central Dome + Symmetrical Discoveries Galleria Wings!
@@ -1895,10 +1989,13 @@ class _Mixin {
         // 145-meter Torre Vasco da Gama curved steel lattice caravel sail skyscraper at Parque das Nacoes
         drawRectBox(x0 + 14, y0 + 24, x1 - 14, y1, gz, gz + 48, '#e2e8f0', '#cbd5e1', '#0284c7', highlighted ? '#facc15' : '#334155');
         drawRectBox(cx - 18, y0 + 18, cx + 18, y0 + 62, gz + 48, gz + 186, '#f8fafc', '#cbd5e1', '#e0f2fe', '#0284c7');
-        // Observation deck & soaring sail fin
+        // Observation deck & soaring curved lattice steel caravel sail fin
         drawRectBox(cx - 34, y0 + 12, cx + 34, y0 + 68, gz + 144, gz + 162, '#0ea5e9', '#0369a1', '#f8fafc', '#0f172a');
         this.drawLine3D(ctx, cam, [cx + 18, y0 + 40, gz + 48], [cx + 58, y0 + 40, gz + 115], '#f8fafc', 3.4);
         this.drawLine3D(ctx, cam, [cx + 58, y0 + 40, gz + 115], [cx + 18, y0 + 40, gz + 186], '#f8fafc', 3.4);
+        for (const [sz, rx] of [[72, 34], [94, 48], [116, 56], [138, 46], [160, 32]]) {
+          this.drawLine3D(ctx, cam, [cx + 18, y0 + 40, gz + sz], [cx + rx, y0 + 40, gz + sz], 'rgba(226, 232, 240, 0.85)', 1.5);
+        }
       } else if (style === 'viuva-lamego') {
         // 1849 Fabrica Viuva Lamego & Pavilhao Carlos Lopes cobalt-and-gold azulejo tiled facade
         drawRectBox(x0 + 4, y0 + 10, x1 - 4, y1, gz, gz + 112, '#dbeafe', '#bfdbfe', '#b84a32', highlighted ? '#facc15' : '#1e3a8a');
@@ -1937,16 +2034,37 @@ class _Mixin {
         drawRectBox(x0 + 14, y0 + 22, x1 - 14, y1 - 8, gz, gz + 58, '#f5efe2', '#ded6c6', '#15803d', highlighted ? '#facc15' : '#14532d');
         drawRectBox(x0 + 4, y0 + 12, x1 - 4, y1, gz + 58, gz + 76, '#15803d', '#166534', '#22c55e', '#14532d');
       } else if (style === 'oceanario-lisboa') {
-        // 1998 Oceanario de Lisboa floating blue-glass marine pavilion & wave-crest roof
-        drawRectBox(x0 + 4, y0 + 10, x1 - 4, y1, gz, gz + 20, '#0284c7', '#0369a1', '#38bdf8', '#0f172a');
+        // 1998 Oceanario de Lisboa: dark mirror reflecting basin, pebble curbing, yellow AVISO plaque, cantilevered cobalt-silver wave mosaic wall & soaring pavilion!
+        // Dark mirror-like reflecting pool + speckled grey-black stone pebble rim
+        drawRectBox(x0 - 8, y1 - 8, x1 + 8, y1 + 38, gz, gz + 4.5, '#475569', '#334155', '#64748b', '#1e293b');
+        this.drawPoly3D(ctx, cam, [[x0 - 3, y1 - 3, gz + 4.7], [x1 + 3, y1 - 3, gz + 4.7], [x1 + 3, y1 + 33, gz + 4.7], [x0 - 3, y1 + 33, gz + 4.7]], isEvening ? '#0a1f36' : '#0f2c46', '#94a3b8', 1.1);
+        // Tiny yellow waterside AVISO plaque on right rim of basin
+        drawRectBox(x1 - 14, y1 + 34, x1 + 2, y1 + 39, gz + 4.5, gz + 12, '#facc15', '#ca8a04', '#fef08a', '#78350f');
+        // Soaring floating blue-glass marine pavilion rising behind the mosaic wall
         drawRectBox(x0 + 16, y0 + 18, x1 - 16, y1 - 10, gz + 20, gz + 98, '#e0f2fe', '#bae6fd', '#0284c7', highlighted ? '#facc15' : '#0369a1');
         drawRectBox(x0 + 6, y0 + 12, x1 - 6, y1 - 4, gz + 98, gz + 114, '#f8fafc', '#cbd5e1', '#e2e8f0', '#0284c7');
+        // Iconic cantilevered shimmering cobalt-blue & brushed-silver vertical wave-striped mosaic wall hovering over the basin
+        if (cam.camY > y1 - 6) {
+          const wallY = y1 + 4;
+          const stripes = 14;
+          for (let si = 0; si < stripes; si += 1) {
+            const sx0 = x0 + 2 + ((x1 - x0 - 4) * si) / stripes;
+            const sx1 = x0 + 2 + ((x1 - x0 - 4) * (si + 1)) / stripes;
+            const mCol = si % 4 === 0 ? '#1d4ed8' : si % 4 === 1 ? '#38bdf8' : si % 4 === 2 ? '#1e3a8a' : '#cbd5e1';
+            this.drawPoly3D(ctx, cam, [[sx0, wallY, gz + 18], [sx1, wallY, gz + 18], [sx1, wallY, gz + 54], [sx0, wallY, gz + 54]], shadeColor(mCol, 1.0, isEvening), 'rgba(255,255,255,0.22)', 0.6);
+          }
+          // Twin arcing silver water spouts pouring into white splash rings in the basin
+          for (const spX of [cx - 34, cx + 34]) {
+            this.drawLine3D(ctx, cam, [spX, wallY + 0.5, gz + 22], [spX, wallY + 12, gz + 5.2], 'rgba(224, 242, 254, 0.92)', 2.4);
+            this.drawPoly3D(ctx, cam, [[spX - 7, wallY + 9, gz + 4.9], [spX + 7, wallY + 9, gz + 4.9], [spX + 7, wallY + 15, gz + 4.9], [spX - 7, wallY + 15, gz + 4.9]], 'rgba(255, 255, 255, 0.68)');
+          }
+        }
       } else if (style === 'meo-arena') {
-        // 1998 MEO Arena / Pavilhao da Utopia curved timber-ribbed caravel hull dome
-        drawRectBox(x0 + 4, y0 + 10, x1 - 4, y1, gz, gz + 58, '#e2e8f0', '#cbd5e1', '#9a3412', highlighted ? '#facc15' : '#475569');
-        drawRectBox(x0 + 16, y0 + 16, x1 - 16, y1 - 6, gz + 58, gz + 96, '#c2410c', '#9a3412', '#d97706', '#451a03');
+        // 1998 MEO Arena / Pavilhao da Utopia sleek curved silver-grey ribbed caravel dome (Oriente waterfront photo)
+        drawRectBox(x0 + 4, y0 + 10, x1 - 4, y1, gz, gz + 54, '#e2e8f0', '#cbd5e1', '#94a3b8', highlighted ? '#facc15' : '#475569');
+        drawRectBox(x0 + 14, y0 + 16, x1 - 14, y1 - 6, gz + 54, gz + 94, '#cbd5e1', '#94a3b8', '#e2e8f0', '#475569');
         for (const ox of [-80, -40, 0, 40, 80]) {
-          this.drawLine3D(ctx, cam, [cx + ox, y0 + 14, gz + 94], [cx + ox, y1 - 6, gz + 118], '#fef3c7', 2.4);
+          this.drawLine3D(ctx, cam, [cx + ox, y0 + 14, gz + 90], [cx + ox, y1 - 6, gz + 118], '#f8fafc', 2.4);
         }
       } else if (style === 'pavilhao-portugal') {
         // Alvaro Siza Vieira 1998 Pavilhao de Portugal sweeping white catenary concrete canopy

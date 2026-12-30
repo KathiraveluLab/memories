@@ -320,14 +320,20 @@ class _Mixin {
       // Subtle vertical corner ambient occlusion shadow bands
       this.drawPoly3D(ctx, cam, [lerpW(0, 0), lerpW(0.035, 0), lerpW(0.035, ceilZ), lerpW(0, ceilZ)], 'rgba(10, 8, 6, 0.16)');
       this.drawPoly3D(ctx, cam, [lerpW(0.965, 0), lerpW(1, 0), lerpW(1, ceilZ), lerpW(0.965, ceilZ)], 'rgba(10, 8, 6, 0.16)');
-      // Lower wainscot dado band (cobalt/teal azulejo tiles or dark mahogany Art Deco paneling)
+      // Lower wainscot dado band (cobalt/teal azulejo tiles, IST mahogany panels, or dark Cafe Art Deco paneling)
       const wainscotH = isCathedral ? 48 : 38;
       this.drawPoly3D(
         ctx,
         cam,
         [lerpW(0, 0), lerpW(1, 0), lerpW(1, wainscotH), lerpW(0, wainscotH)],
-        isBrasileira ? shadeColor('#2f1a0f', shade) : isCathedral ? shadeColor('#c7beae', shade) : shadeColor(theme.trim, shade * 0.92)
+        isBrasileira ? shadeColor('#2f1a0f', shade) : isUniversity ? shadeColor('#5c311b', shade) : isCathedral ? shadeColor('#c7beae', shade) : shadeColor(theme.trim, shade * 0.92)
       );
+      if (isUniversity) {
+        // Warm mahogany wood-panel vertical grooves (Tecnico Lisboa lounge / seminar wainscoting)
+        for (let pu = 0.08; pu < 0.96; pu += 0.12) {
+          this.drawLine3D(ctx, cam, lerpW(pu, 2), lerpW(pu, wainscotH - 2), 'rgba(36, 16, 8, 0.52)', 1.2);
+        }
+      }
       // Glazed blue-and-white azulejo diamond tile grid along dado for authentic Portuguese cafes/restaurants/shops/bakeries
       if (!isBrasileira && !isCathedral && !isBar && !isAquarium && !isMall && !isUniversity && !isArena && (layout === 'cafe' || layout === 'restaurant' || layout === 'bakery' || layout === 'shop')) {
         const tiles = 12;
@@ -408,26 +414,55 @@ class _Mixin {
             }
           }
         } else if (layout === 'restaurant') {
-          // Hanging Portuguese tavern plates, wine racks & Fado guitar / charcoal grill backdrop
+          // Underlit frosted-white LED glass bar shelf with jewel-toned bottles, inverted glassware & carved dark-wood relief panel!
           for (let s = 0; s < 3; s += 1) {
             const sz = 52 + s * 18;
             this.drawPoly3D(ctx, cam, [lerpW(0.12, sz), lerpW(0.88, sz), lerpW(0.88, sz + 3), lerpW(0.12, sz + 3)], '#5c3a21');
           }
+          // Bright frosted-white backlit LED back-bar strip illuminating glowing jewel bottles
+          this.drawPoly3D(ctx, cam, [lerpW(0.30, 54.5), lerpW(0.70, 54.5), lerpW(0.70, 57.5), lerpW(0.30, 57.5)], '#f8fafc', '#bae6fd', 1.1);
+          const rBottles = ['#d97706', '#059669', '#dc2626', '#0284c7', '#9333ea', '#f59e0b', '#10b981', '#be123c'];
+          for (let bi = 0; bi < 8; bi += 1) {
+            const bu = 0.32 + bi * 0.047;
+            this.drawPoly3D(ctx, cam, [lerpW(bu, 57.5), lerpW(bu + 0.022, 57.5), lerpW(bu + 0.022, 68.5), lerpW(bu, 68.5)], rBottles[bi % rBottles.length], 'rgba(255,255,255,0.45)', 0.7);
+          }
+          // Neat row of inverted wine glasses & tumblers along lower timber shelf
+          for (let gi = 0; gi < 8; gi += 1) {
+            const gu = 0.33 + gi * 0.045;
+            this.drawPoly3D(ctx, cam, [lerpW(gu, 45), lerpW(gu + 0.018, 45), lerpW(gu + 0.018, 51.5), lerpW(gu, 51.5)], 'rgba(224, 242, 254, 0.55)', '#ffffff', 0.7);
+          }
           if (venue.id === 'tasca-do-fado') {
-            // Red velvet Fado acoustic backdrop panel
+            // Red velvet Fado acoustic backdrop panel + carved dark-wood filigree plaque
             this.drawPoly3D(ctx, cam, [lerpW(0.72, 38), lerpW(0.94, 38), lerpW(0.94, 112), lerpW(0.72, 112)], '#7f1d1d', '#f59e0b', 1.6);
           } else {
             // Glowing charcoal sardine grill hood on back left
             this.drawPoly3D(ctx, cam, [lerpW(0.08, 38), lerpW(0.28, 38), lerpW(0.28, 86), lerpW(0.08, 86)], '#334155', '#94a3b8', 1.4);
             this.drawPoly3D(ctx, cam, [lerpW(0.11, 40), lerpW(0.25, 40), lerpW(0.25, 50), lerpW(0.11, 50)], '#f97316');
           }
+          // Ornate carved dark-wood decorative wall relief plaque (Restaurante Kathmandu / tavern inspiration)
+          this.drawPoly3D(ctx, cam, [lerpW(0.41, 86), lerpW(0.59, 86), lerpW(0.59, 108), lerpW(0.41, 108)], '#2b1b12', '#8c5a36', 1.5);
+          this.drawLine3D(ctx, cam, lerpW(0.43, 88), lerpW(0.57, 106), '#6b4226', 1.2);
+          this.drawLine3D(ctx, cam, lerpW(0.57, 88), lerpW(0.43, 106), '#6b4226', 1.2);
         } else if (isBar) {
-          // Illuminated backlit Bairro Alto liquor & ginjinha bottle wall (tapered glass bottles with necks & cream labels!)
-          this.drawPoly3D(ctx, cam, [lerpW(0.08, 38), lerpW(0.92, 38), lerpW(0.92, 106), lerpW(0.08, 106)], '#1b0d26', '#e879f9', 1.8);
+          // Illuminated frosted-white LED backlit Bairro Alto liquor & ginjinha bottle wall (Hard Rock photo)
+          this.drawPoly3D(ctx, cam, [lerpW(0.08, 38), lerpW(0.92, 38), lerpW(0.92, 106), lerpW(0.08, 106)], '#160c20', '#e879f9', 1.8);
+          // Bright frosted-white LED shelf underglow illuminating jewel-toned bottles from below
           const bottleCols = ['#dc2626', '#d97706', '#059669', '#0284c7', '#9333ea', '#ca8a04'];
           for (let shelf = 0; shelf < 3; shelf += 1) {
             const sz = 45 + shelf * 20;
-            this.drawPoly3D(ctx, cam, [lerpW(0.1, sz), lerpW(0.9, sz), lerpW(0.9, sz + 2.8), lerpW(0.1, sz + 2.8)], shelf === 1 ? '#f472b6' : '#fbbf24');
+            this.drawPoly3D(ctx, cam, [lerpW(0.1, sz), lerpW(0.9, sz), lerpW(0.9, sz + 3.2), lerpW(0.1, sz + 3.2)], shelf === 1 ? '#f8fafc' : '#e0f2fe', '#7dd3fc', 0.9);
+            if (shelf === 1 && typeof ctx.createRadialGradient === 'function') {
+              const bGlowPt = this.projectWorldPt(cam, 380, yMin + 2, sz + 4);
+              if (bGlowPt && bGlowPt.cz > 24) {
+                const bg = ctx.createRadialGradient(bGlowPt.x, bGlowPt.y, 4, bGlowPt.x, bGlowPt.y, 130);
+                bg.addColorStop(0, 'rgba(240, 249, 255, 0.34)');
+                bg.addColorStop(1, 'rgba(240, 249, 255, 0)');
+                ctx.fillStyle = bg;
+                ctx.beginPath();
+                ctx.arc(bGlowPt.x, bGlowPt.y, 130, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
             for (let bi = 0; bi < 16; bi += 1) {
               const bu = 0.12 + bi * 0.049;
               const col = bottleCols[(bi + shelf * 2) % bottleCols.length];
@@ -508,10 +543,50 @@ class _Mixin {
             this.drawLine3D(ctx, cam, lerpW(mu, 42), lerpW(mu, 116), '#475569', 2.2);
           }
         } else if (isAquarium) {
-          // Oceanario de Lisboa: Five-Million-Liter Global Ocean Acrylic Window with Sharks, Manta Rays, Sunfish & Kelp!
-          this.drawPoly3D(ctx, cam, [lerpW(0.04, 34), lerpW(0.96, 34), lerpW(0.96, 136), lerpW(0.04, 136)], '#0369a1', '#0f172a', 3);
-          this.drawPoly3D(ctx, cam, [lerpW(0.04, 88), lerpW(0.96, 88), lerpW(0.96, 136), lerpW(0.04, 136)], '#0284c7');
+          // Oceanario de Lisboa: Five-Million-Liter Global Ocean Acrylic Window with Vertical Gradient, Volumetric Caustic Sunbeams, Sharks, Manta Rays, Sunfish & Kelp!
+          const tankQuad = [lerpW(0.04, 34), lerpW(0.96, 34), lerpW(0.96, 136), lerpW(0.04, 136)];
+          const tankPoly = this.projectPolygon(cam, tankQuad);
+          if (tankPoly && typeof ctx.createLinearGradient === 'function') {
+            let tMinY = tankPoly[0].y;
+            let tMaxY = tankPoly[0].y;
+            for (let i = 1; i < tankPoly.length; i += 1) {
+              if (tankPoly[i].y < tMinY) tMinY = tankPoly[i].y;
+              if (tankPoly[i].y > tMaxY) tMaxY = tankPoly[i].y;
+            }
+            ctx.beginPath();
+            ctx.moveTo(tankPoly[0].x, tankPoly[0].y);
+            for (let i = 1; i < tankPoly.length; i += 1) ctx.lineTo(tankPoly[i].x, tankPoly[i].y);
+            ctx.closePath();
+            const oGrad = ctx.createLinearGradient(0, tMinY, 0, Math.max(tMinY + 2, tMaxY));
+            oGrad.addColorStop(0, '#0284c7');
+            oGrad.addColorStop(0.55, '#073b66');
+            oGrad.addColorStop(1, '#08203e');
+            ctx.fillStyle = oGrad;
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          } else {
+            this.drawPoly3D(ctx, cam, tankQuad, '#0369a1', '#0f172a', 3);
+          }
+          // 4 shimmering diagonal volumetric caustic sunlight shafts slicing from surface down through the ocean tank
+          for (let ci = 0; ci < 4; ci += 1) {
+            const cu = 0.14 + ci * 0.21 + Math.sin(animTime * 0.9 + ci) * 0.02;
+            this.drawPoly3D(ctx, cam, [lerpW(cu, 135), lerpW(cu + 0.08, 135), lerpW(cu + 0.02, 42), lerpW(cu - 0.06, 42)], 'rgba(186, 230, 253, 0.15)');
+          }
           this.drawPoly3D(ctx, cam, [lerpW(0.04, 34), lerpW(0.96, 34), lerpW(0.96, 46), lerpW(0.04, 46)], '#1e3a5f');
+          // Rising translucent air bubble columns
+          for (let bi = 0; bi < 10; bi += 1) {
+            const bu = 0.12 + (bi % 5) * 0.18;
+            const bz = 44 + (((animTime * 22) + bi * 14) % 86);
+            const bp = this.projectWorldPt(cam, a[0] + (b[0] - a[0]) * bu, a[1] + 2, bz);
+            if (bp && bp.cz < 540) {
+              ctx.fillStyle = 'rgba(224, 242, 254, 0.56)';
+              ctx.beginPath();
+              ctx.arc(bp.x, bp.y, clamp((2.6 * this.focal) / bp.cz, 1.2, 4.8), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
           // Swaying emerald kelp forest rising from the sandy reef floor
           for (const ku of [0.11, 0.16, 0.44, 0.78, 0.84, 0.89]) {
             const sway = Math.sin(animTime * 2.1 + ku * 15) * 0.015;
@@ -583,30 +658,32 @@ class _Mixin {
             this.drawLine3D(ctx, cam, lerpW(su, sz), lerpW(su + 0.04, sz), '#facc15', 2.0);
           }
         } else if (isUniversity) {
-          // Instituto Superior Tecnico (IST) / ULisboa: Wide Green Lecture-Hall Chalkboard with Equations & Campus Notice Board!
-          this.drawPoly3D(ctx, cam, [lerpW(0.06, 42), lerpW(0.74, 42), lerpW(0.74, 104), lerpW(0.06, 104)], '#14532d', '#78350f', 2.6);
-          // Chalk tray
-          this.drawLine3D(ctx, cam, lerpW(0.06, 42), lerpW(0.74, 42), '#d6d3d1', 3);
-          // Drawn white chalk sine wave & vector diagram on the IST chalkboard
-          for (let i = 0; i < 12; i += 1) {
-            const u0 = 0.48 + i * 0.018;
-            const u1 = u0 + 0.018;
-            const z0 = 66 + Math.sin(i * 0.85) * 10;
-            const z1 = 66 + Math.sin((i + 1) * 0.85) * 10;
-            this.drawLine3D(ctx, cam, lerpW(u0, z0), lerpW(u1, z1), '#fef08a', 1.8);
+          // Instituto Superior Tecnico (IST) / ULisboa: Green Chalkboard, Illuminated Pull-Down Projection Screen & Cork Notice Board!
+          this.drawPoly3D(ctx, cam, [lerpW(0.06, 42), lerpW(0.42, 42), lerpW(0.42, 104), lerpW(0.06, 104)], '#14532d', '#78350f', 2.4);
+          this.drawLine3D(ctx, cam, lerpW(0.06, 42), lerpW(0.42, 42), '#d6d3d1', 3);
+          // Drawn white chalk sine wave on left chalkboard
+          for (let i = 0; i < 8; i += 1) {
+            const u0 = 0.22 + i * 0.02;
+            const u1 = u0 + 0.02;
+            this.drawLine3D(ctx, cam, lerpW(u0, 62 + Math.sin(i * 0.9) * 9), lerpW(u1, 62 + Math.sin((i + 1) * 0.9) * 9), '#fef08a', 1.7);
           }
-          const eqPt = this.projectWorldPt(cam, a[0] + (b[0] - a[0]) * 0.27, a[1] + 2, 88);
-          if (eqPt && eqPt.cz < 520) {
-            const sc = clamp(this.focal / eqPt.cz, 0.5, 1.3);
+          // Illuminated pull-down projection screen (Tecnico Lisboa PhD seminar room photo, IMG_8792.JPG)
+          this.drawPoly3D(ctx, cam, [lerpW(0.44, 54), lerpW(0.76, 54), lerpW(0.76, 110), lerpW(0.44, 110)], '#f8fafc', '#334155', 2.2);
+          this.drawPoly3D(ctx, cam, [lerpW(0.44, 102), lerpW(0.76, 102), lerpW(0.76, 110), lerpW(0.44, 110)], '#0284c7');
+          const eqPt = this.projectWorldPt(cam, a[0] + (b[0] - a[0]) * 0.60, a[1] + 2, 105);
+          if (eqPt && eqPt.cz < 560) {
+            const sc = clamp(this.focal / eqPt.cz, 0.45, 1.2);
             ctx.save();
-            ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
-            ctx.font = `700 ${Math.max(8, Math.round(9.5 * sc))}px monospace`;
-            ctx.textAlign = 'left';
-            ctx.fillText('IST ANFITEATRO A1 - FISICA & ENGENHARIA', eqPt.x - 85 * sc, eqPt.y);
-            ctx.fillText('curl(E) = -dB/dt     F(w) = int f(t)e^(-iwt)dt', eqPt.x - 85 * sc, eqPt.y + 13 * sc);
-            ctx.fillText('ds^2 = dx^2 + dy^2   eta = P_out / P_in', eqPt.x - 85 * sc, eqPt.y + 26 * sc);
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = `800 ${Math.max(6, Math.round(7.6 * sc))}px "Segoe UI", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText('TECNICO LISBOA - SEMINARIO', eqPt.x, eqPt.y);
             ctx.restore();
           }
+          // Crisp engineering diagram bars on projection screen
+          this.drawPoly3D(ctx, cam, [lerpW(0.49, 64), lerpW(0.55, 64), lerpW(0.55, 92), lerpW(0.49, 92)], '#0284c7');
+          this.drawPoly3D(ctx, cam, [lerpW(0.57, 64), lerpW(0.63, 64), lerpW(0.63, 84), lerpW(0.57, 84)], '#0ea5e9');
+          this.drawPoly3D(ctx, cam, [lerpW(0.65, 64), lerpW(0.71, 64), lerpW(0.71, 96), lerpW(0.65, 96)], '#1d4ed8');
           // Cork Campus Notice Board on right with pinned seminar flyers
           this.drawPoly3D(ctx, cam, [lerpW(0.78, 46), lerpW(0.95, 46), lerpW(0.95, 100), lerpW(0.78, 100)], '#b45309', '#451a03', 1.8);
           for (const [fu, fz, fc] of [[0.80, 78, '#fef9c3'], [0.88, 76, '#bae6fd'], [0.82, 54, '#bbf7d0'], [0.89, 56, '#fecdd3']]) {
@@ -799,11 +876,63 @@ class _Mixin {
       } else {
         // Side wall decorative frames / jellyfish tanks / mall balconies / library shelves / windows
         if (isAquarium) {
-          // Glowing bioluminescent jellyfish cylinder tanks on the east & west aquarium walls!
-          for (const u of [0.3, 0.7]) {
-            this.drawPoly3D(ctx, cam, [lerpW(u - 0.1, 36), lerpW(u + 0.1, 36), lerpW(u + 0.1, 126), lerpW(u - 0.1, 126)], '#082f49', '#38bdf8', 1.8);
-            const jz = 64 + Math.sin(animTime * 2.0 + u * 8) * 16;
-            this.drawPoly3D(ctx, cam, [lerpW(u - 0.04, jz), lerpW(u + 0.04, jz), lerpW(u + 0.025, jz + 12), lerpW(u - 0.025, jz + 12)], '#f0abfc');
+          if (wallKind === 'west') {
+            // Antarctic Magellanic Penguin Habitat (Oceanario DSCF0786.JPG): striated basalt cliff, pale rocky shelf, turquoise splash pool & 3 Magellanic penguins
+            this.drawPoly3D(ctx, cam, [lerpW(0.08, 36), lerpW(0.92, 36), lerpW(0.92, 128), lerpW(0.08, 128)], '#334155', '#0f172a', 2.0);
+            for (const cu of [0.22, 0.42, 0.62, 0.8]) {
+              this.drawLine3D(ctx, cam, lerpW(cu, 44), lerpW(cu - 0.04, 124), '#1e293b', 2.6);
+            }
+            this.drawPoly3D(ctx, cam, [lerpW(0.08, 36), lerpW(0.92, 36), lerpW(0.92, 56), lerpW(0.08, 56)], '#cbd5e1', '#64748b', 1.2);
+            this.drawPoly3D(ctx, cam, [lerpW(0.08, 36), lerpW(0.92, 36), lerpW(0.92, 43), lerpW(0.08, 43)], '#0ea5e9');
+            for (const pu of [0.28, 0.50, 0.72]) {
+              const pPt = this.projectWorldPt(cam, a[0] + (b[0] - a[0]) * pu, a[1] + (b[1] - a[1]) * pu, 64);
+              if (pPt && pPt.cz > 24 && pPt.cz < 540) {
+                const ps = clamp(this.focal / pPt.cz, 0.4, 1.35);
+                // Black back & flippers
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.ellipse(pPt.x, pPt.y, 6.2 * ps, 11.5 * ps, 0, 0, Math.PI * 2);
+                ctx.fill();
+                // Crisp white belly
+                ctx.fillStyle = '#f8fafc';
+                ctx.beginPath();
+                ctx.ellipse(pPt.x + 1.2 * ps, pPt.y + 1.5 * ps, 4.1 * ps, 8.6 * ps, 0, 0, Math.PI * 2);
+                ctx.fill();
+                // Subtle pink neck patch & red wing band
+                ctx.fillStyle = '#f9a8d4';
+                ctx.fillRect(pPt.x - 2.6 * ps, pPt.y - 7.8 * ps, 4.2 * ps, 2.1 * ps);
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(pPt.x - 5.2 * ps, pPt.y - 1.5 * ps, 2.2 * ps, 1.6 * ps);
+              }
+            }
+          } else {
+            // North Atlantic Puffin Sea-Cave Habitat (Oceanario DSCF1862.JPG): mossy coastal rock, dark cave arch, reflective tide pool, perched puffins & compact jellyfish cylinder
+            this.drawPoly3D(ctx, cam, [lerpW(0.06, 36), lerpW(0.72, 36), lerpW(0.72, 128), lerpW(0.06, 128)], '#44403c', '#1c1917', 2.0);
+            this.drawPoly3D(ctx, cam, [lerpW(0.08, 108), lerpW(0.70, 108), lerpW(0.68, 128), lerpW(0.10, 128)], '#4d7c0f');
+            // Mysterious dark sea-cave arch
+            this.drawPoly3D(ctx, cam, [lerpW(0.24, 46), lerpW(0.54, 46), lerpW(0.52, 92), lerpW(0.39, 102), lerpW(0.26, 92)], '#090d16');
+            // Shimmering dark teal tide pool with golden-white ripples
+            this.drawPoly3D(ctx, cam, [lerpW(0.06, 36), lerpW(0.72, 36), lerpW(0.72, 48), lerpW(0.06, 48)], '#0d3b46');
+            this.drawLine3D(ctx, cam, lerpW(0.18, 41), lerpW(0.46, 41), 'rgba(254, 240, 138, 0.52)', 1.4);
+            // Perched Atlantic puffins on sunlit rock shelf
+            for (const pu of [0.16, 0.61]) {
+              const pp = this.projectWorldPt(cam, a[0] + (b[0] - a[0]) * pu, a[1] + (b[1] - a[1]) * pu, 58);
+              if (pp && pp.cz > 24 && pp.cz < 540) {
+                const ps = clamp(this.focal / pp.cz, 0.35, 1.2);
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.ellipse(pp.x, pp.y, 4 * ps, 6.2 * ps, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(pp.x - 2 * ps, pp.y - 2 * ps, 4 * ps, 5 * ps);
+                ctx.fillStyle = '#f97316';
+                ctx.fillRect(pp.x + 2 * ps, pp.y - 4.8 * ps, 3.2 * ps, 2.0 * ps);
+              }
+            }
+            // Compact glowing bioluminescent jellyfish cylinder beside cave
+            this.drawPoly3D(ctx, cam, [lerpW(0.78, 36), lerpW(0.94, 36), lerpW(0.94, 126), lerpW(0.78, 126)], '#082f49', '#38bdf8', 1.8);
+            const jz = 64 + Math.sin(animTime * 2.0) * 16;
+            this.drawPoly3D(ctx, cam, [lerpW(0.82, jz), lerpW(0.90, jz), lerpW(0.88, jz + 12), lerpW(0.84, jz + 12)], '#f0abfc');
           }
         } else if (isMall) {
           // Side-wall mall storefronts + upper mezzanine glass walkway
@@ -1417,7 +1546,12 @@ class _Mixin {
         ctx.stroke();
         ctx.restore();
       }
-    } else if (isUniversity || isMall || isStation) {
+    } else if (isUniversity) {
+      // Recessed rectangular white ceiling light panels (Tecnico Lisboa seminar room photo, IMG_8792.JPG)
+      for (const lx of [220, 380, 540]) {
+        this.drawPoly3D(ctx, cam, [[lx - 26, 224, ceilZ - 1.5], [lx + 26, 224, ceilZ - 1.5], [lx + 26, 256, ceilZ - 1.5], [lx - 26, 256, ceilZ - 1.5]], '#f8fafc', '#64748b', 1.2);
+      }
+    } else if (isMall || isStation) {
       // Clean architectural linear LED ceiling strips
       for (const lx of [220, 380, 540]) {
         this.drawLine3D(ctx, cam, [lx - 26, 240, ceilZ - 4], [lx + 26, 240, ceilZ - 4], '#f8fafc', 3.4);

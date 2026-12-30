@@ -794,11 +794,23 @@ class _Mixin {
       ctx.closePath();
       ctx.fill();
 
-      // Moorish limestone curtain walls & 3 crenellated keep towers
+      // Moorish limestone curtain walls with vertical rain weathering, diagonal rampart stair & 3 crenellated keep towers
       const wallCol = isEvening ? '#334155' : isGolden ? '#bfa084' : '#c8bfb0';
       const towerCol = isEvening ? '#475569' : isGolden ? '#d4b494' : '#d8d0c2';
       ctx.fillStyle = wallCol;
       ctx.fillRect(cx - 56, hy - 46, 112, 22);
+      // Subtle vertical limestone weathering/rain streaks across curtain wall
+      ctx.fillStyle = isEvening ? 'rgba(15, 23, 42, 0.35)' : 'rgba(92, 82, 70, 0.22)';
+      for (let wx = -48; wx <= 46; wx += 14) {
+        ctx.fillRect(cx + wx, hy - 46, 3.5, 22);
+      }
+      // Diagonal exterior stone rampart staircase & dark wrought-iron handrail climbing castle wall
+      ctx.strokeStyle = isEvening ? '#94a3b8' : '#27272a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 46, hy - 25);
+      ctx.lineTo(cx - 10, hy - 45);
+      ctx.stroke();
       for (const [tx, tw, th] of [[-58, 22, 34], [-12, 26, 38], [38, 22, 32]]) {
         ctx.fillStyle = towerCol;
         ctx.fillRect(cx + tx, hy - 24 - th, tw, th);
@@ -810,6 +822,26 @@ class _Mixin {
       for (let m = -52; m <= 50; m += 9) {
         ctx.fillStyle = wallCol;
         ctx.fillRect(cx + m, hy - 50, 5, 4);
+      }
+      // Towering gnarled stone-pine trunks & flat Mediterranean umbrella crowns framing Castelo courtyard
+      for (const [px, ph] of [[-74, 48], [72, 44]]) {
+        ctx.strokeStyle = isEvening ? '#292524' : '#4a3728';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(cx + px, hy - 14);
+        ctx.lineTo(cx + px + (px < 0 ? 4 : -4), hy - 14 - ph);
+        ctx.stroke();
+        ctx.fillStyle = isEvening ? '#152e27' : isGolden ? '#3b5239' : '#2f5c3e';
+        ctx.beginPath();
+        ctx.ellipse(cx + px + (px < 0 ? 4 : -4), hy - 14 - ph, 22, 7.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Sunlit cascade of Lisbon terracotta rooftops descending below the castle slope
+      for (let rx = -66; rx <= 56; rx += 16) {
+        ctx.fillStyle = isEvening ? '#475569' : '#f3ede2';
+        ctx.fillRect(cx + rx, hy - 19, 13, 10);
+        ctx.fillStyle = isEvening ? '#7c2d12' : '#c2410c';
+        ctx.fillRect(cx + rx - 1, hy - 22, 15, 3.2);
       }
     }
   }
@@ -1157,6 +1189,43 @@ class _Mixin {
             1
           );
         }
+      }
+
+      // Passeio das Tagides wooden boardwalk pier, pale concrete seating blocks, white 4-rail guardrail & overhead Telecabine Lisboa!
+      const pierX0 = EAST_TAGUS_SHORE_X - 44;
+      const pierX1 = EAST_TAGUS_SHORE_X;
+      const pierZ = getTerrainElevation(pierX0, 180) + 0.5;
+      // Weathered wooden boardwalk plank deck along eastern Tagus edge
+      this.drawPoly3D(ctx, cam, [[pierX0, -620, pierZ], [pierX1, -620, pierZ], [pierX1, 960, pierZ], [pierX0, 960, pierZ]], isEvening ? '#4b4137' : '#7c6c5b', '#473c32', 1.2);
+      for (let px = pierX0 + 8; px < pierX1; px += 9) {
+        this.drawLine3D(ctx, cam, [px, -620, pierZ + 0.15], [px, 960, pierZ + 0.15], isEvening ? 'rgba(30, 26, 22, 0.5)' : 'rgba(68, 56, 44, 0.48)', 0.9);
+      }
+      // Pale concrete seawall seating blocks & glossy white tubular 4-rail waterfront guardrail
+      for (let by = -560; by <= 880; by += 180) {
+        this.drawPoly3D(ctx, cam, [[pierX0 - 12, by, pierZ], [pierX0 - 2, by, pierZ], [pierX0 - 2, by + 58, pierZ], [pierX0 - 12, by + 58, pierZ]], isEvening ? '#64748b' : '#cbd5e1', '#475569', 1.0);
+        this.drawLine3D(ctx, cam, [pierX1 - 1, by, pierZ], [pierX1 - 1, by, pierZ + 22], '#f8fafc', 2.0);
+      }
+      for (const rz of [6, 11, 16, 21.5]) {
+        this.drawLine3D(ctx, cam, [pierX1 - 1, -620, pierZ + rz], [pierX1 - 1, 960, pierZ + rz], isEvening ? '#cbd5e1' : '#f8fafc', rz > 20 ? 2.2 : 1.3);
+      }
+      // Overhead Telecabine Lisboa: 3 white steel pylons, twin cables & 3 gliding blue-and-white glass gondolas
+      const cabX = EAST_TAGUS_SHORE_X - 18;
+      const cableZ = pierZ + 115;
+      for (const py of [-480, 180, 820]) {
+        this.drawLine3D(ctx, cam, [cabX, py, pierZ], [cabX, py, cableZ + 10], '#f8fafc', 4.0);
+        this.drawLine3D(ctx, cam, [cabX - 14, py, cableZ + 6], [cabX + 14, py, cableZ + 6], '#e2e8f0', 3.0);
+      }
+      this.drawLine3D(ctx, cam, [cabX - 8, -620, cableZ], [cabX - 8, 960, cableZ], '#334155', 1.5);
+      this.drawLine3D(ctx, cam, [cabX + 8, -620, cableZ], [cabX + 8, 960, cableZ], '#334155', 1.5);
+      for (let gi = 0; gi < 3; gi += 1) {
+        const span = 1480;
+        const gy = -560 + (((animTime * 42) + gi * (span / 3)) % span);
+        const cxCab = cabX + (gi % 2 === 0 ? -8 : 8);
+        this.drawLine3D(ctx, cam, [cxCab, gy, cableZ], [cxCab, gy, cableZ - 14], '#334155', 1.8);
+        this.drawPoly3D(ctx, cam, [[cxCab - 10, gy, cableZ - 32], [cxCab + 10, gy, cableZ - 32], [cxCab + 10, gy, cableZ - 14], [cxCab - 10, gy, cableZ - 14]], isEvening ? '#38bdf8' : '#0284c7', '#f8fafc', 1.6);
+        this.drawPoly3D(ctx, cam, [[cxCab - 7, gy, cableZ - 26], [cxCab + 7, gy, cableZ - 26], [cxCab + 7, gy, cableZ - 16], [cxCab - 7, gy, cableZ - 16]], isEvening ? '#fef08a' : '#bae6fd');
+        // Warm wood bench accent inside gondola cabin
+        this.drawLine3D(ctx, cam, [cxCab - 6, gy, cableZ - 28.5], [cxCab + 6, gy, cableZ - 28.5], '#d97706', 2.0);
       }
     }
 
