@@ -1778,9 +1778,33 @@ class _Mixin {
           for (const ox of [-24, 0, 24]) {
             this.drawPoly3D(ctx, cam, [[cx + ox - 8, y1 - 23.4, gz + 62], [cx + ox + 8, y1 - 23.4, gz + 62], [cx + ox + 8, y1 - 23.4, gz + 86], [cx + ox - 8, y1 - 23.4, gz + 86]], isEvening ? '#fde68a' : '#2c4159', '#645c50', 1.2);
           }
-          // Twin corner Moorish domed bartizan watchtowers
-          for (const bx of [x0 + 10, x1 - 26]) {
-            drawRectBox(bx, y1 - 16, bx + 16, y1 + 4, gz + 34, gz + 62, '#efe5d1', '#d6cbb5', '#9a3412', '#57534e');
+          // Crisp diagonal sawtooth merlon cast shadows across the bastion terrace in daytime
+          if (!isEvening) {
+            for (let mx = x0 + 14; mx < x1 - 18; mx += 24) {
+              this.drawPoly3D(ctx, cam, [[mx, y1 - 8, gz + 44.3], [mx + 12, y1 - 8, gz + 44.3], [mx + 19, y1 - 18, gz + 44.3], [mx + 7, y1 - 18, gz + 44.3]], 'rgba(28, 34, 48, 0.28)');
+            }
+          }
+          // Twin cylindrical Manueline corner bartizan watchtowers (guaritas) with rope-twist cornices, ribbed stone melon domes & 3-lobed finials (DSCF0449.JPG)
+          for (const bx of [x0 + 18, x1 - 18]) {
+            const by = y1 - 4;
+            const br = 8.5;
+            drawRectBox(bx - br, by - br, bx + br, by + br, gz + 34, gz + 60, '#efe5d1', '#d6cbb5', '#e5dbc7', '#645c50');
+            // Carved rope-twist cornice ring
+            this.drawLine3D(ctx, cam, [bx - br - 1.5, by + br + 0.4, gz + 60], [bx + br + 1.5, by + br + 0.4, gz + 60], '#bfb5a2', 2.4);
+            // Ribbed pale limestone melon dome + 3-lobed spherical Manueline stone finial
+            this.drawPoly3D(ctx, cam, [[bx - br, by + br, gz + 60], [bx + br, by + br, gz + 60], [bx + br * 0.65, by + br * 0.4, gz + 71], [bx, by, gz + 75], [bx - br * 0.65, by + br * 0.4, gz + 71]], '#e5dbc7', '#645c50', 1.1);
+            for (const rxOff of [-4.2, 0, 4.2]) {
+              this.drawLine3D(ctx, cam, [bx + rxOff, by + br, gz + 60], [bx + rxOff * 0.25, by + 1, gz + 74], '#cfc4b0', 1.1);
+            }
+            const fPt = this.projectWorldPt(cam, bx, by, gz + 78);
+            if (fPt && fPt.cz < 580) {
+              const fs = clamp(this.focal / fPt.cz, 0.35, 1.3);
+              ctx.fillStyle = shadeColor('#d6cbb5', 1.0, isEvening);
+              ctx.beginPath();
+              ctx.arc(fPt.x, fPt.y, 2.2 * fs, 0, Math.PI * 2);
+              ctx.arc(fPt.x, fPt.y - 3.0 * fs, 1.5 * fs, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
         }
       } else if (style === 'marques-pombal') {
@@ -2060,8 +2084,49 @@ class _Mixin {
           }
         }
       } else if (style === 'meo-arena') {
-        // 1998 MEO Arena / Pavilhao da Utopia sleek curved silver-grey ribbed caravel dome (Oriente waterfront photo)
+        // 1998 MEO Arena / Pavilhao da Utopia sleek curved silver-grey ribbed dome, illuminated glass concourse, banner flags & December Boas Festas tree (IMG_0179.JPG)
         drawRectBox(x0 + 4, y0 + 10, x1 - 4, y1, gz, gz + 54, '#e2e8f0', '#cbd5e1', '#94a3b8', highlighted ? '#facc15' : '#475569');
+        // Continuous brightly illuminated glass concourse colonnade beneath the dome
+        if (cam.camY > y1 - 2) {
+          this.drawPoly3D(ctx, cam, [[x0 + 10, y1 + 0.6, gz + 8], [x1 - 10, y1 + 0.6, gz + 8], [x1 - 10, y1 + 0.6, gz + 36], [x0 + 10, y1 + 0.6, gz + 36]], isEvening ? '#fef9c3' : '#bae6fd', '#334155', 1.2);
+          for (let mx = x0 + 28; mx < x1 - 14; mx += 22) {
+            this.drawLine3D(ctx, cam, [mx, y1 + 0.7, gz + 8], [mx, y1 + 0.7, gz + 36], '#334155', 1.2);
+          }
+          // 6 tall vertical Expo / Arena banner flags along front steps
+          const flagCols = ['#0284c7', '#d97706', '#1e293b', '#dc2626', '#0284c7', '#d97706'];
+          for (let fi = 0; fi < 6; fi += 1) {
+            const fx = x0 + 24 + fi * ((x1 - x0 - 48) / 5);
+            this.drawLine3D(ctx, cam, [fx, y1 + 12, gz], [fx, y1 + 12, gz + 52], '#cbd5e1', 1.5);
+            this.drawPoly3D(ctx, cam, [[fx, y1 + 12, gz + 24], [fx + 7.5, y1 + 12, gz + 24], [fx + 7.5, y1 + 12, gz + 48], [fx, y1 + 12, gz + 48]], flagCols[fi]);
+          }
+          // December Christmas Lisboa illuminated tree & wooden Boas Festas stage box (IMG_0179.JPG)
+          if (state?.month === 12) {
+            const tx = x0 + 34;
+            const ty = y1 + 22;
+            drawRectBox(tx - 16, ty - 6, tx + 16, ty + 6, gz, gz + 16, '#78350f', '#451a03', '#92400e', '#fef08a');
+            this.drawPoly3D(ctx, cam, [[tx - 14, ty, gz + 16], [tx + 14, ty, gz + 16], [tx, ty, gz + 64]], '#14532d', '#166534', 1.0);
+            for (let li = 0; li < 9; li += 1) {
+              const frac = (li + 0.6) / 10;
+              const halfSpan = (1 - frac) * 11;
+              const lp = this.projectWorldPt(cam, tx + ((li % 2 === 0 ? -1 : 1) * halfSpan * 0.55), ty + 1, gz + 16 + frac * 44);
+              if (lp && lp.cz > 18) {
+                ctx.fillStyle = (li + Math.floor(animTime * 3)) % 2 === 0 ? '#fffbeb' : '#fde047';
+                ctx.beginPath();
+                ctx.arc(lp.x, lp.y, clamp((2.6 * this.focal) / lp.cz, 1.4, 4.2), 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+            const tLabelPt = this.projectWorldPt(cam, tx, ty + 7, gz + 9);
+            if (tLabelPt && tLabelPt.cz > 20 && tLabelPt.cz < 540) {
+              ctx.save();
+              ctx.font = '800 7px "Segoe UI", sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillStyle = '#fef08a';
+              ctx.fillText('BOAS FESTAS', tLabelPt.x, tLabelPt.y);
+              ctx.restore();
+            }
+          }
+        }
         drawRectBox(x0 + 14, y0 + 16, x1 - 14, y1 - 6, gz + 54, gz + 94, '#cbd5e1', '#94a3b8', '#e2e8f0', '#475569');
         for (const ox of [-80, -40, 0, 40, 80]) {
           this.drawLine3D(ctx, cam, [cx + ox, y0 + 14, gz + 90], [cx + ox, y1 - 6, gz + 118], '#f8fafc', 2.4);
@@ -2076,6 +2141,53 @@ class _Mixin {
         // Torres Sao Gabriel & Sao Rafael twin Expo 98 nautical glass towers
         drawRectBox(x0 + 10, y0 + 14, cx - 12, y1 - 8, gz, gz + 162, '#e0f2fe', '#93c5fd', '#0284c7', highlighted ? '#facc15' : '#1e3a8a');
         drawRectBox(cx + 12, y0 + 14, x1 - 10, y1 - 8, gz, gz + 162, '#e0f2fe', '#93c5fd', '#0284c7', highlighted ? '#facc15' : '#1e3a8a');
+      } else if (style === 'santa-apolonia-panteao') {
+        // Estacao de Santa Apolonia (1865) neoclassical colonnade + towering luminous Panteao Nacional Baroque dome (IMG00299.jpg)
+        drawRectBox(x0 + 4, y0 + 26, x1 - 4, y1, gz, gz + 64, '#f3ede2', '#ded6c6', '#cbd5e1', highlighted ? '#facc15' : '#57534e');
+        if (cam.camY > y1 - 2) {
+          for (let ci = 0; ci < 5; ci += 1) {
+            const ax = x0 + 24 + ci * ((x1 - x0 - 48) / 4);
+            this.drawPoly3D(ctx, cam, [[ax - 10, y1 + 0.5, gz + 4], [ax + 10, y1 + 0.5, gz + 4], [ax + 10, y1 + 0.5, gz + 42], [ax - 10, y1 + 0.5, gz + 42]], isEvening ? '#fde68a' : '#2c3e50', '#d6cec0', 1.2);
+            this.drawLine3D(ctx, cam, [ax - 12, y1 + 1.0, gz + 2], [ax - 12, y1 + 1.0, gz + 54], '#faf7f0', 2.8);
+          }
+          if (isEvening && typeof ctx.createRadialGradient === 'function') {
+            for (const lx of [x0 + 46, cx, x1 - 46]) {
+              const lp = this.projectWorldPt(cam, lx, y1 + 4, gz + 28);
+              if (lp && lp.cz > 24) {
+                const lr = clamp((28 * this.focal) / lp.cz, 12, 74);
+                const lg = ctx.createRadialGradient(lp.x, lp.y, 2, lp.x, lp.y, lr);
+                lg.addColorStop(0, 'rgba(255, 226, 150, 0.42)');
+                lg.addColorStop(1, 'rgba(255, 210, 120, 0)');
+                ctx.fillStyle = lg;
+                ctx.beginPath();
+                ctx.arc(lp.x, lp.y, lr, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+        }
+        // Luminous white baroque octagonal drum & ribbed dome of Panteao Nacional rising behind Santa Apolonia
+        drawRectBox(cx - 42, y0 + 4, cx + 42, y0 + 52, gz + 64, gz + 114, '#f8fafc', '#e2e8f0', '#cbd5e1', '#64748b');
+        if (isEvening && typeof ctx.createRadialGradient === 'function') {
+          const dp = this.projectWorldPt(cam, cx, y0 + 30, gz + 132);
+          if (dp && dp.cz > 24) {
+            const dr = clamp((58 * this.focal) / dp.cz, 24, 130);
+            const dg = ctx.createRadialGradient(dp.x, dp.y, 4, dp.x, dp.y, dr);
+            dg.addColorStop(0, 'rgba(241, 245, 249, 0.42)');
+            dg.addColorStop(1, 'rgba(226, 232, 240, 0)');
+            ctx.fillStyle = dg;
+            ctx.beginPath();
+            ctx.arc(dp.x, dp.y, dr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        if (cam.camY > y0 + 48) {
+          for (const wx of [-24, 0, 24]) {
+            this.drawPoly3D(ctx, cam, [[cx + wx - 5, y0 + 52.6, gz + 76], [cx + wx + 5, y0 + 52.6, gz + 76], [cx + wx + 5, y0 + 52.6, gz + 102], [cx + wx - 5, y0 + 52.6, gz + 102]], isEvening ? '#e2e8f0' : '#334155');
+          }
+        }
+        this.drawPoly3D(ctx, cam, [[cx - 38, y0 + 46, gz + 114], [cx + 38, y0 + 46, gz + 114], [cx + 22, y0 + 34, gz + 150], [cx, y0 + 28, gz + 162], [cx - 22, y0 + 34, gz + 150]], '#f8fafc', '#94a3b8', 1.2);
+        drawRectBox(cx - 8, y0 + 22, cx + 8, y0 + 36, gz + 160, gz + 178, '#f8fafc', '#e2e8f0', '#cbd5e1', '#64748b');
       } else {
         // Classical Lisbon limestone landmark (Rossio, Mae d'Agua Aqueduct, Gulbenkian, Reitoria, Monasteries & Historic Manors)
         const wallC = style === 'historic-manor' ? '#f5e4c8' : style === 'monastery-gothic' ? '#e7dfd0' : '#efe8da';
@@ -2084,6 +2196,54 @@ class _Mixin {
           for (const ox of [-48, 0, 48]) {
             this.drawPoly3D(ctx, cam, [[cx + ox - 14, y1 + 0.5, gz + 6], [cx + ox + 14, y1 + 0.5, gz + 6], [cx + ox + 14, y1 + 0.5, gz + 66], [cx + ox - 14, y1 + 0.5, gz + 66]], isEvening ? '#fde68a' : '#2c4159', '#64748b', 1.2);
           }
+        }
+      }
+    } else if (spot.skylineStyle === 'martim-moniz-mundial') {
+      // Praca Martim Moniz & Hotel Mundial stepped modernist tower with electric cobalt-blue neon roofline + festive red/gold lanterns (DSCF3909.JPG)
+      drawRectBox(x0 + 8, y0 + 10, x1 - 8, y1 - 36, gz, gz + 132, '#e2e8f0', '#cbd5e1', '#334155', highlighted ? '#facc15' : '#1e293b');
+      drawRectBox(x0 + 48, y0 + 6, x1 - 8, y1 - 40, gz + 132, gz + 158, '#cbd5e1', '#94a3b8', '#1e293b', '#0f172a');
+      if (cam.camY > y1 - 42) {
+        const winY = y1 - 35.4;
+        for (let fz = 34; fz < 126; fz += 22) {
+          for (let wx = x0 + 22; wx < x1 - 24; wx += 24) {
+            this.drawPoly3D(ctx, cam, [[wx, winY, gz + fz], [wx + 14, winY, gz + fz], [wx + 14, winY, gz + fz + 12], [wx, winY, gz + fz + 12]], isEvening ? '#fef08a' : '#334155');
+          }
+        }
+        // Iconic electric cobalt-blue neon trim crowning Hotel Mundial stepped roofline
+        this.drawLine3D(ctx, cam, [x0 + 8, winY + 0.4, gz + 132], [x0 + 48, winY + 0.4, gz + 132], '#38bdf8', 3.0);
+        this.drawLine3D(ctx, cam, [x0 + 48, winY + 0.4, gz + 132], [x0 + 48, winY + 0.4, gz + 158], '#38bdf8', 3.0);
+        this.drawLine3D(ctx, cam, [x0 + 48, winY + 0.4, gz + 158], [x1 - 8, winY + 0.4, gz + 158], '#38bdf8', 3.0);
+        const hmPt = this.projectWorldPt(cam, x1 - 54, winY + 1, gz + 151);
+        if (hmPt && hmPt.cz > 24 && hmPt.cz < 720) {
+          const hs = clamp(this.focal / hmPt.cz, 0.35, 1.15);
+          ctx.save();
+          ctx.font = `800 ${Math.max(6, Math.round(8.5 * hs))}px "Segoe UI", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillText('HOTEL MUNDIAL', hmPt.x, hmPt.y);
+          ctx.restore();
+        }
+      }
+      // Foreground Martim Moniz festival canopy strung with glowing crimson-and-gold lanterns
+      drawRectBox(x0 + 18, y1 - 24, x1 - 18, y1, gz, gz + 44, '#1e293b', '#0f172a', '#dc2626', '#facc15');
+      for (let li = 0; li < 6; li += 1) {
+        const lx = x0 + 34 + li * ((x1 - x0 - 68) / 5);
+        const lPt = this.projectWorldPt(cam, lx, y1 + 1, gz + 38);
+        if (lPt && lPt.cz > 18) {
+          const lr = clamp((4.2 * this.focal) / lPt.cz, 2, 7.5);
+          if (isEvening && typeof ctx.createRadialGradient === 'function') {
+            const lg = ctx.createRadialGradient(lPt.x, lPt.y, 1, lPt.x, lPt.y, lr * 3.0);
+            lg.addColorStop(0, li % 2 === 0 ? 'rgba(239, 68, 68, 0.65)' : 'rgba(250, 204, 21, 0.65)');
+            lg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+            ctx.fillStyle = lg;
+            ctx.beginPath();
+            ctx.arc(lPt.x, lPt.y, lr * 3.0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = li % 2 === 0 ? '#dc2626' : '#facc15';
+          ctx.beginPath();
+          ctx.arc(lPt.x, lPt.y, lr, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
     } else {

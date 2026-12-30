@@ -1099,7 +1099,7 @@ export const LISBOA_CORRIDOR_LANDMARKS = [
     h: 140,
     doorSide: 'north',
     accentColor: '#16a34a',
-    skylineStyle: 'pombaline-grand',
+    skylineStyle: 'martim-moniz-mundial',
     note: 'Bustling cosmopolitan plaza at the foot of Castelo de Sao Jorge and Mouraria right across from Metro Martim Moniz.'
   },
   {
@@ -1300,7 +1300,7 @@ export const LISBOA_CORRIDOR_LANDMARKS = [
     w: 230,
     h: 140,
     accentColor: '#2563eb',
-    skylineStyle: 'pombaline-grand',
+    skylineStyle: 'santa-apolonia-panteao',
     note: 'Lisbon oldest neoclassical railway terminus (1865) and the nearby Museu do Fado celebrating Alfama musical heritage beside Metro Santa Apolonia.'
   },
   {

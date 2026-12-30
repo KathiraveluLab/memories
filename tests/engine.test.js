@@ -3192,6 +3192,9 @@ test('Lisboa 3D realism overhaul: fog blending, directional sun shadows, outdoor
     { name: 'estrela-park-spring', x: -340, y: 400, yaw: 0, minutes: 11 * 60, month: 4 },
     { name: 'ist-alameda-campus-day', x: 1955, y: 65, yaw: -Math.PI * 0.5, minutes: 14 * 60, month: 5 },
     { name: 'oceanario-expo98-boardwalk', x: 3865, y: 690, yaw: -Math.PI * 0.35, minutes: 15 * 60, month: 6 },
+    { name: 'santa-apolonia-panteao-twilight', x: 2415, y: 960, yaw: -Math.PI * 0.5, minutes: 21 * 60 + 15, month: 5 },
+    { name: 'martim-moniz-mundial-night', x: 2488, y: 650, yaw: -Math.PI * 0.5, minutes: 22 * 60, month: 2 },
+    { name: 'meo-arena-december', x: 3940, y: -150, yaw: -Math.PI * 0.5, minutes: 20 * 60, month: 12 },
     ...(lxVenue ? [{ name: 'lx-factory-bohemian-shop', x: lxVenue.doorX, y: lxVenue.doorY + 120, yaw: -Math.PI * 0.5, minutes: 14 * 60, month: 6 }] : [])
   ];
   for (const c of outdoorCases) {
@@ -3210,13 +3213,16 @@ test('Lisboa 3D realism overhaul: fog blending, directional sun shadows, outdoor
     assert.ok(stats.linearGrads > 0, `Expected gradient shading for ${c.name}`);
   }
 
-  // 4) Indoor 3D renders: Cafe A Brasileira (day & evening), tasca restaurant (seated meal), IST university, Oceanario (N/W/E habitats), and Bar da Noite
+  // 4) Indoor 3D renders: Cafe A Brasileira (day & evening), tasca restaurant (seated meal), IST university, Oceanario (N/W/E habitats), Bar da Noite, Colombo, Campo Pequeno, and Zoo
   const brasileira = findEnterableVenueById('cafe-do-poeta') || VENUES.find((v) => v.archStyle === 'brasileira');
   const tasca = VENUES.find((v) => v.interiorTheme?.layout === 'restaurant');
   const uni = findEnterableVenueById('site-ist-alameda');
   const oceanario = findEnterableVenueById('site-oceanario-de-lisboa');
   const bar = VENUES.find((v) => v.interiorTheme?.layout === 'bar');
-  assert.ok(brasileira && tasca && uni && oceanario && bar, 'Expected cafe, restaurant, university, aquarium, and bar venues in dataset');
+  const colombo = findEnterableVenueById('site-centro-colombo-benfica');
+  const campoPequeno = findEnterableVenueById('campo-pequeno-dome');
+  const zoo = findEnterableVenueById('site-jardim-zoologico-portico');
+  assert.ok(brasileira && tasca && uni && oceanario && bar && colombo && campoPequeno && zoo, 'Expected all landmark venues in dataset');
 
   const indoorCases = [
     { venue: brasileira, minutes: 10 * 60, seated: null, yaw: -Math.PI * 0.5 },
@@ -3231,7 +3237,10 @@ test('Lisboa 3D realism overhaul: fog blending, directional sun shadows, outdoor
     { venue: oceanario, minutes: 14 * 60, seated: null, yaw: -Math.PI * 0.5 },
     { venue: oceanario, minutes: 14 * 60, seated: null, yaw: Math.PI },
     { venue: oceanario, minutes: 14 * 60, seated: null, yaw: 0 },
-    { venue: bar, minutes: 22 * 60, seated: null, yaw: -Math.PI * 0.5 }
+    { venue: bar, minutes: 22 * 60, seated: null, yaw: -Math.PI * 0.5 },
+    { venue: colombo, minutes: 16 * 60, seated: null, yaw: -Math.PI * 0.5 },
+    { venue: campoPequeno, minutes: 15 * 60, seated: null, yaw: -Math.PI * 0.5 },
+    { venue: zoo, minutes: 13 * 60, seated: null, yaw: -Math.PI * 0.5 }
   ];
   for (const ic of indoorCases) {
     const { ctx, stats } = makeCtx();

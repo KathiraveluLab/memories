@@ -515,16 +515,42 @@ class _Mixin {
             ctx.restore();
           }
         } else if (isZoo) {
-          // Jardim Zoologico de Lisboa (Sete Rios) Panoramic Savanna & Dolphin Bay Habitat Overlook!
-          this.drawPoly3D(ctx, cam, [lerpW(0.06, 38), lerpW(0.94, 38), lerpW(0.94, 124), lerpW(0.06, 124)], '#bae6fd', '#15803d', 2.2);
-          this.drawPoly3D(ctx, cam, [lerpW(0.06, 38), lerpW(0.58, 38), lerpW(0.58, 72), lerpW(0.06, 72)], '#84cc16');
-          this.drawPoly3D(ctx, cam, [lerpW(0.58, 38), lerpW(0.94, 38), lerpW(0.94, 68), lerpW(0.58, 68)], '#0284c7');
-          // Giraffe & Acacia silhouette on left savanna + overhead Teleferico cable car + Dolphin Bay right
-          this.drawPoly3D(ctx, cam, [lerpW(0.22, 54), lerpW(0.32, 54), lerpW(0.3, 66), lerpW(0.22, 66)], '#f59e0b', '#78350f', 1);
-          this.drawLine3D(ctx, cam, lerpW(0.3, 64), lerpW(0.35, 98), '#f59e0b', 4.5);
-          this.drawLine3D(ctx, cam, lerpW(0.08, 112), lerpW(0.92, 112), '#334155', 1.6);
+          // Jardim Zoologico de Lisboa (Sete Rios): Golden-ochre meerkat savanna (DSCF0850.JPG), overhead Teleferico & Dolphin Bay!
+          this.drawPoly3D(ctx, cam, [lerpW(0.05, 36), lerpW(0.95, 36), lerpW(0.95, 128), lerpW(0.05, 128)], '#bae6fd', '#78350f', 2.4);
+          // Dolphin Bay teal water on right side
+          this.drawPoly3D(ctx, cam, [lerpW(0.68, 36), lerpW(0.95, 36), lerpW(0.95, 72), lerpW(0.68, 72)], '#0284c7');
+          // Golden-ochre sandy African meerkat savanna dunes on left/center
+          this.drawPoly3D(ctx, cam, [lerpW(0.05, 36), lerpW(0.68, 36), lerpW(0.68, 86), lerpW(0.50, 94), lerpW(0.28, 80), lerpW(0.05, 88)], '#d99b52');
+          this.drawPoly3D(ctx, cam, [lerpW(0.05, 36), lerpW(0.68, 36), lerpW(0.68, 58), lerpW(0.05, 58)], '#c27d38');
+          // Cylindrical tan shelter rock & dark burrow opening
+          this.drawPoly3D(ctx, cam, [lerpW(0.11, 52), lerpW(0.20, 52), lerpW(0.20, 102), lerpW(0.11, 102)], '#a68c72', '#6b5642', 1.2);
+          this.drawPoly3D(ctx, cam, [lerpW(0.46, 60), lerpW(0.54, 60), lerpW(0.52, 68), lerpW(0.48, 68)], '#452c14');
+          // 3 upright sentinel meerkats (suricatas) standing watch on the sand
+          for (const mu of [0.28, 0.42, 0.58]) {
+            const mp = this.projectWorldPt(cam, a[0] + (b[0] - a[0]) * mu, a[1] + 2, 68);
+            if (mp && mp.cz > 24 && mp.cz < 560) {
+              const ms = clamp(this.focal / mp.cz, 0.4, 1.4);
+              ctx.fillStyle = '#8d6e4c';
+              ctx.beginPath();
+              ctx.ellipse(mp.x, mp.y + 4 * ms, 4.2 * ms, 10.5 * ms, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#e7d5b8';
+              ctx.beginPath();
+              ctx.ellipse(mp.x + 1.1 * ms, mp.y + 5 * ms, 2.5 * ms, 7.2 * ms, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#a68762';
+              ctx.beginPath();
+              ctx.arc(mp.x, mp.y - 7.5 * ms, 3.6 * ms, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#291e14';
+              ctx.fillRect(mp.x - 3.6 * ms, mp.y - 9.0 * ms, 1.8 * ms, 1.8 * ms);
+              ctx.fillRect(mp.x + 1.8 * ms, mp.y - 9.0 * ms, 1.8 * ms, 1.8 * ms);
+            }
+          }
+          // Overhead red Teleferico cable car crossing the zoo sky
+          this.drawLine3D(ctx, cam, lerpW(0.06, 114), lerpW(0.94, 114), '#334155', 1.6);
           const cabU = 0.14 + ((animTime * 0.08) % 0.72);
-          this.drawPoly3D(ctx, cam, [lerpW(cabU, 100), lerpW(cabU + 0.05, 100), lerpW(cabU + 0.05, 109), lerpW(cabU, 109)], '#dc2626', '#ffffff', 1);
+          this.drawPoly3D(ctx, cam, [lerpW(cabU, 102), lerpW(cabU + 0.05, 102), lerpW(cabU + 0.05, 111), lerpW(cabU, 111)], '#dc2626', '#ffffff', 1);
         } else if (layout === 'stadium') {
           // Estadio da Luz / Estadio Jose Alvalade: Panoramic Glass Concourse overlooking the Football Pitch & Tiered Stands!
           const clubCol = theme.clubColor || '#dc2626';
@@ -646,9 +672,36 @@ class _Mixin {
               ctx.restore();
             }
           }
-          // Second-floor mezzanine slab & translucent blue glass safety railing
+          // Second-floor mezzanine slab with emerald-green wrought-iron balcony railing, steel handrail, brass finials & potted palms (Colombo DSCF4650.JPG)
           this.drawPoly3D(ctx, cam, [lerpW(0.02, 84), lerpW(0.98, 84), lerpW(0.98, 92), lerpW(0.02, 92)], '#cbd5e1', '#64748b', 1.2);
-          this.drawPoly3D(ctx, cam, [lerpW(0.02, 92), lerpW(0.98, 92), lerpW(0.98, 104), lerpW(0.02, 104)], 'rgba(125, 211, 252, 0.42)', '#0284c7', 1.2);
+          this.drawPoly3D(ctx, cam, [lerpW(0.02, 92), lerpW(0.98, 92), lerpW(0.98, 103), lerpW(0.02, 103)], 'rgba(20, 83, 45, 0.35)', '#14532d', 1.4);
+          this.drawLine3D(ctx, cam, lerpW(0.02, 103.5), lerpW(0.98, 103.5), '#e2e8f0', 2.4);
+          for (let bu = 0.06; bu <= 0.94; bu += 0.08) {
+            this.drawLine3D(ctx, cam, lerpW(bu, 92), lerpW(bu, 103.5), '#14532d', 1.5);
+            const fPt = this.projectWorldPt(cam, a[0] + (b[0] - a[0]) * bu, a[1] + 2, 105);
+            if (fPt && fPt.cz > 24 && fPt.cz < 580 && Math.round(bu * 100) % 16 === 6) {
+              ctx.fillStyle = '#d4af37';
+              ctx.beginPath();
+              ctx.arc(fPt.x, fPt.y, clamp((2.6 * this.focal) / fPt.cz, 1.4, 4.5), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          // Potted tropical indoor palms along mezzanine balcony
+          for (const pu of [0.14, 0.50, 0.86]) {
+            this.drawPoly3D(ctx, cam, [lerpW(pu - 0.02, 92), lerpW(pu + 0.02, 92), lerpW(pu + 0.025, 100), lerpW(pu - 0.025, 100)], '#334155');
+            this.drawPoly3D(ctx, cam, [lerpW(pu - 0.06, 108), lerpW(pu, 122), lerpW(pu + 0.06, 108)], '#15803d');
+          }
+          // Suspended sculptural Discoveries Caravel sail installation with crimson Order of Christ cross (Colombo DSCF4650.JPG)
+          if (venue.id === 'site-centro-colombo-benfica' || isMall) {
+            this.drawLine3D(ctx, cam, [380, 175, ceilZ], [380, 175, 118], '#d4af37', 1.8);
+            this.drawPoly3D(ctx, cam, [[310, 178, 88], [362, 178, 88], [356, 170, 126], [318, 170, 122]], '#fef3c7', '#b45309', 1.4);
+            this.drawPoly3D(ctx, cam, [[398, 178, 86], [452, 178, 86], [444, 170, 124], [404, 170, 120]], '#fef3c7', '#b45309', 1.4);
+            // Crimson Cross of the Order of Christ emblem on main suspended caravel sail
+            this.drawLine3D(ctx, cam, [336, 175, 96], [336, 175, 118], '#dc2626', 3.0);
+            this.drawLine3D(ctx, cam, [324, 175, 107], [348, 175, 107], '#dc2626', 3.0);
+            this.drawLine3D(ctx, cam, [424, 175, 94], [424, 175, 116], '#dc2626', 2.8);
+            this.drawLine3D(ctx, cam, [412, 175, 105], [436, 175, 105], '#dc2626', 2.8);
+          }
           // Diagonal moving atrium escalator with animated treads!
           this.drawPoly3D(ctx, cam, [lerpW(0.24, 38), lerpW(0.30, 38), lerpW(0.46, 92), lerpW(0.40, 92)], '#334155', '#94a3b8', 1.6);
           for (let stepI = 0; stepI < 6; stepI += 1) {
@@ -941,6 +994,14 @@ class _Mixin {
           for (const [u, col] of [[0.28, '#38bdf8'], [0.72, '#fb7185']]) {
             this.drawPoly3D(ctx, cam, [lerpW(u - 0.14, 38), lerpW(u + 0.14, 38), lerpW(u + 0.14, 80), lerpW(u - 0.14, 80)], '#f8fafc', col, 1.6);
             this.drawPoly3D(ctx, cam, [lerpW(u - 0.14, 96), lerpW(u + 0.14, 96), lerpW(u + 0.14, 138), lerpW(u - 0.14, 138)], '#ffffff', col, 1.4);
+          }
+        } else if (isZoo) {
+          // Botanical Lisbon Zoo side windows overlooking palms & warm terracotta savanna walkways
+          for (const u of [0.28, 0.72]) {
+            this.drawPoly3D(ctx, cam, [lerpW(u - 0.14, 42), lerpW(u + 0.14, 42), lerpW(u + 0.14, 108), lerpW(u - 0.14, 108)], '#d1fae5', '#15803d', 1.8);
+            this.drawPoly3D(ctx, cam, [lerpW(u - 0.14, 42), lerpW(u + 0.14, 42), lerpW(u + 0.14, 62), lerpW(u - 0.14, 62)], '#d99b52');
+            this.drawLine3D(ctx, cam, lerpW(u, 42), lerpW(u, 88), '#78350f', 2.8);
+            this.drawPoly3D(ctx, cam, [lerpW(u - 0.08, 82), lerpW(u, 102), lerpW(u + 0.08, 82)], '#15803d');
           }
         } else if (isUniversity) {
           // IST Tecnico Lisboa dark-framed horizontal Venetian blinds over side windows (July 2019 photo)
@@ -1550,6 +1611,48 @@ class _Mixin {
       // Recessed rectangular white ceiling light panels (Tecnico Lisboa seminar room photo, IMG_8792.JPG)
       for (const lx of [220, 380, 540]) {
         this.drawPoly3D(ctx, cam, [[lx - 26, 224, ceilZ - 1.5], [lx + 26, 224, ceilZ - 1.5], [lx + 26, 256, ceilZ - 1.5], [lx - 26, 256, ceilZ - 1.5]], '#f8fafc', '#64748b', 1.2);
+      }
+    } else if (isArena) {
+      // Campo Pequeno radial spoked circular glass skylight, metallic fairy-light chandelier ring & draped steel columns (DSCF6530.JPG)
+      if (venue.id === 'campo-pequeno-dome') {
+        const skPt = this.projectWorldPt(cam, 380, 240, ceilZ - 2);
+        if (skPt && skPt.cz > 24) {
+          const sr = clamp((92 * this.focal) / skPt.cz, 28, 160);
+          ctx.save();
+          ctx.translate(skPt.x, skPt.y);
+          ctx.scale(1, 0.36);
+          ctx.fillStyle = 'rgba(240, 249, 255, 0.72)';
+          ctx.beginPath();
+          ctx.arc(0, 0, sr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 2.6;
+          for (let ri = 0; ri < 12; ri += 1) {
+            const ang = (ri / 12) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(ang) * sr, Math.sin(ang) * sr);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 4.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, sr * 0.34, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      for (const [cxCol, cyCol] of [[130, 195], [630, 195], [130, 315], [630, 315]]) {
+        this.drawLine3D(ctx, cam, [cxCol, cyCol, 0], [cxCol, cyCol, ceilZ], '#94a3b8', 7.5);
+        for (let fz = 26; fz < ceilZ - 12; fz += 20) {
+          const fp = this.projectWorldPt(cam, cxCol, cyCol, fz);
+          if (fp && fp.cz > 18) {
+            ctx.fillStyle = (Math.round(fz / 20) + Math.floor(animTime * 4)) % 2 === 0 ? '#fffbeb' : '#fde047';
+            ctx.beginPath();
+            ctx.arc(fp.x, fp.y, clamp((2.6 * this.focal) / fp.cz, 1.4, 4.0), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       }
     } else if (isMall || isStation) {
       // Clean architectural linear LED ceiling strips
