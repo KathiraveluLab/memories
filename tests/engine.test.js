@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { buildOverworldPath } from '../src/app/pathfinding.js';
 import { geoToLisboaWorld } from '../src/app/osmMap.js';
 import { LisboaStreetView3DRenderer } from '../src/streetview3d.js';
-import { computeRiverBridgeVisibility } from '../src/render/street3d/constants.js';
+import { computeRiverBridgeVisibility, blendHexWithFog, getSunShadowVector } from '../src/render/street3d/constants.js';
 
 import {
   NEIGHBORHOODS,
@@ -3112,6 +3112,132 @@ test('seasonal May and June Jacaranda blossom drift along Avenida da Liberdade a
       `${viewMode}: Parque Eduardo VII in June (${juneParque}) should drift more blossoms than Belem in May (${mayBelem})`
     );
     assert.ok(julyAvenida <= 4, `${viewMode}: Avenida da Liberdade in July should have no blossom drift (${julyAvenida})`);
+  }
+});
+
+test('Lisboa 3D realism overhaul: fog blending, directional sun shadows, outdoor scenes, and warm interiors render cleanly', () => {
+  // 1) Pure atmospheric helpers
+  const nearDay = blendHexWithFog('#ffffff', 120, false, false);
+  const farDay = blendHexWithFog('#ffffff', 980, false, false);
+  const farNight = blendHexWithFog('#f0ead8', 1100, true, false);
+  assert.equal(nearDay, 'rgb(255,255,255)');
+  assert.notEqual(farDay, nearDay, 'Distant facades should blend toward Atlantic horizon haze');
+  assert.notEqual(farNight, farDay, 'Evening fog tint should differ from daytime haze');
+
+  const daySun = getSunShadowVector(false, false);
+  const goldenSun = getSunShadowVector(false, true);
+  const eveningSun = getSunShadowVector(true, false);
+  assert.ok(goldenSun.dx > daySun.dx, 'Golden-hour shadows should stretch longer than midday shadows');
+  assert.ok(daySun.dx > eveningSun.dx, 'Evening shadows should contract to soft ambient grounding');
+
+  // 2) Recording mock canvas supporting linear/radial gradients & composite mode
+  const makeCtx = () => {
+    const stats = { calls: 0, linearGrads: 0, radialGrads: 0, texts: [] };
+    const noop = () => { stats.calls += 1; };
+    const ctx = {
+      fillStyle: '#000',
+      strokeStyle: '#000',
+      lineWidth: 1,
+      font: '12px sans-serif',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+      globalAlpha: 1,
+      globalCompositeOperation: 'source-over',
+      save: noop,
+      restore: noop,
+      translate: noop,
+      scale: noop,
+      rotate: noop,
+      setLineDash: noop,
+      beginPath: noop,
+      closePath: noop,
+      moveTo: noop,
+      lineTo: noop,
+      arc: noop,
+      arcTo: noop,
+      ellipse: noop,
+      quadraticCurveTo: noop,
+      rect: noop,
+      fillRect: noop,
+      strokeRect: noop,
+      clearRect: noop,
+      fill: noop,
+      stroke: noop,
+      clip: noop,
+      fillText(txt) {
+        stats.calls += 1;
+        stats.texts.push(String(txt));
+      },
+      measureText(txt) {
+        return { width: String(txt || '').length * 6.5 };
+      },
+      createLinearGradient() {
+        stats.linearGrads += 1;
+        return { addColorStop() {} };
+      },
+      createRadialGradient() {
+        stats.radialGrads += 1;
+        return { addColorStop() {} };
+      }
+    };
+    return { ctx, stats };
+  };
+
+  // 3) Outdoor 3D renders across Chiado (daytime summer), Alameda (evening), Terreiro do Paco (evening), and Jardim da Estrela (spring)
+  const outdoorCases = [
+    { name: 'chiado-brasileira-day', x: 960, y: 540, yaw: -Math.PI * 0.45, minutes: 13 * 60, month: 7 },
+    { name: 'alameda-fountain-night', x: 1620, y: -1580, yaw: -Math.PI * 0.5, minutes: 22 * 60, month: 5 },
+    { name: 'terreiro-tagus-night', x: 1020, y: 950, yaw: Math.PI * 0.5, minutes: 22 * 60, month: 8 },
+    { name: 'estrela-park-spring', x: -340, y: 400, yaw: 0, minutes: 11 * 60, month: 4 }
+  ];
+  for (const c of outdoorCases) {
+    const { ctx, stats } = makeCtx();
+    const renderer = new LisboaCanvasRenderer({ width: 920, height: 560, getContext: () => ctx });
+    const eng = new MemoriesGameEngine();
+    eng.setMonth(c.month, { silent: true });
+    const st = eng.getState();
+    st.viewMode = 'street3d';
+    st.minutesOfDay = c.minutes;
+    st.player.x = c.x;
+    st.player.y = c.y;
+    st.cameraYaw = c.yaw;
+    assert.doesNotThrow(() => renderer.render(st, null, 2.4), `Outdoor render failed for ${c.name}`);
+    assert.ok(stats.calls > 150, `Expected substantial draw calls for ${c.name}, got ${stats.calls}`);
+    assert.ok(stats.linearGrads > 0, `Expected gradient shading for ${c.name}`);
+  }
+
+  // 4) Indoor 3D renders: Cafe A Brasileira (day & evening), tasca restaurant (seated meal), and IST university
+  const brasileira = findEnterableVenueById('cafe-do-poeta') || VENUES.find((v) => v.archStyle === 'brasileira');
+  const tasca = VENUES.find((v) => v.interiorTheme?.layout === 'restaurant');
+  const uni = findEnterableVenueById('site-ist-alameda');
+  assert.ok(brasileira && tasca && uni, 'Expected cafe, restaurant, and university venues in dataset');
+
+  const indoorCases = [
+    { venue: brasileira, minutes: 10 * 60, seated: null },
+    { venue: brasileira, minutes: 21 * 60 + 30, seated: null },
+    {
+      venue: tasca,
+      minutes: 20 * 60,
+      seated: { venueId: tasca.id, itemId: 'sardinhas-assadas', itemName: 'Sardinhas Assadas', servingType: 'plate', timer: 3 }
+    },
+    { venue: uni, minutes: 18 * 60, seated: null }
+  ];
+  for (const ic of indoorCases) {
+    const { ctx, stats } = makeCtx();
+    const renderer = new LisboaCanvasRenderer({ width: 920, height: 560, getContext: () => ctx });
+    const eng = new MemoriesGameEngine();
+    const st = eng.getState();
+    st.viewMode = 'street3d';
+    st.mode = 'interior';
+    st.currentVenueId = ic.venue.id;
+    st.minutesOfDay = ic.minutes;
+    st.player.x = 380;
+    st.player.y = 360;
+    st.cameraYaw = -Math.PI * 0.5;
+    st.seatedDining = ic.seated;
+    assert.doesNotThrow(() => renderer.render(st, null, 1.8), `Indoor render failed for ${ic.venue.id}`);
+    assert.ok(stats.linearGrads >= 3, `Expected AO wall gradients inside ${ic.venue.id}, got ${stats.linearGrads}`);
+    assert.ok(stats.radialGrads >= 1, `Expected lamp glow / vignette radial gradients inside ${ic.venue.id}`);
   }
 });
 

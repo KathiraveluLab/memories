@@ -31,7 +31,7 @@ import {
 } from '../../data.js';
 import { getDayPhase, computeFunicularCarPose } from '../../engine.js';
 import {
-  ELEV_3D_SCALE, getTerrainElevation, ALL_STOPS, NEAR_Z, MAX_VIEW_DIST, FOV_DEG, EYE_HEIGHT, STREET_TREES, STREET_LAMPS, clamp, drawRoundedRect, parseHexRgb, shadeColor, getVenueHeight, getVenueWallBaseColor, getVenueTileMode, clipPolyNearZ, clipSegmentNearZ, rayBoxEntryDistance, getBoxViewOrdering, sortOccludersBackToFront, pointInPolygon2D, findNearestStreetName, CALCADA_TEX_SIZE, CALCADA_TEX_MASK, IS_LITTLE_ENDIAN, hash2DInt, buildCalcadaTextureData
+  ELEV_3D_SCALE, getTerrainElevation, ALL_STOPS, NEAR_Z, MAX_VIEW_DIST, FOV_DEG, EYE_HEIGHT, STREET_TREES, STREET_LAMPS, clamp, drawRoundedRect, parseHexRgb, shadeColor, getSunShadowVector, getVenueHeight, getVenueWallBaseColor, getVenueTileMode, clipPolyNearZ, clipSegmentNearZ, rayBoxEntryDistance, getBoxViewOrdering, sortOccludersBackToFront, pointInPolygon2D, findNearestStreetName, CALCADA_TEX_SIZE, CALCADA_TEX_MASK, IS_LITTLE_ENDIAN, hash2DInt, buildCalcadaTextureData
 } from './constants.js';
 
 class _Mixin {
@@ -393,10 +393,11 @@ class _Mixin {
       treeHighlight = '#64ba7c';
     }
 
-    // 1. Stone sidewalk tree-well curb ring & dappled ground shadow
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+    // 1. Stone sidewalk tree-well curb ring & directional dappled ground shadow aligned to Lisbon sun vector
+    const sunVec = getSunShadowVector(isEvening, (monthInfo.foliageMode || '') === 'autumn');
+    ctx.fillStyle = sunVec.tint;
     ctx.beginPath();
-    ctx.ellipse(base.x + canopyR * 0.1, base.y + 1, canopyR * 0.92, canopyR * 0.28, 0, 0, Math.PI * 2);
+    ctx.ellipse(base.x + canopyR * (0.12 + sunVec.dx * 0.45), base.y + 1 + canopyR * sunVec.dy * 0.14, canopyR * 0.96, canopyR * 0.28, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = shadeColor('#d6cfc0', 0.92, isEvening);
@@ -510,27 +511,61 @@ class _Mixin {
 
   drawStreetlamp3D(ctx, cam, lamp, isEvening, isGolden) {
     const gz = getTerrainElevation(lamp.x, lamp.y);
-    this.drawLine3D(ctx, cam, [lamp.x, lamp.y, gz], [lamp.x, lamp.y, gz + 64], '#1e293b', 2.4);
-    const top = this.projectWorldPt(cam, lamp.x, lamp.y, gz + 66);
+    const lampsGlowing = isEvening || isGolden;
+    // Crisp daylight pole ground shadow OR warm amber sodium-vapor light pool on calcada at dusk/night (Marques de Pombal photo)
+    if (lampsGlowing) {
+      this.drawGroundGlowPool3D?.(
+        ctx,
+        cam,
+        lamp.x,
+        lamp.y,
+        gz + 0.45,
+        74,
+        34,
+        'rgba(255, 212, 118, 0.34)',
+        'rgba(251, 146, 60, 0)'
+      );
+    } else {
+      const sunVec = getSunShadowVector(false, false);
+      this.drawLine3D(ctx, cam, [lamp.x, lamp.y, gz + 0.35], [lamp.x + sunVec.dx * 52, lamp.y + sunVec.dy * 52, gz + 0.35], sunVec.tint, 2.2);
+    }
+    // Ornate fluted cast-iron Lisbon lamp post: tapered base plinth, slender column & scrolled bracket
+    this.drawLine3D(ctx, cam, [lamp.x, lamp.y, gz], [lamp.x, lamp.y, gz + 12], '#27313d', 4.4);
+    this.drawLine3D(ctx, cam, [lamp.x, lamp.y, gz + 12], [lamp.x, lamp.y, gz + 60], '#1e293b', 2.4);
+    this.drawLine3D(ctx, cam, [lamp.x - 4.2, lamp.y, gz + 58], [lamp.x + 4.2, lamp.y, gz + 58], '#334155', 1.8);
+    const top = this.projectWorldPt(cam, lamp.x, lamp.y, gz + 65);
     if (!top) return;
-    const r = clamp((5.5 * this.focal) / top.cz, 2, 11);
-    if (isEvening || isGolden) {
-      const glow = ctx.createRadialGradient(top.x, top.y, 1, top.x, top.y, r * 5.5);
-      glow.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
-      glow.addColorStop(0.45, 'rgba(251, 191, 36, 0.25)');
+    const r = clamp((5.6 * this.focal) / top.cz, 2, 11);
+    if (lampsGlowing && typeof ctx.createRadialGradient === 'function') {
+      const glow = ctx.createRadialGradient(top.x, top.y, 1, top.x, top.y, r * 6.0);
+      glow.addColorStop(0, 'rgba(254, 240, 138, 0.90)');
+      glow.addColorStop(0.42, 'rgba(251, 191, 36, 0.28)');
       glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(top.x, top.y, r * 5.5, 0, Math.PI * 2);
+      ctx.arc(top.x, top.y, r * 6.0, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = isEvening || isGolden ? '#fef08a' : '#e2e8f0';
+    // Hexagonal Lisbon wrought-iron lantern glass housing & finial cap
+    ctx.fillStyle = lampsGlowing ? '#fef08a' : '#e2e8f0';
     ctx.beginPath();
-    ctx.arc(top.x, top.y, r, 0, Math.PI * 2);
+    ctx.moveTo(top.x - r * 0.72, top.y + r * 0.95);
+    ctx.lineTo(top.x + r * 0.72, top.y + r * 0.95);
+    ctx.lineTo(top.x + r * 1.0, top.y - r * 0.45);
+    ctx.lineTo(top.x, top.y - r * 1.25);
+    ctx.lineTo(top.x - r * 1.0, top.y - r * 0.45);
+    ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 1.2;
     ctx.stroke();
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.moveTo(top.x - r * 1.1, top.y - r * 0.45);
+    ctx.lineTo(top.x, top.y - r * 1.55);
+    ctx.lineTo(top.x + r * 1.1, top.y - r * 0.45);
+    ctx.closePath();
+    ctx.fill();
   }
 
   drawBench3D(ctx, cam, spot, captured, isEvening) {
@@ -677,7 +712,55 @@ class _Mixin {
     const px = stop.platformX;
     const py = stop.platformY;
     const gz = getTerrainElevation(px, py);
-    this.drawLine3D(ctx, cam, [px, py, gz], [px, py, gz + 50], '#334155', 2.4);
+    const dist = Math.hypot(px - cam.camX, py - cam.camY);
+
+    // Classic yellow Carris bus/tram stop pole, mid-pole timetable & route flag (Castelo / 737 photo)
+    const poleCol = stop.mode === 'tram' ? '#eab308' : '#f59e0b';
+    this.drawLine3D(ctx, cam, [px, py, gz], [px, py, gz + 50], poleCol, 2.8);
+    this.drawPoly3D(ctx, cam, [[px - 3.6, py + 0.3, gz + 20], [px + 3.6, py + 0.3, gz + 20], [px + 3.6, py + 0.3, gz + 34], [px - 3.6, py + 0.3, gz + 34]], '#f8fafc', '#334155', 0.9);
+
+    // Compact slate-and-glass Lisbon bus shelter + backlit ad vitrine + dark-green CML municipal bin
+    if (stop.mode !== 'tram' && dist < 520) {
+      const sx0 = px + 10;
+      const sx1 = px + 46;
+      const sy = py - 5;
+      // Glass back panel
+      this.drawPoly3D(ctx, cam, [[sx0, sy, gz], [sx1, sy, gz], [sx1, sy, gz + 38], [sx0, sy, gz + 38]], isEvening ? 'rgba(148, 163, 184, 0.35)' : 'rgba(186, 230, 253, 0.42)', '#334155', 1.2);
+      // Cantilevered dark-slate roof canopy
+      this.drawPoly3D(ctx, cam, [[sx0 - 2, sy, gz + 38], [sx1 + 2, sy, gz + 38], [sx1 + 2, sy + 14, gz + 36], [sx0 - 2, sy + 14, gz + 36]], '#334155', '#1e293b', 1.1);
+      // Support stanchions
+      this.drawLine3D(ctx, cam, [sx0, sy, gz], [sx0, sy, gz + 38], '#1e293b', 2.0);
+      this.drawLine3D(ctx, cam, [sx1, sy, gz], [sx1, sy, gz + 38], '#1e293b', 2.0);
+      // Backlit vertical ad vitrine box on right edge of shelter
+      this.drawPoly3D(ctx, cam, [[sx1 - 10, sy + 0.6, gz + 4], [sx1 - 1, sy + 0.6, gz + 4], [sx1 - 1, sy + 0.6, gz + 34], [sx1 - 10, sy + 0.6, gz + 34]], isEvening ? '#fef3c7' : '#e2e8f0', '#0f172a', 1.0);
+      // Dark-green CML municipal street waste bin beside the stop pole
+      const bx = px - 10;
+      this.drawPoly3D(ctx, cam, [[bx - 3.5, py, gz + 3], [bx + 3.5, py, gz + 3], [bx + 4.0, py, gz + 16], [bx - 4.0, py, gz + 16]], shadeColor('#166534', 1.0, isEvening), '#052e16', 1.0);
+      this.drawLine3D(ctx, cam, [bx, py, gz], [bx, py, gz + 17], '#1e293b', 1.4);
+    }
+
+    // Glowing blue European "P" parking sign on evening/night Bairro Alto & Chiado curbs
+    if (isEvening && dist < 420 && ((Math.round(px) + Math.round(py)) % 3 === 0)) {
+      const rx = px - 22;
+      this.drawLine3D(ctx, cam, [rx, py, gz], [rx, py, gz + 40], '#475569', 1.6);
+      const pSign = this.projectWorldPt(cam, rx, py, gz + 40);
+      if (pSign && pSign.cz > 20) {
+        const ps = clamp(this.focal / pSign.cz, 0.35, 1.1);
+        const bw = 12 * ps;
+        drawRoundedRect(ctx, pSign.x - bw * 0.5, pSign.y - bw * 0.5, bw, bw, 2);
+        ctx.fillStyle = '#0284c7';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `800 ${Math.max(6, Math.round(8 * ps))}px "Segoe UI", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('P', pSign.x, pSign.y + 3 * ps);
+        ctx.textAlign = 'left';
+      }
+    }
+
     const sign = this.projectWorldPt(cam, px, py, gz + 50);
     if (!sign) return;
     const s = clamp(this.focal / sign.cz, 0.35, 1.3);

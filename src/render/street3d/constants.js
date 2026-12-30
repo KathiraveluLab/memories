@@ -175,6 +175,46 @@ export function shadeColor(hex, factor, evening = false) {
   return `rgb(${nr},${ng},${nb})`;
 }
 
+export function blendHexWithFog(hex, dist, isEvening = false, isGolden = false, wet = 0, brightSummer = false) {
+  const [r, g, b] = parseHexRgb(hex);
+  const t = clamp((dist - 260) / 920, 0, 0.68);
+  let fr = 204;
+  let fg = 228;
+  let fb = 246;
+  if (isEvening) {
+    fr = 22;
+    fg = 34;
+    fb = 58;
+  } else if (isGolden) {
+    fr = 216;
+    fg = 174;
+    fb = 138;
+  } else if (wet >= 0.45) {
+    fr = 156;
+    fg = 170;
+    fb = 184;
+  } else if (brightSummer) {
+    fr = 214;
+    fg = 234;
+    fb = 248;
+  }
+  const inv = 1 - t;
+  const nr = clamp(Math.round(r * inv + fr * t), 0, 255);
+  const ng = clamp(Math.round(g * inv + fg * t), 0, 255);
+  const nb = clamp(Math.round(b * inv + fb * t), 0, 255);
+  return `rgb(${nr},${ng},${nb})`;
+}
+
+export function getSunShadowVector(isEvening = false, isGolden = false) {
+  if (isEvening) {
+    return { dx: 0.16, dy: -0.10, alpha: 0.24, tint: 'rgba(8, 12, 24, 0.26)' };
+  }
+  if (isGolden) {
+    return { dx: 0.82, dy: -0.44, alpha: 0.28, tint: 'rgba(28, 22, 44, 0.28)' };
+  }
+  return { dx: 0.48, dy: -0.34, alpha: 0.30, tint: 'rgba(18, 28, 48, 0.30)' };
+}
+
 export function getVenueHeight(venue) {
   const s = venue.archStyle || '';
   if (s === 'cathedral') return 142;

@@ -925,6 +925,22 @@ class _Mixin {
       ];
       for (const b of boats) {
         if (Math.hypot(b.x - cam.camX, b.y - cam.camY) > 1650) continue;
+        // Night/golden vertical shimmering water reflection columns on dark Tagus surface (Terreiro do Paco ferry view)
+        if (isEvening || isGolden) {
+          for (let ri = 1; ri <= 7; ri += 1) {
+            const ry = b.y + ri * 14;
+            const sway = Math.sin(animTime * 3.4 + ri * 0.9 + b.x * 0.01) * (4 + ri * 1.1);
+            const halfW = Math.max(4, 18 - ri * 1.6);
+            this.drawLine3D(
+              ctx,
+              cam,
+              [b.x - halfW + sway, ry, 0.2],
+              [b.x + halfW + sway, ry, 0.2],
+              isEvening ? `rgba(255, 214, 128, ${(0.42 - ri * 0.048).toFixed(2)})` : `rgba(253, 186, 116, ${(0.34 - ri * 0.04).toFixed(2)})`,
+              2.6
+            );
+          }
+        }
         // White bow & stern wake on water
         this.drawLine3D(ctx, cam, [b.x - b.dir * 38, b.y, 0.2], [b.x + b.dir * 20, b.y, 0.2], 'rgba(240, 249, 255, 0.7)', 2.2);
         // Wooden hull
@@ -941,6 +957,16 @@ class _Mixin {
           '#f8fafc',
           1
         );
+        // Warm lit cabin portholes & deck lantern glow on Tagus ferry at evening/golden hour
+        if (isEvening || isGolden) {
+          for (const pxOff of [-14, -4, 6, 16]) {
+            const pPt = this.projectWorldPt(cam, b.x + pxOff, b.y - 0.5, 5.2);
+            if (pPt && pPt.cz > 24) {
+              ctx.fillStyle = '#fef08a';
+              ctx.fillRect(pPt.x - 1.8, pPt.y - 1.2, 3.6, 2.4);
+            }
+          }
+        }
         // Lateen mainsail & jib sail catching the Tagus breeze
         this.drawPoly3D(
           ctx,
@@ -1046,6 +1072,51 @@ class _Mixin {
           '#d6cfc2',
           1.1
         );
+      }
+      // Subtle organic park lawn details: spring meadow daisies & ducks/ducklings (inspired by Jardim da Estrela)
+      const pzDist = Math.hypot(pcx - cam.camX, pcy - cam.camY);
+      if (pzDist < 720) {
+        const isSpringOrSummer = (monthInfo.month || 5) >= 3 && (monthInfo.month || 5) <= 8;
+        const baseGz = getTerrainElevation(pcx, pcy) + 0.55;
+        if (isSpringOrSummer) {
+          ctx.fillStyle = isEvening ? 'rgba(226, 232, 240, 0.45)' : 'rgba(255, 252, 240, 0.88)';
+          for (let di = 0; di < 14; di += 1) {
+            const dx = pz.x + ((di * 73 + Math.round(pz.x)) % Math.max(40, Math.round(pz.w * 0.82))) + pz.w * 0.08;
+            const dy = pz.y + ((di * 59 + Math.round(pz.y)) % Math.max(40, Math.round(pz.h * 0.82))) + pz.h * 0.08;
+            const dp = this.projectWorldPt(cam, dx, dy, getTerrainElevation(dx, dy) + 0.5);
+            if (!dp || dp.cz > 560) continue;
+            const r = clamp((1.9 * this.focal) / dp.cz, 0.9, 3.0);
+            ctx.beginPath();
+            ctx.arc(dp.x, dp.y, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        // Ducks & ducklings near park lawns/lakes (Jardim da Estrela, Gulbenkian, Campo Grande)
+        const isDuckPark = pz.lakeX != null || pz.kind === 'jardim-da-estrela' || /estrela|gulbenkian|campo-grande/i.test(pz.id || pz.kind || pz.name || '');
+        if (isDuckPark && pzDist < 540) {
+          const anchorX = pz.lakeX != null ? pz.lakeX + 24 : pcx;
+          const anchorY = pz.lakeY != null ? pz.lakeY - 18 : pcy;
+          const ducks = [
+            { ox: 0, oy: 0, s: 1.0, col: '#f8fafc' },
+            { ox: 14, oy: 8, s: 0.55, col: '#a89f91' },
+            { ox: 22, oy: -4, s: 0.52, col: '#b8a894' },
+            { ox: -12, oy: 11, s: 0.5, col: '#9e8c76' }
+          ];
+          for (const d of ducks) {
+            const wPt = this.projectWorldPt(cam, anchorX + d.ox + Math.sin(animTime * 0.9 + d.ox) * 3, anchorY + d.oy, baseGz + 1.2);
+            if (!wPt || wPt.cz > 420) continue;
+            const ds = clamp((4.2 * d.s * this.focal) / wPt.cz, 1.5, 9);
+            ctx.fillStyle = shadeColor(d.col, 1.0, isEvening);
+            ctx.beginPath();
+            ctx.ellipse(wPt.x, wPt.y, ds * 1.25, ds * 0.72, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(wPt.x + ds * 0.9, wPt.y - ds * 0.55, ds * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(wPt.x + ds * 1.25, wPt.y - ds * 0.62, ds * 0.38, ds * 0.2);
+          }
+        }
       }
     }
 
@@ -2099,6 +2170,41 @@ class _Mixin {
       ctx.globalAlpha = 1;
     }
 
+    // 5. Atmospheric horizon aerial haze band blending distant Lisboa skyline seamlessly into the sky
+    if (typeof ctx.createLinearGradient === 'function') {
+      const hy = clamp(cam.horizonY, 60, h - 80);
+      const hazeBandH = 44;
+      const hazeGrad = ctx.createLinearGradient(0, hy - hazeBandH, 0, hy + hazeBandH * 0.65);
+      const isEvening = phase?.id === 'evening';
+      const isGolden = phase?.id === 'golden';
+      if (isEvening) {
+        hazeGrad.addColorStop(0, 'rgba(20, 32, 58, 0)');
+        hazeGrad.addColorStop(0.55, 'rgba(28, 42, 72, 0.24)');
+        hazeGrad.addColorStop(1, 'rgba(20, 32, 58, 0)');
+      } else if (isGolden) {
+        hazeGrad.addColorStop(0, 'rgba(244, 190, 128, 0)');
+        hazeGrad.addColorStop(0.55, 'rgba(244, 190, 128, 0.22)');
+        hazeGrad.addColorStop(1, 'rgba(244, 190, 128, 0)');
+      } else {
+        hazeGrad.addColorStop(0, 'rgba(204, 228, 246, 0)');
+        hazeGrad.addColorStop(0.55, 'rgba(204, 228, 246, 0.20)');
+        hazeGrad.addColorStop(1, 'rgba(204, 228, 246, 0)');
+      }
+      ctx.fillStyle = hazeGrad;
+      ctx.fillRect(0, hy - hazeBandH, w, hazeBandH * 1.65);
+    }
+
+    // 6. Subtle photographic lens vignette framing the Lisboa 3D view
+    if (typeof ctx.createRadialGradient === 'function') {
+      const isEvening = phase?.id === 'evening';
+      const isGolden = phase?.id === 'golden';
+      const vig = ctx.createRadialGradient(w * 0.5, h * 0.48, Math.min(w, h) * 0.34, w * 0.5, h * 0.5, Math.max(w, h) * 0.76);
+      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vig.addColorStop(1, isEvening ? 'rgba(10, 18, 34, 0.22)' : isGolden ? 'rgba(255, 245, 220, 0.08)' : 'rgba(14, 24, 38, 0.11)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, w, h);
+    }
+
     ctx.restore();
   }
 
@@ -2300,9 +2406,12 @@ class _Mixin {
 
       const fog = cz <= 210 ? 0 : cz >= 1060 ? 0.78 : ((cz - 210) / 850) * 0.78;
       const invFog = 1 - fog;
-      const nr = clamp(((r * mulR * slopeShade + wetSheen * (r > 120 ? 0.5 : 0.9)) * invFog + fogR * fog) | 0, 0, 255);
-      const ng = clamp(((g * mulG * slopeShade + wetSheen * (g > 120 ? 0.55 : 1.0)) * invFog + fogG * fog) | 0, 0, 255);
-      const nb = clamp(((b * mulB * slopeShade + wetSheen * 1.15) * invFog + fogB * fog) | 0, 0, 255);
+      // Sunlit limestone specular sparkle (bright summer/day) & glossy evening calcada stone polish
+      const sparkleBoost = brightSummer && !isEvening && r > 175 && g > 168 && cz > 90 && cz < 680 ? 11 : 0;
+      const nightPolish = isEvening && (r > 130 || wet >= 0.45) ? 7 : 0;
+      const nr = clamp(((r * mulR * slopeShade + sparkleBoost + wetSheen * (r > 120 ? 0.5 : 0.9) + nightPolish * 0.7) * invFog + fogR * fog) | 0, 0, 255);
+      const ng = clamp(((g * mulG * slopeShade + sparkleBoost + wetSheen * (g > 120 ? 0.55 : 1.0) + nightPolish * 0.85) * invFog + fogG * fog) | 0, 0, 255);
+      const nb = clamp(((b * mulB * slopeShade + sparkleBoost * 0.8 + wetSheen * 1.15 + nightPolish * 1.25) * invFog + fogB * fog) | 0, 0, 255);
       return littleEndian
         ? (0xff000000 | (nb << 16) | (ng << 8) | nr)
         : ((nr << 24) | (ng << 16) | (nb << 8) | 0xff);

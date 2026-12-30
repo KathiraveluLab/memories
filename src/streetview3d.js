@@ -13,7 +13,7 @@ import {
 } from './data.js';
 import { getDayPhase } from './engine.js';
 import {
-  ELEV_3D_SCALE, getTerrainElevation, ALL_STOPS, NEAR_Z, MAX_VIEW_DIST, FOV_DEG, EYE_HEIGHT, STREET_TREES, STREET_LAMPS, clamp, drawRoundedRect, parseHexRgb, shadeColor, getVenueHeight, getVenueWallBaseColor, getVenueTileMode, clipPolyNearZ, clipSegmentNearZ, rayBoxEntryDistance, getBoxViewOrdering, sortOccludersBackToFront, pointInPolygon2D, findNearestStreetName, CALCADA_TEX_SIZE, CALCADA_TEX_MASK, IS_LITTLE_ENDIAN, hash2DInt, buildCalcadaTextureData
+  ELEV_3D_SCALE, getTerrainElevation, ALL_STOPS, NEAR_Z, MAX_VIEW_DIST, FOV_DEG, EYE_HEIGHT, STREET_TREES, STREET_LAMPS, clamp, drawRoundedRect, parseHexRgb, shadeColor, blendHexWithFog, getSunShadowVector, getVenueHeight, getVenueWallBaseColor, getVenueTileMode, clipPolyNearZ, clipSegmentNearZ, rayBoxEntryDistance, getBoxViewOrdering, sortOccludersBackToFront, pointInPolygon2D, findNearestStreetName, CALCADA_TEX_SIZE, CALCADA_TEX_MASK, IS_LITTLE_ENDIAN, hash2DInt, buildCalcadaTextureData
 } from './render/street3d/constants.js';
 import { street3dPanoramaMethods } from './render/street3d/panorama.js';
 import { street3dBuildingMethods } from './render/street3d/buildings.js';
@@ -105,6 +105,62 @@ export class LisboaStreetView3DRenderer {
       ctx.stroke();
     }
     return screenPts;
+  }
+
+  drawTexturedWall3D(ctx, cam, worldPts, topColor, bottomColor, strokeStyle = null, lineWidth = 1) {
+    const screenPts = this.projectPolygon(cam, worldPts);
+    if (!screenPts) return null;
+    let minY = screenPts[0].y;
+    let maxY = screenPts[0].y;
+    for (let i = 1; i < screenPts.length; i += 1) {
+      if (screenPts[i].y < minY) minY = screenPts[i].y;
+      if (screenPts[i].y > maxY) maxY = screenPts[i].y;
+    }
+    ctx.beginPath();
+    ctx.moveTo(screenPts[0].x, screenPts[0].y);
+    for (let i = 1; i < screenPts.length; i += 1) {
+      ctx.lineTo(screenPts[i].x, screenPts[i].y);
+    }
+    ctx.closePath();
+    if (typeof ctx.createLinearGradient === 'function' && maxY - minY > 2) {
+      const grad = ctx.createLinearGradient(0, minY, 0, maxY);
+      grad.addColorStop(0, topColor);
+      grad.addColorStop(0.68, topColor);
+      grad.addColorStop(1, bottomColor);
+      ctx.fillStyle = grad;
+    } else {
+      ctx.fillStyle = topColor;
+    }
+    ctx.fill();
+    if (strokeStyle) {
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = lineWidth;
+      ctx.stroke();
+    }
+    return screenPts;
+  }
+
+  drawGroundGlowPool3D(ctx, cam, wx, wy, wz, radiusX, radiusY, innerColor, outerColor) {
+    const center = this.projectWorldPt(cam, wx, wy, wz);
+    if (!center || center.cz < NEAR_Z || center.cz > MAX_VIEW_DIST * 0.9) return;
+    const scale = this.focal / center.cz;
+    const rx = clamp(radiusX * scale, 6, 220);
+    const ry = clamp(radiusY * scale, 3, 72);
+    if (typeof ctx.createRadialGradient !== 'function') return;
+    ctx.save();
+    if ('globalCompositeOperation' in ctx) {
+      ctx.globalCompositeOperation = 'screen';
+    }
+    ctx.translate(center.x, center.y);
+    ctx.scale(1, Math.max(0.18, ry / rx));
+    const grad = ctx.createRadialGradient(0, 0, rx * 0.06, 0, 0, rx);
+    grad.addColorStop(0, innerColor);
+    grad.addColorStop(1, outerColor);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   drawLine3D(ctx, cam, aWorld, bWorld, strokeStyle, lineWidth = 1.5) {

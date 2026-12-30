@@ -152,11 +152,16 @@ export class LisboaScenes3DRenderer {
     return this.projectCamPt(cam, pt);
   }
 
-  drawPoly3D(ctx, cam, worldPts, fillStyle, strokeStyle = null, lineWidth = 1) {
+  projectPolygon(cam, worldPts) {
     const camPts = worldPts.map((p) => this.toCam(cam, p[0], p[1], p[2]));
     const clipped = clipPolyNearZ(camPts);
     if (clipped.length < 3) return null;
-    const screenPts = clipped.map((p) => this.projectCamPt(cam, p));
+    return clipped.map((p) => this.projectCamPt(cam, p));
+  }
+
+  drawPoly3D(ctx, cam, worldPts, fillStyle, strokeStyle = null, lineWidth = 1) {
+    const screenPts = this.projectPolygon(cam, worldPts);
+    if (!screenPts) return null;
     ctx.beginPath();
     ctx.moveTo(screenPts[0].x, screenPts[0].y);
     for (let i = 1; i < screenPts.length; i += 1) {

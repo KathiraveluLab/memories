@@ -31,7 +31,7 @@ import {
 } from '../../data.js';
 import { getDayPhase, computeFunicularCarPose } from '../../engine.js';
 import {
-  ELEV_3D_SCALE, getTerrainElevation, ALL_STOPS, NEAR_Z, MAX_VIEW_DIST, FOV_DEG, EYE_HEIGHT, STREET_TREES, STREET_LAMPS, clamp, drawRoundedRect, parseHexRgb, shadeColor, getVenueHeight, getVenueWallBaseColor, getVenueTileMode, clipPolyNearZ, clipSegmentNearZ, rayBoxEntryDistance, getBoxViewOrdering, sortOccludersBackToFront, pointInPolygon2D, findNearestStreetName, CALCADA_TEX_SIZE, CALCADA_TEX_MASK, IS_LITTLE_ENDIAN, hash2DInt, buildCalcadaTextureData
+  ELEV_3D_SCALE, getTerrainElevation, ALL_STOPS, NEAR_Z, MAX_VIEW_DIST, FOV_DEG, EYE_HEIGHT, STREET_TREES, STREET_LAMPS, clamp, drawRoundedRect, parseHexRgb, shadeColor, blendHexWithFog, getSunShadowVector, getVenueHeight, getVenueWallBaseColor, getVenueTileMode, clipPolyNearZ, clipSegmentNearZ, rayBoxEntryDistance, getBoxViewOrdering, sortOccludersBackToFront, pointInPolygon2D, findNearestStreetName, CALCADA_TEX_SIZE, CALCADA_TEX_MASK, IS_LITTLE_ENDIAN, hash2DInt, buildCalcadaTextureData
 } from './constants.js';
 
 class _Mixin {
@@ -61,6 +61,21 @@ class _Mixin {
     const skirtZ = Math.min(minCornerZ - 6, baseZ - 4);
     const topZ = baseZ + wallH;
     const dist = Math.hypot(clamp(cam.camX, x0, x1) - cam.camX, clamp(cam.camY, y0, y1) - cam.camY);
+
+    // Directional ground cast shadow anchored to local Lisbon terrain elevation
+    if (dist < 900) {
+      const sunVec = getSunShadowVector(isEvening, isGolden);
+      const sLen = Math.min(wallH * 0.55, 78);
+      const sx = sunVec.dx * sLen;
+      const sy = sunVec.dy * sLen;
+      const shadowQuad = [
+        [x0 + sx, y1 + sy, getTerrainElevation(x0 + sx, y1 + sy) + 0.35],
+        [x1 + sx, y1 + sy, getTerrainElevation(x1 + sx, y1 + sy) + 0.35],
+        [x1 + sx, y0 + sy, getTerrainElevation(x1 + sx, y0 + sy) + 0.35],
+        [x0 + sx, y0 + sy, getTerrainElevation(x0 + sx, y0 + sy) + 0.35]
+      ];
+      this.drawPoly3D(ctx, cam, shadowQuad, sunVec.tint);
+    }
 
     // Special Archetype 1: Octagonal 19th-Century Wrought-Iron Lisbon Garden Pavilion (Quiosque de Sao Pedro)
     if (isKiosk) {
@@ -270,6 +285,16 @@ class _Mixin {
               const rxB = rx1 + (ridgeX1 - rx1) * rf;
               this.drawLine3D(ctx, cam, [rxA, ry, rz], [rxB, ry, rz], shadeColor(activeRoofColor, 0.72, isEvening), 1);
             }
+            // Terracotta barrel-tile shadow/highlight ribs for authentic Lisbon roof texture
+            if (dist < 680 && !isMansard) {
+              const ribCount = Math.max(6, Math.min(18, Math.round(venue.w / 14)));
+              for (let ri = 1; ri < ribCount; ri += 1) {
+                const ru = ri / ribCount;
+                const bx = rx0 + (rx1 - rx0) * ru;
+                const tx = ridgeX0 + (ridgeX1 - ridgeX0) * ru;
+                this.drawLine3D(ctx, cam, [bx, ry1, topZ], [tx, ridgeY, ridgeZ], ri % 2 === 0 ? 'rgba(90, 28, 12, 0.28)' : 'rgba(255, 198, 152, 0.2)', 1);
+              }
+            }
             if (isMansard || style === 'pensao' || style === 'palacete-gallery') {
               const dormers = venue.w >= 170 ? [0.26, 0.5, 0.74] : [0.34, 0.66];
               for (const du of dormers) {
@@ -414,14 +439,63 @@ class _Mixin {
         return [ax + (bx - ax) * u, ay + (by - ay) * u, gz + (topZ - gz) * t];
       };
       const lerpGround = (u, offsetZ = 0) => lerpWall(u, offsetZ);
-      const wallFill = shadeColor(baseWall, face.shade, isEvening);
-      const wallOutline = highlighted ? '#f59e0b' : shadeColor('#57534e', face.shade, isEvening);
+      const wallOutlineAlpha = clamp(0.65 - dist / 1400, 0.14, 0.58);
+      const wallOutline = highlighted ? '#f59e0b' : `rgba(64, 58, 52, ${wallOutlineAlpha.toFixed(2)})`;
+      const topWallHex = blendHexWithFog(baseWall, dist, isEvening, isGolden);
+      const [wr, wg, wb] = parseHexRgb(baseWall);
+      const fogLift = Math.round(clamp((dist - 260) / 920, 0, 0.68) * 18);
+      const topShade = face.shade * (isEvening ? 0.66 : 1.04);
+      const botShade = face.shade * (isEvening ? 0.48 : 0.84);
+      const wallTopColor = typeof this.drawTexturedWall3D === 'function'
+        ? `rgb(${clamp(Math.round(wr * topShade + fogLift), 0, 255)},${clamp(Math.round(wg * topShade + fogLift), 0, 255)},${clamp(Math.round(wb * topShade + fogLift + (isEvening ? 12 : 0)), 0, 255)})`
+        : topWallHex;
+      const wallBottomColor = `rgb(${clamp(Math.round(wr * botShade + fogLift), 0, 255)},${clamp(Math.round(wg * botShade + fogLift), 0, 255)},${clamp(Math.round(wb * botShade + fogLift + (isEvening ? 10 : 0)), 0, 255)})`;
 
-      // Full-height building wall extending all the way down to the exact sloped sidewalk ground line (never floating!)
+      // Full-height building wall with subtle sunlit-top to ambient-occlusion-bottom gradient & aerial haze
       const wallQuad = [lerpWall(0, 0), lerpWall(1, 0), lerpWall(1, wallH), lerpWall(0, wallH)];
-      const screenPoly = this.drawPoly3D(ctx, cam, wallQuad, wallFill, wallOutline, highlighted ? 2.4 : 1.1);
+      const screenPoly = typeof this.drawTexturedWall3D === 'function' && dist < 820
+        ? this.drawTexturedWall3D(ctx, cam, wallQuad, wallTopColor, wallBottomColor, wallOutline, highlighted ? 2.4 : 0.9)
+        : this.drawPoly3D(ctx, cam, wallQuad, topWallHex, wallOutline, highlighted ? 2.4 : 0.9);
       if (screenPoly) {
         this.lastHitTargets.push({ kind: 'venue', id: venue.id, venue, poly: screenPoly });
+      }
+
+      // Soft architectural eaves shadow band beneath cornice
+      if (dist < 620) {
+        this.drawPoly3D(
+          ctx,
+          cam,
+          [lerpWall(0, wallH - 11), lerpWall(1, wallH - 11), lerpWall(1, wallH - 6.5), lerpWall(0, wallH - 6.5)],
+          isEvening ? 'rgba(8, 12, 24, 0.36)' : 'rgba(30, 26, 22, 0.16)'
+        );
+        // Historic limestone rubble / ashlar masonry weathering (Castelo / Alfama / Se de Lisboa)
+        if (isCathedral || style === 'alfama-taberna' || style === 'tasca') {
+          const courses = Math.max(4, Math.min(9, Math.floor(wallH / 16)));
+          for (let ci = 1; ci < courses; ci += 1) {
+            const mz = 8 + ci * 13;
+            if (mz >= wallH - 12) break;
+            this.drawLine3D(ctx, cam, lerpWall(0.02, mz), lerpWall(0.98, mz), 'rgba(72, 62, 52, 0.18)', 0.8);
+            const blocks = 4;
+            for (let bi = 0; bi < blocks; bi += 1) {
+              const bu = ((bi + (ci % 2) * 0.45) / blocks) * 0.88 + 0.05;
+              if (bu + 0.11 > 0.96) continue;
+              if (((ci * 7 + bi * 3) % 3) === 0) {
+                this.drawPoly3D(
+                  ctx,
+                  cam,
+                  [lerpWall(bu, mz), lerpWall(bu + 0.11, mz), lerpWall(bu + 0.11, mz + 9), lerpWall(bu, mz + 9)],
+                  (ci + bi) % 2 === 0 ? 'rgba(116, 102, 86, 0.12)' : 'rgba(255, 246, 232, 0.10)'
+                );
+              }
+            }
+          }
+        } else if (style === 'bohemian-shop') {
+          // Weathered LX Factory ochre brick horizontal courses & vertical dark metal conduit pipe
+          for (let bz = 20; bz < wallH - 12; bz += 8) {
+            this.drawLine3D(ctx, cam, lerpWall(0.02, bz), lerpWall(0.98, bz), 'rgba(124, 52, 28, 0.22)', 0.7);
+          }
+          this.drawLine3D(ctx, cam, lerpWall(0.045, 6), lerpWall(0.045, wallH - 8), 'rgba(30, 34, 40, 0.65)', 2.1);
+        }
       }
 
       // Authentic low Portuguese Lioz granite curb plinth (soco de cantaria, 6 units high) hugging the sloped sidewalk
@@ -684,6 +758,8 @@ class _Mixin {
         const balZ1 = 52;
         const bracketCol = shadeColor('#cfc6b6', face.shade, isEvening);
         this.drawPoly3D(ctx, cam, [lerpWall(0.04, balZ0 - 2.2), lerpWall(0.96, balZ0 - 2.2), lerpWall(0.96, balZ0), lerpWall(0.04, balZ0)], shadeColor('#e5ddd0', face.shade, isEvening), '#57534e', 0.9);
+        // Deep cast shadow directly beneath the varanda corrida balcony slab
+        this.drawPoly3D(ctx, cam, [lerpWall(0.04, balZ0 - 6.0), lerpWall(0.96, balZ0 - 6.0), lerpWall(0.96, balZ0 - 2.2), lerpWall(0.04, balZ0 - 2.2)], isEvening ? 'rgba(8, 12, 24, 0.40)' : 'rgba(28, 24, 20, 0.22)');
         for (let bu = 0.08; bu <= 0.92; bu += 0.14) {
           this.drawPoly3D(ctx, cam, [lerpWall(bu - 0.013, balZ0 - 5.2), lerpWall(bu + 0.013, balZ0 - 5.2), lerpWall(bu + 0.017, balZ0 - 2.2), lerpWall(bu - 0.017, balZ0 - 2.2)], bracketCol);
         }
@@ -735,12 +811,17 @@ class _Mixin {
             }
 
             this.drawPoly3D(ctx, cam, [lwWin(u0, floorZ), lwWin(u1, floorZ), lwWin(u1, floorZ + winH), lwWin(u0, floorZ + winH)], winGlass, shutterCol, 1.1);
+            // Dark recessed lintel shadow inside top of window frame for real architectural depth
+            this.drawPoly3D(ctx, cam, [lwWin(u0, floorZ + winH - 3.6), lwWin(u1, floorZ + winH - 3.6), lwWin(u1, floorZ + winH), lwWin(u0, floorZ + winH)], isEvening ? 'rgba(120, 53, 15, 0.35)' : 'rgba(10, 18, 32, 0.52)');
 
             if (dist < 580) {
               const mullionCol = isEvening ? 'rgba(120, 53, 15, 0.65)' : 'rgba(241, 245, 249, 0.72)';
               this.drawLine3D(ctx, cam, lwWin(uc, floorZ), lwWin(uc, floorZ + winH), mullionCol, 1.0);
               this.drawLine3D(ctx, cam, lwWin(u0, floorZ + winH * 0.5), lwWin(u1, floorZ + winH * 0.5), mullionCol, 0.9);
               this.drawLine3D(ctx, cam, lwWin(u0 + halfU * 0.25, floorZ + winH * 0.7), lwWin(u0 + halfU * 0.65, floorZ + winH * 0.88), glassGlint, 1.1);
+              if (!isEvening) {
+                this.drawLine3D(ctx, cam, lwWin(u0 + halfU * 0.15, floorZ + winH * 0.24), lwWin(u1 - halfU * 0.22, floorZ + winH * 0.62), 'rgba(147, 197, 253, 0.38)', 1.2);
+              }
             }
 
             if (dist < 580) {
@@ -824,7 +905,41 @@ class _Mixin {
             // Display shelf accent inside showcase window
             const dispCol = style === 'bertrand' ? '#1d4ed8' : style === 'mercearia' ? '#dc2626' : style === 'bairro-bar' ? '#e879f9' : shadeColor(venue.roofColor || '#9a3412', 0.85, isEvening);
             this.drawPoly3D(ctx, cam, [lerpGround(wu - 0.075, 11.5), lerpGround(wu + 0.075, 11.5), lerpGround(wu + 0.075, 16.5), lerpGround(wu - 0.075, 16.5)], dispCol);
+            // Warm radial glow halo over showcase windows at golden/evening hours
+            if ((isEvening || isGolden) && typeof ctx.createRadialGradient === 'function' && dist < 560) {
+              const wp = this.projectWorldPt(cam, ...lerpGround(wu, 19));
+              if (wp && wp.cz > 18) {
+                const wr = clamp((24 * this.focal) / wp.cz, 12, 72);
+                const wg = ctx.createRadialGradient(wp.x, wp.y, 2, wp.x, wp.y, wr);
+                wg.addColorStop(0, style === 'bairro-bar' ? 'rgba(244, 114, 182, 0.34)' : 'rgba(253, 210, 118, 0.32)');
+                wg.addColorStop(1, 'rgba(253, 210, 118, 0)');
+                ctx.fillStyle = wg;
+                ctx.beginPath();
+                ctx.arc(wp.x, wp.y, wr, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
           }
+        }
+
+        // Warm trapezoidal doorway light spill onto calcada portuguesa (Cafe A Brasileira, tascas, bars, cafes)
+        const isHospitality = ['brasileira', 'tasca', 'bairro-bar', 'alfama-taberna'].includes(style)
+          || venue.interiorTheme?.layout === 'cafe'
+          || venue.interiorTheme?.layout === 'restaurant'
+          || venue.interiorTheme?.layout === 'bar';
+        if (isHospitality && (isEvening || isGolden) && dist < 560) {
+          const spillOut = style === 'brasileira' ? 38 : 30;
+          const dL = lerpGround(doorU - halfDoorU * 1.15, 0.35);
+          const dR = lerpGround(doorU + halfDoorU * 1.15, 0.35);
+          const outL = lerpGround(doorU - halfDoorU * 2.1, 0.35);
+          const outR = lerpGround(doorU + halfDoorU * 2.1, 0.35);
+          const spillPoly = [
+            dL,
+            dR,
+            [outR[0] + face.nx * spillOut, outR[1] + face.ny * spillOut, getTerrainElevation(outR[0] + face.nx * spillOut, outR[1] + face.ny * spillOut) + 0.35],
+            [outL[0] + face.nx * spillOut, outL[1] + face.ny * spillOut, getTerrainElevation(outL[0] + face.nx * spillOut, outL[1] + face.ny * spillOut) + 0.35]
+          ];
+          this.drawPoly3D(ctx, cam, spillPoly, style === 'bairro-bar' ? 'rgba(244, 114, 182, 0.20)' : 'rgba(253, 210, 118, 0.24)');
         }
 
         // Enterable Arched Portal & Carved Timber Door anchored flush with the sidewalk at doorU!
@@ -849,10 +964,40 @@ class _Mixin {
           ctx,
           cam,
           [lerpGround(doorU - halfDoorU, 0), lerpGround(doorU + halfDoorU, 0), lerpGround(doorU + halfDoorU, doorTopZ - 2), lerpGround(doorU - halfDoorU, doorTopZ - 2)],
-          highlighted ? '#d97706' : shadeColor(isCathedral ? '#3d281a' : '#5a351e', face.shade, isEvening),
-          highlighted ? '#fef08a' : '#2d1a0f',
+          highlighted ? '#d97706' : style === 'brasileira' ? '#c88a32' : shadeColor(isCathedral ? '#3d281a' : '#5a351e', face.shade, isEvening),
+          highlighted ? '#fef08a' : style === 'brasileira' ? '#d4af37' : '#2d1a0f',
           highlighted ? 2.4 : 1.5
         );
+        // Cafe A Brasileira warm-amber recessed Art Deco vestibule & waiter silhouette at threshold
+        if (style === 'brasileira' && dist < 520) {
+          this.drawPoly3D(
+            ctx,
+            cam,
+            [lerpGround(doorU - halfDoorU * 0.78, 1), lerpGround(doorU + halfDoorU * 0.78, 1), lerpGround(doorU + halfDoorU * 0.78, doorTopZ - 4), lerpGround(doorU - halfDoorU * 0.78, doorTopZ - 4)],
+            isEvening || isGolden ? '#f6bd60' : '#d8a258'
+          );
+          const waiterPt = this.projectWorldPt(cam, ...lerpGround(doorU, 13));
+          if (waiterPt && waiterPt.cz > 18) {
+            const ws = clamp(this.focal / waiterPt.cz, 0.3, 1.3);
+            ctx.fillStyle = '#1f1612';
+            ctx.fillRect(waiterPt.x - 3.6 * ws, waiterPt.y - 4 * ws, 7.2 * ws, 13 * ws);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(waiterPt.x - 3.0 * ws, waiterPt.y + 1.5 * ws, 6.0 * ws, 7 * ws);
+            ctx.fillStyle = '#e7c09c';
+            ctx.beginPath();
+            ctx.arc(waiterPt.x, waiterPt.y - 6.8 * ws, 2.5 * ws, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // Adjacent closed dark corrugated metal Chiado shop shutter on far-right bay (clear of showcase window)
+          if (doorU + 0.35 < 0.96) {
+            const shU0 = 0.86;
+            const shU1 = 0.97;
+            this.drawPoly3D(ctx, cam, [lerpGround(shU0, 0), lerpGround(shU1, 0), lerpGround(shU1, 29), lerpGround(shU0, 29)], shadeColor('#363b42', face.shade, isEvening), '#181c22', 1.1);
+            for (let sz = 3; sz < 28; sz += 3.2) {
+              this.drawLine3D(ctx, cam, lerpGround(shU0 + 0.004, sz), lerpGround(shU1 - 0.004, sz), 'rgba(15, 18, 22, 0.52)', 0.9);
+            }
+          }
+        }
         this.drawPoly3D(
           ctx,
           cam,
@@ -974,26 +1119,54 @@ class _Mixin {
       }
     }
 
-    // Iconic 3D Bronze Statue of Poet Fernando Pessoa seated outside Cafe A Brasileira (Chiado)!
+    // Iconic 3D Bronze Statue of Poet Fernando Pessoa & Chiado Esplanada Terrace outside Cafe A Brasileira!
     if (style === 'brasileira' && dist < 520) {
       const px = venue.doorX + 44;
       const py = venue.doorY + 13;
       const pz = getTerrainElevation(px, py);
-      // Cafe marble table & bronze legs
+      if (isEvening || isGolden) {
+        this.drawGroundGlowPool3D?.(ctx, cam, venue.doorX, venue.doorY + 18, getTerrainElevation(venue.doorX, venue.doorY + 18) + 0.4, 58, 34, 'rgba(253, 210, 118, 0.28)', 'rgba(253, 210, 118, 0)');
+      }
+      // Flanking white perforated-metal Chiado esplanada cafe chairs & round marble bistro tables
+      for (const txOff of [-44, -22, 72]) {
+        const tx = venue.doorX + txOff;
+        const ty = venue.doorY + 15;
+        const tz = getTerrainElevation(tx, ty);
+        this.drawLine3D(ctx, cam, [tx, ty, tz], [tx, ty, tz + 12], '#3f3f46', 1.8);
+        this.drawPoly3D(ctx, cam, [[tx - 7, ty - 5, tz + 12], [tx + 7, ty - 5, tz + 12], [tx + 7, ty + 5, tz + 12], [tx - 7, ty + 5, tz + 12]], '#f5f0e6', '#71717a', 0.9);
+        // White metal cafe chairs facing the table
+        for (const cxOff of [-9, 9]) {
+          this.drawLine3D(ctx, cam, [tx + cxOff, ty, tz], [tx + cxOff, ty, tz + 8.5], '#e5e7eb', 1.5);
+          this.drawLine3D(ctx, cam, [tx + cxOff, ty, tz + 8.5], [tx + cxOff + (cxOff < 0 ? -1.2 : 1.2), ty, tz + 16.5], '#f8fafc', 1.6);
+        }
+      }
+      // Cafe marble table, bronze legs & espresso cup beside Pessoa
       this.drawLine3D(ctx, cam, [px - 6, py, pz], [px - 6, py, pz + 13], '#3f3f46', 2.2);
-      this.drawPoly3D(ctx, cam, [[px - 12, py - 5, pz + 13], [px, py - 5, pz + 13], [px, py + 5, pz + 13], [px - 12, py + 5, pz + 13]], '#f5f0e6', '#52525b', 1.0);
-      // Seated bronze figure of Fernando Pessoa (coat + signature fedora hat)
-      const figPt = this.projectWorldPt(cam, px + 6, py, pz + 15);
+      this.drawPoly3D(ctx, cam, [[px - 13, py - 5.5, pz + 13], [px + 1, py - 5.5, pz + 13], [px + 1, py + 5.5, pz + 13], [px - 13, py + 5.5, pz + 13]], '#f5f0e6', '#52525b', 1.0);
+      this.drawPoly3D(ctx, cam, [[px - 8, py - 1.5, pz + 13.2], [px - 5, py - 1.5, pz + 13.2], [px - 5, py + 1.5, pz + 13.2], [px - 8, py + 1.5, pz + 13.2]], '#fefce8', '#78350f', 0.7);
+      // Sculpted bronze chair & seated figure of Fernando Pessoa (coat, bent knees, fedora hat, specular bronze rim)
+      const figPt = this.projectWorldPt(cam, px + 6.5, py, pz + 14.5);
       if (figPt && figPt.cz > 18) {
         const sc = clamp(this.focal / figPt.cz, 0.35, 1.5);
+        // Bronze chair back
+        ctx.fillStyle = '#292218';
+        ctx.fillRect(figPt.x + 3.2 * sc, figPt.y - 4 * sc, 2.2 * sc, 16 * sc);
+        // Seated torso & bent knees
         ctx.fillStyle = '#3f3424';
-        ctx.fillRect(figPt.x - 4.5 * sc, figPt.y - 3 * sc, 9 * sc, 13 * sc);
+        ctx.fillRect(figPt.x - 4.2 * sc, figPt.y - 2.5 * sc, 8.2 * sc, 10.5 * sc);
+        ctx.fillRect(figPt.x - 7.8 * sc, figPt.y + 4.5 * sc, 8.5 * sc, 3.6 * sc);
+        ctx.fillRect(figPt.x - 7.8 * sc, figPt.y + 7.5 * sc, 3.2 * sc, 6.2 * sc);
+        // Bronze specular shoulder rim highlight
+        ctx.fillStyle = '#a08256';
+        ctx.fillRect(figPt.x - 4.0 * sc, figPt.y - 2.4 * sc, 2.0 * sc, 8.5 * sc);
+        // Head & signature fedora hat
+        ctx.fillStyle = '#4a3c28';
         ctx.beginPath();
-        ctx.arc(figPt.x, figPt.y - 6 * sc, 3.6 * sc, 0, Math.PI * 2);
+        ctx.arc(figPt.x - 0.5 * sc, figPt.y - 5.8 * sc, 3.6 * sc, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#292218';
-        ctx.fillRect(figPt.x - 6 * sc, figPt.y - 9.5 * sc, 12 * sc, 2.2 * sc);
-        ctx.fillRect(figPt.x - 3.6 * sc, figPt.y - 12.2 * sc, 7.2 * sc, 3.2 * sc);
+        ctx.fillRect(figPt.x - 6.6 * sc, figPt.y - 9.4 * sc, 12.2 * sc, 2.1 * sc);
+        ctx.fillRect(figPt.x - 3.9 * sc, figPt.y - 12.2 * sc, 7.2 * sc, 3.2 * sc);
       }
     }
 
@@ -1010,11 +1183,13 @@ class _Mixin {
         if (cam.camY > ty1) {
           this.drawPoly3D(ctx, cam, [[tx0, ty1, topZ], [tx1, ty1, topZ], [tx1, ty1, towerH], [tx0, ty1, towerH]], shadeColor('#e5ddcf', 0.98, isEvening), '#6b6458', 1.2);
           this.drawPoly3D(ctx, cam, [[tx0 + 13, ty1, towerH - 36], [tx1 - 13, ty1, towerH - 36], [tx1 - 13, ty1, towerH - 12], [tx0 + 13, ty1, towerH - 12]], '#2c3542');
-          // Crenellated medieval battlements (merlons) along tower crown
+          // Crenellated medieval battlements (merlons) along tower crown with weathered mortar variation & silver iron rail
           for (let m = 0; m < 4; m += 1) {
             const mx0 = tx0 + 2 + m * 11.2;
-            this.drawPoly3D(ctx, cam, [[mx0, ty1, towerH], [mx0 + 7.2, ty1, towerH], [mx0 + 7.2, ty1, towerH + 7], [mx0, ty1, towerH + 7]], shadeColor('#e5ddcf', 1.0, isEvening), '#6b6458', 0.9);
+            const merlonTint = m % 2 === 0 ? '#e5ddcf' : '#d8cebe';
+            this.drawPoly3D(ctx, cam, [[mx0, ty1, towerH], [mx0 + 7.2, ty1, towerH], [mx0 + 7.2, ty1, towerH + 7], [mx0, ty1, towerH + 7]], shadeColor(merlonTint, 1.0, isEvening), '#6b6458', 0.9);
           }
+          this.drawLine3D(ctx, cam, [tx0 + 2, ty1 + 0.6, towerH + 3.5], [tx1 - 2, ty1 + 0.6, towerH + 3.5], '#cbd5e1', 1.2);
         }
         if (cam.camY < ty0) {
           this.drawPoly3D(ctx, cam, [[tx1, ty0, topZ], [tx0, ty0, topZ], [tx0, ty0, towerH], [tx1, ty0, towerH]], shadeColor('#e5ddcf', 0.84, isEvening), '#6b6458', 1.2);
@@ -1545,9 +1720,21 @@ class _Mixin {
         drawRectBox(x0 + 6, y0 + 18, x1 - 6, y1, gz, gz + 44, '#f2ead9', '#dfd4bf', '#e5dbc7', highlighted ? '#facc15' : '#645c50');
         drawRectBox(x0 + 46, y0 + 8, x1 - 46, y1 - 24, gz + 44, gz + 128, '#f5efe2', '#e2d7c2', '#d6cbb5', highlighted ? '#facc15' : '#57534e');
         if (cam.camY > y1) {
-          // Carved stone battlements along bastion parapet & Manueline arched loggia windows
+          // Carved stone battlements along bastion parapet, silver wrought-iron rail & perched Lisbon tabby cat silhouette
           for (let mx = x0 + 14; mx < x1 - 18; mx += 24) {
-            drawRectBox(mx, y1 - 8, mx + 12, y1, gz + 44, gz + 53, '#efe5d1', '#d6cbb5', '#e5dbc7', '#645c50');
+            drawRectBox(mx, y1 - 8, mx + 12, y1, gz + 44, gz + 53, mx % 48 === 0 ? '#efe5d1' : '#e0d4be', '#d6cbb5', '#e5dbc7', '#645c50');
+          }
+          this.drawLine3D(ctx, cam, [x0 + 14, y1 + 0.5, gz + 48], [x1 - 14, y1 + 0.5, gz + 48], '#cbd5e1', 1.4);
+          const catPt = this.projectWorldPt(cam, x0 + 26, y1 - 4, gz + 54);
+          if (catPt && catPt.cz < 420) {
+            const cs = clamp(this.focal / catPt.cz, 0.35, 1.3);
+            ctx.fillStyle = '#5c4b3c';
+            ctx.fillRect(catPt.x - 3 * cs, catPt.y - 2 * cs, 6 * cs, 3.6 * cs);
+            ctx.beginPath();
+            ctx.arc(catPt.x - 2.6 * cs, catPt.y - 2.8 * cs, 1.8 * cs, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillRect(catPt.x - 4.1 * cs, catPt.y - 4.8 * cs, 1.1 * cs, 1.8 * cs);
+            ctx.fillRect(catPt.x - 2.1 * cs, catPt.y - 4.8 * cs, 1.1 * cs, 1.8 * cs);
           }
           for (const ox of [-24, 0, 24]) {
             this.drawPoly3D(ctx, cam, [[cx + ox - 8, y1 - 23.4, gz + 62], [cx + ox + 8, y1 - 23.4, gz + 62], [cx + ox + 8, y1 - 23.4, gz + 86], [cx + ox - 8, y1 - 23.4, gz + 86]], isEvening ? '#fde68a' : '#2c4159', '#645c50', 1.2);
@@ -1581,12 +1768,47 @@ class _Mixin {
           }
         }
       } else if (style === 'alameda-fountain') {
-        // 1948 Monumental Fonte Luminosa limestone colonnade & sparkling water jets
-        drawRectBox(x0 + 4, y0 + 8, x1 - 4, y0 + 62, gz, gz + 96, '#f1f5f9', '#cbd5e1', '#94a3b8', highlighted ? '#facc15' : '#475569');
-        drawRectBox(x0 + 8, y0 + 62, x1 - 8, y1, gz, gz + 22, '#e2e8f0', '#cbd5e1', '#0284c7', '#475569');
+        // 1948 Monumental Fonte Luminosa limestone colonnade with arched recesses, bronze sculptures, cascading water domes & dramatic night uplighting
+        drawRectBox(x0 + 4, y0 + 8, x1 - 4, y0 + 62, gz, gz + 96, isEvening ? '#d8dee8' : '#f1f5f9', '#cbd5e1', '#94a3b8', highlighted ? '#facc15' : '#475569');
+        drawRectBox(x0 + 8, y0 + 62, x1 - 8, y1, gz, gz + 22, '#e2e8f0', '#cbd5e1', isEvening ? '#0f2c4c' : '#0284c7', '#475569');
+        // 5 dark arched recesses & dramatic upward warm-white/golden floodlight beams at night
+        if (cam.camY > y0 + 60) {
+          for (const ox of [-56, -28, 0, 28, 56]) {
+            const ax = cx + ox;
+            this.drawPoly3D(ctx, cam, [[ax - 9, y0 + 62.6, gz + 22], [ax + 9, y0 + 62.6, gz + 22], [ax + 9, y0 + 62.6, gz + 66], [ax, y0 + 62.6, gz + 76], [ax - 9, y0 + 62.6, gz + 66]], isEvening ? '#3c3224' : '#64748b', '#94a3b8', 1);
+            if (isEvening && typeof ctx.createRadialGradient === 'function') {
+              const upPt = this.projectWorldPt(cam, ax, y0 + 64, gz + 48);
+              if (upPt && upPt.cz > 20) {
+                const ur = clamp((36 * this.focal) / upPt.cz, 14, 96);
+                const ug = ctx.createRadialGradient(upPt.x, upPt.y + ur * 0.3, 2, upPt.x, upPt.y, ur);
+                ug.addColorStop(0, 'rgba(255, 240, 188, 0.48)');
+                ug.addColorStop(0.5, 'rgba(254, 215, 118, 0.20)');
+                ug.addColorStop(1, 'rgba(254, 215, 118, 0)');
+                ctx.fillStyle = ug;
+                ctx.beginPath();
+                ctx.arc(upPt.x, upPt.y, ur, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+        }
+        // Dark bronze sculpted sea-horse / triton silhouette figures flanking central cascade
+        for (const ox of [-38, 38]) {
+          drawRectBox(cx + ox - 6, y1 - 30, cx + ox + 6, y1 - 18, gz + 22, gz + 44, '#2f2923', '#1f1a16', '#3d352d', '#181410');
+        }
+        // Stepped foaming cascading white-gold water domes & illuminated arcs
         for (const ox of [-52, -26, 0, 26, 52]) {
           const jh = (ox === 0 ? 112 : 84) + Math.sin(animTime * 5 + ox) * 8;
-          this.drawLine3D(ctx, cam, [cx + ox, y1 - 24, gz + 22], [cx + ox, y1 - 24, gz + jh], '#e0f2fe', 3.4);
+          this.drawLine3D(ctx, cam, [cx + ox, y1 - 24, gz + 22], [cx + ox, y1 - 24, gz + jh], isEvening ? '#fff8d6' : '#e0f2fe', isEvening ? 4.2 : 3.4);
+          this.drawPoly3D(
+            ctx,
+            cam,
+            [[cx + ox - 14, y1 - 22, gz + 22], [cx + ox + 14, y1 - 22, gz + 22], [cx + ox + 8, y1 - 22, gz + jh * 0.62], [cx + ox - 8, y1 - 22, gz + jh * 0.62]],
+            isEvening ? 'rgba(255, 244, 200, 0.36)' : 'rgba(224, 242, 254, 0.38)'
+          );
+        }
+        if (isEvening) {
+          this.drawGroundGlowPool3D?.(ctx, cam, cx, y1 + 12, gz + 0.5, 96, 46, 'rgba(255, 232, 168, 0.32)', 'rgba(255, 232, 168, 0)');
         }
       } else if (style === 'oriente-calatrava') {
         // Santiago Calatrava soaring white steel gothic tree-arches at Gare do Oriente + Oceanario pavilion
