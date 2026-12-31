@@ -799,8 +799,49 @@ class _Mixin {
       }
     }
 
-    // Praca Francisco Sa Carneiro (Areeiro) Roundabout Monument & Circular Metro Skylight Oculus
+      // Praca Francisco Sa Carneiro (Areeiro) Roundabout Monument & Circular Metro Skylight Oculus
     for (const st of OUTER_LISBOA_PARK_STRUCTURES) {
+      if (st.type === 'sala-thai') {
+        // Golden-orange tiered Thai Pavilion roof inside Jardim Vasco da Gama, Belem
+        ctx.save();
+        ctx.fillStyle = '#9ca3af';
+        drawRoundedRect(ctx, st.x - 32, st.y - 24, 64, 48, 4);
+        ctx.fill();
+        ctx.fillStyle = '#ea580c';
+        drawRoundedRect(ctx, st.x - 28, st.y - 20, 56, 40, 3);
+        ctx.fill();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.fillStyle = '#fef9c3';
+        ctx.font = '800 6.8px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('SALA THAI', st.x, st.y + 2.5);
+        ctx.restore();
+        continue;
+      }
+      if (st.type === 'rosa-dos-ventos') {
+        const r = st.radius || 24;
+        ctx.save();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        for (let i = 0; i < 8; i += 1) {
+          const a = (i / 8) * Math.PI * 2;
+          ctx.strokeStyle = i % 2 === 0 ? '#dc2626' : '#1e293b';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(st.x, st.y);
+          ctx.lineTo(st.x + Math.cos(a) * (r * 0.88), st.y + Math.sin(a) * (r * 0.88));
+          ctx.stroke();
+        }
+        ctx.restore();
+        continue;
+      }
       if (st.type === 'areeiro-rotunda') {
         const r = st.radius || 52;
         ctx.fillStyle = isEvening ? '#1a4731' : '#5e8438';

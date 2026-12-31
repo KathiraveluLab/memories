@@ -1262,17 +1262,100 @@ export const LISBOA_CORRIDOR_LANDMARKS = [
 
   // Row 0 Waterfront (Belem Monuments, Cais do Sodre, Terreiro do Paco, Santa Apolonia & Expo 98 Marina)
   {
+    id: 'site-museu-de-marinha',
+    kind: 'landmark',
+    name: 'Museu de Marinha & Biblioteca Central da Marinha',
+    badge: '[MARITIME MUSEUM]',
+    worldX: -2960,
+    worldY: 370,
+    w: 265,
+    h: 145,
+    accentColor: '#1d4ed8',
+    skylineStyle: 'museu-marinha',
+    note: 'Portugal naval museum occupying the western wing of Mosteiro dos Jeronimos and modernist Pavilhao das Galeotas, exhibiting Galeotas Reais, caravels, and the 1922 Santa Cruz seaplane.'
+  },
+  {
+    id: 'site-mosteiro-jeronimos',
+    kind: 'landmark',
+    name: 'Mosteiro dos Jeronimos & Claustro Manuelino (1501)',
+    badge: '[UNESCO MONASTERY]',
+    worldX: -2665,
+    worldY: 370,
+    w: 325,
+    h: 145,
+    accentColor: '#ca8a04',
+    skylineStyle: 'jeronimos-monastery',
+    note: 'Masterpiece of Manueline Lioz limestone architecture with two-tier carved cloisters, star-ribbed vaults, Baroque azulejos, and the tombs of Vasco da Gama, Luis de Camoes, and Fernando Pessoa.'
+  },
+  {
+    id: 'site-pasteis-de-belem',
+    kind: 'eatery',
+    name: 'Fabrica dos Pasteis de Belem (1837)',
+    badge: '[1837 BAKERY]',
+    host: 'Mestre Pasteleiro Artur',
+    worldX: -2175,
+    worldY: 370,
+    w: 200,
+    h: 140,
+    accentColor: '#1d4ed8',
+    skylineStyle: 'pasteis-belem',
+    note: 'Historic blue-and-white azulejo pastry factory baking warm custard tarts from the secret 1837 Mosteiro dos Jeronimos recipe.',
+    items: [
+      { id: 'item-pasteis-belem-quentes', name: 'Pasteis de Belem Quentes com Canela', kind: 'food', servingType: 'plate', costEur: 4.2, fullnessDelta: 34, energyDelta: 32, description: 'Crisp warm custard tarts dusted with cinnamon and powdered sugar straight from the 1837 ovens.' },
+      { id: 'item-galao-de-belem', name: 'Galao de Belem', kind: 'food', servingType: 'glass', glassStyle: 'galao', costEur: 2.6, fullnessDelta: 12, energyDelta: 26, description: 'Silky tall glass of espresso and steamed milk served beneath cobalt-blue Belem azulejos.' }
+    ]
+  },
+  {
+    id: 'site-museu-nacional-coches',
+    kind: 'landmark',
+    name: 'Museu Nacional dos Coches (Belem)',
+    badge: '[ROYAL COACHES]',
+    worldX: -1720,
+    worldY: 370,
+    w: 185,
+    h: 140,
+    accentColor: '#b45309',
+    skylineStyle: 'museu-coches',
+    note: 'Sleek white architectural gallery preserving gilded 17th- and 18th-century royal Portuguese coaches and ceremonial carriages.'
+  },
+  {
+    id: 'site-ccb-belem',
+    kind: 'landmark',
+    name: 'Centro Cultural de Belem (CCB)',
+    badge: '[ARTS & MUSEUM]',
+    worldX: -2960,
+    worldY: 700,
+    w: 245,
+    h: 140,
+    accentColor: '#b45309',
+    skylineStyle: 'ccb-belem',
+    note: 'Modern rose-travertine cultural center housing contemporary art galleries, concert halls, and terraced gardens overlooking Praca do Imperio.'
+  },
+  {
+    id: 'site-planetario-marinha',
+    kind: 'landmark',
+    name: 'Planetario de Marinha (Calouste Gulbenkian)',
+    badge: '[PLANETARIUM]',
+    worldX: -2685,
+    worldY: 700,
+    w: 230,
+    h: 140,
+    accentColor: '#0284c7',
+    skylineStyle: 'planetario-marinha',
+    note: 'Iconic 1965 domed planetarium beside Museu de Marinha dedicated to celestial navigation and the stars of the Portuguese voyages.'
+  },
+  {
     id: 'site-padrao-descobrimentos-belem',
     kind: 'landmark',
-    name: 'Padrao dos Descobrimentos & Mosteiro dos Jeronimos',
+    name: 'Padrao dos Descobrimentos (1960)',
     badge: '[UNESCO BELEM]',
     worldX: -2060,
     worldY: 700,
     w: 220,
     h: 140,
     accentColor: '#0284c7',
-    skylineStyle: 'belem-tower',
-    note: 'Soaring 56-meter caravel prow monument on the Tagus quay facing the 1501 Manueline cloisters of Mosteiro dos Jeronimos and Praca do Imperio.'
+    skylineStyle: 'padrao-descobrimentos',
+    note: 'Soaring 56-meter caravel prow monument on the Tagus quay overlooking the inlaid marble Rosa dos Ventos and Praca do Imperio.'
   },
   {
     id: 'site-timeout-mercado-ribeira',
@@ -1355,6 +1438,11 @@ const EXPERIENCE_BY_ID = {
   'oriente-oceanario-loja': 'aquarium',
   'oriente-marina-restaurante': 'oriente_grill',
   'site-castelo-sao-jorge': 'castelo_museum',
+  'site-museu-de-marinha': 'marinha',
+  'site-mosteiro-jeronimos': 'jeronimos',
+  'site-museu-nacional-coches': 'palace',
+  'site-ccb-belem': 'museum',
+  'site-planetario-marinha': 'science',
   'site-cc-vasco-da-gama': 'mall',
   'site-centro-colombo-benfica': 'mall',
   'site-atrium-saldanha': 'mall',
@@ -1400,6 +1488,56 @@ const EXPERIENCE_BY_ID = {
 };
 
 export const INTERIOR_EXPERIENCE_PROFILES = {
+  marinha: {
+    theme: {
+      floorPrimary: '#d8d2c7',
+      floorSecondary: '#c7bfb0',
+      wall: '#f1ece2',
+      trim: '#1e3a8a',
+      counter: '#334155',
+      ceiling: '#cbd5e1',
+      backdrop: '#1e293b',
+      layout: 'museum',
+      noBeams: true,
+      marinhaMuseum: true
+    },
+    host: 'Comandante Vasco',
+    role: 'Naval Museum Curator',
+    displayLabel: 'Galeria das Caravelas & Pavilhao das Galeotas',
+    displayNote: 'Beneath the historic 1922 Santa Cruz seaplane, gilded 18th-century Galeotas Reais, Portolan maritime charts, and finely rigged caravel models chronicle Portugal ocean voyages.',
+    tagline: 'Galeotas Reais  |  Caravelas  |  Santa Cruz Seaplane  |  Portolan Charts',
+    memoryTitle: (n) => `Maritime Hall of ${n}`,
+    memoryCaption: (n) => `Walked beneath the suspended 1922 Santa Cruz seaplane and gilded royal barges inside ${n} in Belem.`,
+    items: [
+      { key: 'caravela-model', name: 'Caravela Portuguesa Scale Model', kind: 'souvenir', costEur: 18.0, energyDelta: 12, description: 'Hand-rigged wooden Portuguese caravel displaying red Order of Christ crosses on its lateen sails.' },
+      { key: 'astrolabio-latao', name: 'Astrolabio Nautico de Latao', kind: 'souvenir', costEur: 14.5, energyDelta: 10, description: 'Replica brass mariner astrolabe inspired by the navigational instruments of Museu de Marinha.' }
+    ]
+  },
+  jeronimos: {
+    theme: {
+      floorPrimary: '#e2d8c5',
+      floorSecondary: '#d4c7b0',
+      wall: '#efe5d0',
+      trim: '#b45309',
+      counter: '#78716c',
+      ceiling: '#d6cbb5',
+      backdrop: '#8a7f6d',
+      layout: 'cathedral',
+      noBeams: true,
+      jeronimosCloister: true
+    },
+    host: 'Guia Ines',
+    role: 'UNESCO Heritage Docent',
+    displayLabel: 'Claustro Manuelino & Tumulo de Fernando Pessoa',
+    displayNote: 'Two-tier honey-gold Lioz limestone cloisters, ribbed star vaults, Baroque azulejo panels, and quiet memorials to Vasco da Gama, Luis de Camoes, and Fernando Pessoa.',
+    tagline: 'Manueline Cloister  |  Star Vaults  |  Baroque Azulejos  |  Tombs',
+    memoryTitle: (n) => `Cloister Serenity at ${n}`,
+    memoryCaption: (n) => `Admired the lacy Manueline stone arches, blue-and-yellow azulejos, and Fernando Pessoa memorial inside ${n}.`,
+    items: [
+      { key: 'caderno-claustro', name: 'Caderno do Claustro dos Jeronimos', kind: 'souvenir', costEur: 12.0, energyDelta: 12, description: 'Linen-bound sketchbook stamped with a carved Manueline rosette from the 1501 cloisters.' },
+      { key: 'guia-tumulos-belem', name: 'Guia dos Tumulos: Pessoa, Camoes e Vasco da Gama', kind: 'souvenir', costEur: 9.5, energyDelta: 10, description: 'Illustrated guide to the limestone tombs and poetic heritage of Mosteiro dos Jeronimos.' }
+    ]
+  },
   castelo_museum: {
     theme: {
       floorPrimary: '#47433e',

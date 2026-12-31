@@ -63,6 +63,12 @@ export const METRO_STATION_GEO = {
 export const LISBOA_LANDMARK_GEO_PINS = [
   { id: 'belem-torre-15e', name: 'Torre de Belem', kind: 'landmark', lat: 38.6916, lon: -9.2160, color: '#0284c7' },
   { id: 'site-padrao-descobrimentos-belem', name: 'Padrao dos Descobrimentos', kind: 'landmark', lat: 38.6936, lon: -9.2057, color: '#0284c7' },
+  { id: 'site-mosteiro-jeronimos', name: 'Mosteiro dos Jeronimos (1501)', kind: 'landmark', lat: 38.6979, lon: -9.2067, color: '#ca8a04' },
+  { id: 'site-museu-de-marinha', name: 'Museu de Marinha', kind: 'landmark', lat: 38.6975, lon: -9.2089, color: '#1d4ed8' },
+  { id: 'site-ccb-belem', name: 'Centro Cultural de Belem (CCB)', kind: 'landmark', lat: 38.6955, lon: -9.2083, color: '#b45309' },
+  { id: 'site-planetario-marinha', name: 'Planetario de Marinha', kind: 'landmark', lat: 38.6972, lon: -9.2098, color: '#0284c7' },
+  { id: 'site-pasteis-de-belem', name: 'Fabrica dos Pasteis de Belem (1837)', kind: 'eatery', lat: 38.6975, lon: -9.2032, color: '#1d4ed8' },
+  { id: 'site-museu-nacional-coches', name: 'Museu Nacional dos Coches', kind: 'landmark', lat: 38.6966, lon: -9.1997, color: '#b45309' },
   { id: 'belem-confeitaria', name: 'Pasteis de Belem', kind: 'eatery', lat: 38.6975, lon: -9.2032, color: '#d97706' },
   { id: 'site-timeout-mercado-ribeira', name: 'Time Out Market', kind: 'eatery', lat: 38.7071, lon: -9.1459, color: '#16a34a' },
   { id: 'cafe-do-poeta', name: 'Cafe A Brasileira (Chiado)', kind: 'venue', lat: 38.7106, lon: -9.1421, color: '#b45309' },

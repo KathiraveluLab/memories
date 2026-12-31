@@ -589,6 +589,15 @@ export const OUTER_LISBOA_PARK_ZONES = [
     h: 205,
     fountainX: -1830,
     fountainY: 762
+  },
+  {
+    id: 'park-jardim-vasco-da-gama',
+    kind: 'jardim-vasco-da-gama',
+    name: 'Jardim Vasco da Gama & Pavilhao Sala Thai (Belem)',
+    x: -1955,
+    y: 375,
+    w: 215,
+    h: 135
   }
 ];
 
@@ -617,6 +626,8 @@ export const OUTER_LISBOA_PARK_STRUCTURES = [
   { id: 'gulbenkian-duck-pond', type: 'park-fountain-jet', name: 'Lago dos Jardins da Gulbenkian', x: -760, y: -1475, radius: 24 },
   { id: 'campo-grande-boat-pier', type: 'park-fountain-jet', name: 'Lago dos Barcos do Campo Grande', x: 1075, y: -1525, radius: 24 },
   { id: 'belem-imperio-fountain', type: 'park-fountain-jet', name: 'Fonte Luminosa da Praca do Imperio (Belem)', x: -1830, y: 762, radius: 28 },
+  { id: 'belem-sala-thai', type: 'sala-thai', name: 'Pavilhao Sala Thai (Jardim Vasco da Gama, 2012)', x: -1848, y: 442, w: 68, h: 52 },
+  { id: 'belem-rosa-dos-ventos', type: 'rosa-dos-ventos', name: 'Rosa dos Ventos (Padrao dos Descobrimentos)', x: -1950, y: 856, radius: 24 },
   { id: 'areeiro-sa-carneiro-rotunda', type: 'areeiro-rotunda', name: 'Rotunda & Monumento a Francisco Sa Carneiro (Areeiro)', x: 2860, y: -1896, radius: 52 },
   { id: 'areeiro-metro-oculus', type: 'areeiro-oculus', name: 'Claraboia Circular do Metro do Areeiro', x: 2954, y: -1820, radius: 14 }
 ];

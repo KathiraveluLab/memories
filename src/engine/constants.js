@@ -223,6 +223,9 @@ export const SOLID_OVERWORLD_RECTS = [
         const rad = 22;
         return { x: s.x - rad, y: s.y - rad, w: rad * 2, h: rad * 2, id: s.id };
       }
+      if (s.type === 'sala-thai') {
+        return { x: s.x - 32, y: s.y - 24, w: 64, h: 48, id: s.id };
+      }
       if ((s.type === 'lynx-sculpture' || s.type === 'estufa-conservatory') && s.w && s.h) {
         return { x: s.x, y: s.y, w: s.w, h: s.h, id: s.id };
       }
@@ -390,7 +393,13 @@ export function toSpokenPortugueseItemName(rawName = '') {
     [/^Avenida Citrus Cooler$/i, 'refresco fresco de citrinos'],
     [/^Teleferico do Zoo Panoramic Ticket$/i, 'bilhete para o teleferico do Jardim Zoologico'],
     [/^Iberian Lynx Plush$/i, 'lince iberico de peluche'],
-    [/^Sete Rios Gelado Artesanal$/i, 'gelado artesanal do Jardim Zoologico']
+    [/^Sete Rios Gelado Artesanal$/i, 'gelado artesanal do Jardim Zoologico'],
+    [/^Caravela Portuguesa Scale Model$/i, 'maqueta da caravela portuguesa'],
+    [/^Astrolabio Nautico de Latao$/i, 'astrolabio nautico de latao'],
+    [/^Caderno do Claustro dos Jeronimos$/i, 'caderno do claustro dos Jeronimos'],
+    [/^Guia dos Tumulos: Pessoa, Camoes e Vasco da Gama$/i, 'guia dos tumulos de Fernando Pessoa, Camoes e Vasco da Gama'],
+    [/^Pasteis de Belem Quentes com Canela$/i, 'pasteis de Belem quentes com canela'],
+    [/^Galao de Belem$/i, 'galao de Belem']
   ];
 
   for (const [rx, pt] of exactMap) {
@@ -509,6 +518,13 @@ export function buildPortugueseProprietorReply(venue, kind = 'talk', { minutesOf
     return bespokeByVenueId[vid];
   }
 
+  if (vid === 'site-pasteis-de-belem') return 'Acabaram de sair quentinhos do forno! Polvilhe com canela e acucar em po.';
+  if (venue?.interiorTheme?.marinhaMuseum || vid === 'site-museu-de-marinha') {
+    return 'Bem-vindo ao Museu de Marinha! As Galeotas Reais, as caravelas e o hidroaviao Santa Cruz contam a historia dos oceanos.';
+  }
+  if (venue?.interiorTheme?.jeronimosCloister || vid === 'site-mosteiro-jeronimos') {
+    return 'Bem-vindo ao Mosteiro dos Jeronimos! Repare nas abobadas manuelinas, nos azulejos e nos tumulos de Pessoa, Camoes e Vasco da Gama.';
+  }
   if (layout === 'aquarium') return 'Bem-vindo ao Oceanario! O nosso tanque central reune lontras, raias e tubaroes.';
   if (layout === 'zoo') return 'Bem-vindo ao Jardim Zoologico! As girafas, a Baia dos Golfinhos e o teleferico estao prontos para visitar.';
   if (layout === 'mall') return 'Seja bem-vindo! As galerias e as lojas do centro comercial estao todas abertas.';
@@ -579,7 +595,7 @@ export function circleIntersectsRect(cx, cy, radius, rect) {
 export function isPointInVehicleLane(px, py) {
   // Horizontal transit corridors across unified Lisboa:
   // Row 0 Tagus Waterfront (Tram 15E, Bus 728, Bus 737, Bus 706): y 908..956
-  if (px >= -2000 && px <= 3400 && py >= 908 && py <= 956) return true;
+  if (px >= -3100 && px <= 3400 && py >= 908 && py <= 956) return true;
   // Row 1 Historic Ridge (Tram 28E): y 586..634
   if (px >= 200 && px <= 2200 && py >= 586 && py <= 634) return true;
   // Row 2 Historic North (Bus 737, Tram 24E, Bus 736): y 262..308

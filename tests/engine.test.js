@@ -2244,8 +2244,8 @@ test('Unified seamless open-world Lisboa: ZERO portals, continuous foot walking,
   assert.equal(getNeighborhoodAt(1151, 546).id, 'chiado');
 
   // 8. All non-residential landmarks (including Aeroporto Terminal 1, Estadio da Luz, Torre Vasco da Gama, Centro Comercial Vasco da Gama, Colombo, IST Alameda & Hard Rock Cafe Restauradores) are enterable; private residences are excluded; energy & fullness drain gently!
-  assert.equal(LISBOA_CORRIDOR_LANDMARKS.length, 96);
-  assert.equal(ENTERABLE_LANDMARK_VENUES.length, 125);
+  assert.equal(LISBOA_CORRIDOR_LANDMARKS.length, 102);
+  assert.equal(ENTERABLE_LANDMARK_VENUES.length, 131);
   assert.equal(ALL_ENTERABLE_VENUES.length, VENUES.length + ENTERABLE_LANDMARK_VENUES.length);
   assert.ok(ALL_ENTERABLE_VENUES.every((v) => !v.isPrivateResidence), 'Private residential buildings must not be enterable');
 
@@ -3796,6 +3796,73 @@ test('boardable cable cars: valid stations, aerial elevation camera, smooth glid
   assert.equal(dis.ok, true);
   assert.equal(state.ridingCableCarId, null);
   assert.equal(isOverworldPositionValid(state.player.x, state.player.y), true);
+});
+
+test('Expanded Belem district: Museu de Marinha, Mosteiro dos Jeronimos, Sala Thai, Pasteis de Belem, CCB & Planetario', () => {
+  const newIds = [
+    'site-museu-de-marinha',
+    'site-mosteiro-jeronimos',
+    'site-pasteis-de-belem',
+    'site-museu-nacional-coches',
+    'site-ccb-belem',
+    'site-planetario-marinha'
+  ];
+  for (const id of newIds) {
+    const v = findEnterableVenueById(id);
+    assert.ok(v, `Expected Belem venue ${id} to exist`);
+    assert.equal(
+      isOverworldPositionValid(v.spawnOutside.x, v.spawnOutside.y),
+      true,
+      `${id} spawnOutside (${v.spawnOutside.x}, ${v.spawnOutside.y}) must be walkable`
+    );
+  }
+  assert.equal(findEnterableVenueById('site-padrao-descobrimentos-belem').skylineStyle, 'padrao-descobrimentos');
+  assert.ok(OUTER_LISBOA_PARK_ZONES.some((p) => p.id === 'park-jardim-vasco-da-gama'));
+  assert.ok(OUTER_LISBOA_PARK_STRUCTURES.some((s) => s.id === 'belem-sala-thai'));
+  assert.ok(OUTER_LISBOA_PARK_STRUCTURES.some((s) => s.id === 'belem-rosa-dos-ventos'));
+  assert.ok(SOLID_OVERWORLD_RECTS.some((r) => r.id === 'belem-sala-thai'), 'Pavilhao Sala Thai must be solid');
+
+  const allStops = getAllTransitStops();
+  for (const stopId of ['stop-tram15-jeronimos', 'stop-bus728-marinha']) {
+    const st = allStops.find((s) => s.stopId === stopId);
+    assert.ok(st, `Expected extended Belem stop ${stopId}`);
+    assert.equal(isOverworldPositionValid(st.platformX, st.platformY), true);
+  }
+
+  const noop = () => {};
+  const grad = { addColorStop: noop };
+  const ctx = {
+    save: noop, restore: noop, beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop,
+    arc: noop, ellipse: noop, arcTo: noop, quadraticCurveTo: noop, bezierCurveTo: noop,
+    fill: noop, stroke: noop, fillRect: noop, strokeRect: noop, clearRect: noop, rect: noop,
+    translate: noop, rotate: noop, scale: noop, clip: noop, setLineDash: noop, drawImage: noop,
+    createLinearGradient: () => grad, createRadialGradient: () => grad,
+    createPattern: () => ({}), measureText: (t) => ({ width: String(t).length * 7 }),
+    fillText: noop, strokeText: noop, setTransform: noop,
+    getImageData: (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData: noop
+  };
+  const renderer = new LisboaCanvasRenderer({ width: 920, height: 560, getContext: () => ctx });
+  const engine = new MemoriesGameEngine();
+  const state = engine.getState();
+
+  // Render exterior views in 3D & 2D
+  engine.setPlayerPosition(-2600, 620);
+  state.cameraYaw = -Math.PI * 0.5;
+  state.viewMode = 'street3d';
+  renderer.render(state, null, 1.5);
+  state.viewMode = 'topdown2d';
+  renderer.render(state, null, 1.5);
+
+  // Enter Museu de Marinha & Mosteiro dos Jeronimos custom 3D interiors
+  for (const [id, flag] of [['site-museu-de-marinha', 'marinhaMuseum'], ['site-mosteiro-jeronimos', 'jeronimosCloister']]) {
+    const enterRes = engine.enterVenue(id);
+    assert.equal(enterRes.ok, true);
+    assert.equal(findEnterableVenueById(id).interiorTheme[flag], true);
+    state.viewMode = 'street3d';
+    renderer.render(state, null, 1.5);
+    engine.exitVenue();
+  }
 });
 
 test('compliance check: no emojis, no license mentions, and no prohibited internal naming', () => {

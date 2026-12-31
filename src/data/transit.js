@@ -88,6 +88,7 @@ export const TRANSIT_LINES = [
       en: 'Tram 15 goes straight to Jeronimos and Belem Tower.'
     },
     waypoints: [
+      { x: -2502, y: 932, stopId: 'stop-tram15-jeronimos', stopName: 'Mosteiro dos Jeronimos / Museu de Marinha (15E)', platformY: 878 },
       { x: -1680, y: 932, stopId: 'stop-tram15-belem', stopName: 'Torre de Belem / Jeronimos (15E)', platformY: 878 },
       { x: -890, y: 932, stopId: 'stop-tram15-maat', stopName: 'MAAT & Alcantara Waterfront (15E)', platformY: 878 },
       { x: -326, y: 932, stopId: 'stop-tram15-cais', stopName: 'Cais do Sodre / Mercado da Ribeira (15E)', platformY: 878 },
@@ -169,6 +170,7 @@ export const TRANSIT_LINES = [
       en: 'Bus 728 runs along the entire Tagus waterfront from Belem to Oriente.'
     },
     waypoints: [
+      { x: -2838, y: 932, stopId: 'stop-bus728-marinha', stopName: 'CCB / Museu de Marinha (728)', platformY: 878 },
       { x: -1820, y: 932, stopId: 'stop-bus728-belem', stopName: 'Belem / Mosteiro dos Jeronimos (728)', platformY: 878 },
       { x: -160, y: 932, stopId: 'stop-bus728-cais', stopName: 'Cais do Sodre Waterfront (728)', platformY: 878 },
       { x: 1460, y: 932, stopId: 'stop-bus728-terreiro', stopName: 'Terreiro do Paco (728)', platformY: 878 },

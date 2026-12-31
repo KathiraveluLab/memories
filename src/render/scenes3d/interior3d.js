@@ -140,6 +140,8 @@ class _Mixin {
     const isBrasileira = venue.id === 'cafe-a-brasileira' || venue.archStyle === 'brasileira';
     const isOrienteGrill = Boolean(theme.orienteGrill || venue.id === 'oriente-marina-restaurante');
     const isCasteloMuseum = Boolean(theme.casteloMuseum || venue.id === 'site-castelo-sao-jorge');
+    const isMarinha = Boolean(theme.marinhaMuseum || venue.id === 'site-museu-de-marinha');
+    const isJeronimos = Boolean(theme.jeronimosCloister || venue.id === 'site-mosteiro-jeronimos');
     const isCampoPequeno = venue.id === 'campo-pequeno-dome';
     const cam = this.buildCamera(state);
 
@@ -147,7 +149,7 @@ class _Mixin {
     const xMax = 704;
     const yMin = 84;
     const yMax = 446;
-    const ceilZ = isCathedral || isMall || isArena || isStation ? 188 : isAquarium || isTheatre || isLibrary || isGarden ? 156 : 134;
+    const ceilZ = isCathedral || isMall || isArena || isStation || isMarinha || isJeronimos ? 188 : isAquarium || isTheatre || isLibrary || isGarden ? 156 : 134;
 
     // 1. Base ceiling & atmospheric backdrop tailored to each interior experience
     ctx.fillStyle =
@@ -185,6 +187,40 @@ class _Mixin {
           isCathedral ? '#8c8376' : '#5e3c23'
         );
       }
+    } else if (isJeronimos) {
+      // Ribbed Manueline star-vault stone ceiling (Mosteiro dos Jeronimos, DSCF1083.JPG)
+      for (const [vx, vy] of [[220, 210], [380, 210], [540, 210], [220, 340], [380, 340], [540, 340]]) {
+        for (let i = 0; i < 8; i += 1) {
+          const ang = (i / 8) * Math.PI * 2;
+          this.drawLine3D(ctx, cam, [vx, vy, ceilZ - 2], [vx + Math.cos(ang) * 92, vy + Math.sin(ang) * 74, ceilZ - 14], '#a89a82', 2.4);
+        }
+        const boss = this.projectWorldPt(cam, vx, vy, ceilZ - 3);
+        if (boss && boss.cz > 16) {
+          ctx.fillStyle = '#ca8a04';
+          ctx.beginPath();
+          ctx.arc(boss.x, boss.y, clamp((4.5 * this.focal) / boss.cz, 2, 7), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (isMarinha) {
+      // Industrial maritime museum roof trusses + suspended 1922 Santa Cruz Fairey IIID seaplane!
+      for (let by = yMin + 46; by < yMax - 20; by += 64) {
+        this.drawLine3D(ctx, cam, [xMin, by, ceilZ - 5], [xMax, by, ceilZ - 5], '#475569', 3.4);
+      }
+      // Suspension wires down to historic Santa Cruz seaplane hovering mid-hall
+      const spX = 380;
+      const spY = 250;
+      const spZ = ceilZ - 42;
+      for (const wx of [spX - 48, spX + 48]) {
+        this.drawLine3D(ctx, cam, [wx, spY, ceilZ - 4], [wx, spY, spZ + 6], '#94a3b8', 1.2);
+      }
+      // Biplane upper & lower pale-cream linen wings
+      this.drawPoly3D(ctx, cam, [[spX - 88, spY - 12, spZ + 12], [spX + 88, spY - 12, spZ + 12], [spX + 88, spY + 12, spZ + 12], [spX - 88, spY + 12, spZ + 12]], '#f5f0e1', '#475569', 1.2);
+      this.drawPoly3D(ctx, cam, [[spX - 82, spY - 10, spZ - 2], [spX + 82, spY - 10, spZ - 2], [spX + 82, spY + 10, spZ - 2], [spX - 82, spY + 10, spZ - 2]], '#e7dfd0', '#475569', 1.2);
+      // Crimson-and-navy fuselage + twin wooden pontoons
+      this.drawBox3D(ctx, cam, spX - 10, spY - 38, spX + 10, spY + 34, spZ - 4, spZ + 10, { front: '#1e3a8a', side: '#dc2626', top: '#f8fafc', stroke: '#0f172a', lineWidth: 1.1 });
+      this.drawBox3D(ctx, cam, spX - 24, spY - 22, spX - 14, spY + 26, spZ - 16, spZ - 10, { front: '#78350f', side: '#92400e', top: '#b45309' });
+      this.drawBox3D(ctx, cam, spX + 14, spY - 22, spX + 24, spY + 26, spZ - 16, spZ - 10, { front: '#78350f', side: '#92400e', top: '#b45309' });
     } else if (isCasteloMuseum) {
       // Vaulted raw-brick barrel-arch ceiling courses with warm springline cove uplighting (DSCF1038, DSCF1045)
       const brickCols = ['#b59a84', '#8f7560', '#755e4c'];
@@ -420,6 +456,59 @@ class _Mixin {
           this.drawPoly3D(ctx, cam, [lerpW(0.12, 30), lerpW(0.24, 30), lerpW(0.24, 62), lerpW(0.12, 62)], '#1f120b');
           this.drawPoly3D(ctx, cam, [lerpW(0.14, 31), lerpW(0.22, 31), lerpW(0.2, 46 + flicker * 10), lerpW(0.16, 46 + flicker * 8)], '#f97316');
           this.drawPoly3D(ctx, cam, [lerpW(0.155, 31), lerpW(0.205, 31), lerpW(0.18, 42 + flicker * 6)], '#fde047');
+        } else if (isJeronimos) {
+          // Mosteiro dos Jeronimos (DSCF1090, DSCF1095, DSCF1101, DSCF1112, DSCF1151):
+          // Sunlit two-tier honey-gold Lioz Manueline Cloister arcades, tall stained-glass lancet window,
+          // blue-and-yellow Baroque azulejo dado frieze & dark-slate Fernando Pessoa tomb plaque!
+          // Inner sunlit cloister sky + green lawn courtyard + stone fountain behind the arches
+          this.drawPoly3D(ctx, cam, [lerpW(0.06, 36), lerpW(0.94, 36), lerpW(0.94, 152), lerpW(0.06, 152)], '#bae6fd', '#8a7f6d', 1.6);
+          this.drawPoly3D(ctx, cam, [lerpW(0.06, 36), lerpW(0.94, 36), lerpW(0.94, 62), lerpW(0.06, 62)], '#3f7d3a');
+          this.drawPoly3D(ctx, cam, [lerpW(0.36, 40), lerpW(0.64, 40), lerpW(0.60, 48), lerpW(0.40, 48)], '#e7dfd0', '#78716c', 1.2);
+
+          // Lower & upper Manueline honey-gold limestone cloister tiers (4 rhythmic trefoil arches!)
+          this.drawPoly3D(ctx, cam, [lerpW(0.05, 86), lerpW(0.95, 86), lerpW(0.95, 96), lerpW(0.05, 96)], '#dfd3bc', '#8c7d65', 1.2);
+          this.drawPoly3D(ctx, cam, [lerpW(0.05, 140), lerpW(0.95, 140), lerpW(0.95, 152), lerpW(0.05, 152)], '#e7dcc5', '#8c7d65', 1.2);
+          for (const au of [0.18, 0.40, 0.62, 0.84]) {
+            // Dark shaded cloister gallery vault depth + crisp limestone piers
+            this.drawPoly3D(ctx, cam, [lerpW(au - 0.085, 36), lerpW(au + 0.085, 36), lerpW(au + 0.085, 76), lerpW(au, 84), lerpW(au - 0.085, 76)], '#29221c', '#d8cbb2', 1.8);
+            this.drawPoly3D(ctx, cam, [lerpW(au - 0.085, 96), lerpW(au + 0.085, 96), lerpW(au + 0.085, 128), lerpW(au, 136), lerpW(au - 0.085, 128)], '#362d26', '#dfd3bc', 1.8);
+            // Slender twin colonnette mullions inside each arch
+            for (const mu of [-0.03, 0.03]) {
+              this.drawLine3D(ctx, cam, lerpW(au + mu, 36), lerpW(au + mu, 80), '#e7dcc5', 1.8);
+              this.drawLine3D(ctx, cam, lerpW(au + mu, 96), lerpW(au + mu, 132), '#e7dcc5', 1.6);
+            }
+            // Tall conical white Manueline roof pinnacle above each pier
+            const pu = au - 0.11;
+            this.drawPoly3D(ctx, cam, [lerpW(pu - 0.015, 152), lerpW(pu + 0.015, 152), lerpW(pu, 174)], '#faf6ee', '#8c7d65', 1.0);
+          }
+          // Glowing tall stained-glass lancet window on left bay (DSCF1095)
+          this.drawPoly3D(ctx, cam, [lerpW(0.06, 56), lerpW(0.14, 56), lerpW(0.14, 132), lerpW(0.10, 144), lerpW(0.06, 132)], '#fef9c3', '#78716c', 1.8);
+          this.drawPoly3D(ctx, cam, [lerpW(0.075, 64), lerpW(0.125, 64), lerpW(0.125, 122), lerpW(0.075, 122)], '#38bdf8', '#d97706', 1.1);
+          this.drawPoly3D(ctx, cam, [lerpW(0.085, 76), lerpW(0.115, 76), lerpW(0.115, 102), lerpW(0.085, 102)], '#dc2626');
+
+          // Blue-and-yellow Baroque azulejo dado frieze along lower gallery wall (DSCF1151)
+          this.drawPoly3D(ctx, cam, [lerpW(0.05, 0), lerpW(0.95, 0), lerpW(0.95, 36), lerpW(0.05, 36)], '#eab308', '#1e3a8a', 1.4);
+          this.drawPoly3D(ctx, cam, [lerpW(0.08, 6), lerpW(0.92, 6), lerpW(0.92, 30), lerpW(0.08, 30)], '#f8fafc', '#1d4ed8', 1.2);
+          for (const zu of [0.22, 0.5, 0.78]) {
+            this.drawPoly3D(ctx, cam, [lerpW(zu - 0.09, 9), lerpW(zu + 0.09, 9), lerpW(zu + 0.09, 27), lerpW(zu - 0.09, 27)], '#1d4ed8', '#eab308', 1.0);
+          }
+
+          // Dark-slate engraved Tumulo de Fernando Pessoa (1888-1935) memorial plaque (DSCF1112)
+          this.drawPoly3D(ctx, cam, [lerpW(0.75, 48), lerpW(0.93, 48), lerpW(0.93, 92), lerpW(0.75, 92)], '#475569', '#e2e8f0', 1.6);
+          const fpPt = this.projectWorldPt(cam, a[0] + (b[0] - a[0]) * 0.84, a[1] + 2, 74);
+          if (fpPt && fpPt.cz < 580) {
+            const sc = clamp(this.focal / fpPt.cz, 0.42, 1.15);
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = `700 ${Math.max(6, Math.round(7.4 * sc))}px Georgia, serif`;
+            ctx.fillText('TUMULO DE', fpPt.x, fpPt.y - 6 * sc);
+            ctx.fillText('FERNANDO PESSOA', fpPt.x, fpPt.y + 4 * sc);
+            ctx.font = `600 ${Math.max(5, Math.round(6.2 * sc))}px Georgia, serif`;
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillText('1888 - 1935', fpPt.x, fpPt.y + 13 * sc);
+            ctx.restore();
+          }
         } else if (isCathedral) {
           // Soaring Stained-Glass Rose Window & Pipe Organ pipes on apse wall!
           const rosePt = this.projectWorldPt(cam, 380, yMin + 1, 134);
@@ -992,6 +1081,43 @@ class _Mixin {
           for (const u of [0.18, 0.5, 0.82]) {
             this.drawPoly3D(ctx, cam, [lerpW(u - 0.11, 44), lerpW(u + 0.11, 44), lerpW(u + 0.11, 108), lerpW(u - 0.11, 108)], '#dbeafe', '#d97706', 2.4);
             this.drawPoly3D(ctx, cam, [lerpW(u - 0.08, 52), lerpW(u + 0.08, 52), lerpW(u + 0.08, 98), lerpW(u - 0.08, 98)], '#1d4ed8');
+          }
+        } else if (isMarinha) {
+          // Museu de Marinha: Deep maritime navy gallery wall, framed 16th c. Portolan charts,
+          // gilded 18th c. Galeota Real (Royal Barge) with crimson canopy & oars, and illuminated Caravela showcase!
+          this.drawPoly3D(ctx, cam, [lerpW(0.04, 34), lerpW(0.96, 34), lerpW(0.96, 138), lerpW(0.04, 138)], '#162b4d', '#ca8a04', 2.0);
+          // Framed antique Portolan maritime charts & golden armillary emblem
+          for (const cu of [0.18, 0.82]) {
+            this.drawPoly3D(ctx, cam, [lerpW(cu - 0.11, 68), lerpW(cu + 0.11, 68), lerpW(cu + 0.11, 124), lerpW(cu - 0.11, 124)], '#efe4c8', '#b45309', 2.2);
+            this.drawLine3D(ctx, cam, lerpW(cu - 0.08, 76), lerpW(cu + 0.08, 114), '#1d4ed8', 1.4);
+            this.drawLine3D(ctx, cam, lerpW(cu - 0.08, 110), lerpW(cu + 0.08, 82), '#dc2626', 1.2);
+          }
+          // Centerpiece gilded 18th-century Galeota Real (Royal Barge) hull with crimson velvet canopy
+          this.drawPoly3D(ctx, cam, [lerpW(0.30, 38), lerpW(0.70, 38), lerpW(0.74, 56), lerpW(0.26, 56)], '#ca8a04', '#422006', 2.0);
+          this.drawPoly3D(ctx, cam, [lerpW(0.38, 56), lerpW(0.62, 56), lerpW(0.60, 82), lerpW(0.40, 82)], '#991b1b', '#eab308', 1.6);
+          // Curved gilded royal oars radiating downward along the barge hull
+          for (let oi = 0; oi < 8; oi += 1) {
+            const ou = 0.34 + oi * 0.046;
+            this.drawLine3D(ctx, cam, lerpW(ou, 48), lerpW(ou - 0.02, 24), '#fde047', 1.5);
+          }
+          // Illuminated glass showcase on upper center displaying 3-masted Portuguese Caravela
+          this.drawPoly3D(ctx, cam, [lerpW(0.36, 92), lerpW(0.64, 92), lerpW(0.64, 130), lerpW(0.36, 130)], '#0c4a6e', '#bae6fd', 1.5);
+          this.drawPoly3D(ctx, cam, [lerpW(0.42, 98), lerpW(0.58, 98), lerpW(0.56, 105), lerpW(0.44, 105)], '#78350f');
+          for (const mu of [0.46, 0.54]) {
+            this.drawPoly3D(ctx, cam, [lerpW(mu - 0.025, 106), lerpW(mu + 0.025, 106), lerpW(mu + 0.02, 124), lerpW(mu - 0.02, 124)], '#f8fafc', '#cbd5e1', 0.8);
+            this.drawLine3D(ctx, cam, lerpW(mu, 109), lerpW(mu, 121), '#dc2626', 1.8);
+            this.drawLine3D(ctx, cam, lerpW(mu - 0.014, 115), lerpW(mu + 0.014, 115), '#dc2626', 1.6);
+          }
+          // Gallery header banner
+          const marPt = this.projectWorldPt(cam, a[0] + (b[0] - a[0]) * 0.5, a[1] + 2, 136);
+          if (marPt && marPt.cz < 580) {
+            const sc = clamp(this.focal / marPt.cz, 0.45, 1.2);
+            ctx.save();
+            ctx.fillStyle = '#fde047';
+            ctx.font = `800 ${Math.max(7, Math.round(8.8 * sc))}px Georgia, serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText('MUSEU DE MARINHA  •  GALEOTAS REAIS', marPt.x, marPt.y);
+            ctx.restore();
           }
         } else if (isMuseum && isCasteloMuseum) {
           // Castelo de Sao Jorge Nucleo Museologico: illuminated white archaeological vitrines + 17th c. cobalt-blue azulejo panel (DSCF1038, DSCF1045, DSCF1048)

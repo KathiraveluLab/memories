@@ -1764,7 +1764,159 @@ class _Mixin {
 
     if (spot.kind === 'landmark') {
       const style = spot.skylineStyle;
-      if (style === 'belem-tower') {
+      if (style === 'jeronimos-monastery') {
+        // Mosteiro dos Jeronimos (1501, DSCF1078 & DSCF1161): Gleaming white Lioz limestone facade,
+        // lacy gothic rooftop balustrade & tall conical Manueline pinnacles, pitched terracotta roof,
+        // octagonal west bell tower with scalloped dome, rhythmic mullioned lancet windows & sculpted South Portal!
+        drawRectBox(x0, y0 + 8, x1, y1, gz, gz + 88, '#f5f0e4', '#dfd6c4', '#b84a32', highlighted ? '#facc15' : '#645c50');
+        // Pitched terracotta barrel-tile monastery roof ridge
+        this.drawPoly3D(ctx, cam, [[x0, y0 + 8, gz + 88], [x1, y0 + 8, gz + 88], [x1, cy, gz + 114], [x0, cy, gz + 114]], '#a8442a', '#7c2d12', 1.1);
+        this.drawPoly3D(ctx, cam, [[x0, y1, gz + 88], [x1, y1, gz + 88], [x1, cy, gz + 114], [x0, cy, gz + 114]], '#bd5435', '#7c2d12', 1.1);
+
+        // Octagonal West Bell Tower with scalloped stone dome (DSCF1078)
+        const twX = x0 + 48;
+        const twY = y0 + 54;
+        drawRectBox(twX - 24, twY - 24, twX + 24, twY + 24, gz + 86, gz + 138, '#f1eadb', '#d9d0be', '#e7dfd0', '#57534e');
+        drawRectBox(twX - 18, twY - 18, twX + 18, twY + 18, gz + 138, gz + 158, '#ede6d6', '#cfc4b0', '#dfd6c4', '#57534e');
+        this.drawPoly3D(ctx, cam, [
+          [twX - 19, twY + 18, gz + 158], [twX + 19, twY + 18, gz + 158],
+          [twX + 11, twY + 6, gz + 178], [twX, twY, gz + 186], [twX - 11, twY + 6, gz + 178]
+        ], '#8f897e', '#475569', 1.2);
+        this.drawPoly3D(ctx, cam, [
+          [twX - 19, twY - 18, gz + 158], [twX + 19, twY - 18, gz + 158],
+          [twX + 11, twY - 6, gz + 178], [twX, twY, gz + 186], [twX - 11, twY - 6, gz + 178]
+        ], '#7d776d', '#475569', 1.2);
+        for (const rxOff of [-12, -4, 4, 12]) {
+          this.drawLine3D(ctx, cam, [twX + rxOff, twY + 18, gz + 158], [twX + rxOff * 0.25, twY, gz + 185], '#ebe5d8', 1.3);
+        }
+        this.drawLine3D(ctx, cam, [twX, twY, gz + 186], [twX, twY, gz + 198], '#57534e', 2.0);
+        // Bell arch opening on south face of bell tower
+        this.drawPoly3D(ctx, cam, [[twX - 7, twY + 24.6, gz + 104], [twX + 7, twY + 24.6, gz + 104], [twX + 7, twY + 24.6, gz + 128], [twX, twY + 24.6, gz + 134], [twX - 7, twY + 24.6, gz + 128]], '#27272a', '#78716c', 1.0);
+
+        // Lacy carved Manueline rooftop balustrade & tall conical stone pinnacles
+        for (let px = x0 + 10; px <= x1 - 10; px += 28) {
+          this.drawPoly3D(ctx, cam, [[px - 3, y1 + 0.3, gz + 88], [px + 3, y1 + 0.3, gz + 88], [px + 2, y1 + 0.3, gz + 104], [px, y1 + 0.3, gz + 112], [px - 2, y1 + 0.3, gz + 104]], '#faf6ee', '#78716c', 0.9);
+        }
+        this.drawLine3D(ctx, cam, [x0, y1 + 0.6, gz + 95], [x1, y1 + 0.6, gz + 95], '#e7dfd0', 2.2);
+
+        if (cam.camY > y1) {
+          // Carved limestone ashlar joint courses & rhythmic arched Manueline mullioned windows
+          for (let wz = gz + 22; wz < gz + 84; wz += 18) {
+            this.drawLine3D(ctx, cam, [x0 + 4, y1 + 0.2, wz], [x1 - 4, y1 + 0.2, wz], 'rgba(120, 113, 108, 0.28)', 0.8);
+          }
+          for (let wx = x0 + 22; wx < x1 - 24; wx += 36) {
+            if (Math.abs(wx - (cx + 26)) < 34) continue; // Space for South Portal
+            const winCol = isEvening ? '#fde68a' : '#2b3440';
+            this.drawPoly3D(ctx, cam, [
+              [wx - 9, y1 + 0.5, gz + 28], [wx + 9, y1 + 0.5, gz + 28],
+              [wx + 9, y1 + 0.5, gz + 64], [wx, y1 + 0.5, gz + 76], [wx - 9, y1 + 0.5, gz + 64]
+            ], winCol, '#9c9282', 1.4);
+            this.drawLine3D(ctx, cam, [wx, y1 + 0.7, gz + 28], [wx, y1 + 0.7, gz + 74], '#d6cbb5', 1.1);
+            this.drawLine3D(ctx, cam, [wx - 9, y1 + 0.7, gz + 48], [wx + 9, y1 + 0.7, gz + 48], '#d6cbb5', 1.0);
+          }
+          // Sculpted South Portal (Portal Sul) with recessed niches, carved pediment & stone cross
+          const spX = cx + 26;
+          drawRectBox(spX - 28, y1 - 2, spX + 28, y1 + 6, gz, gz + 88, '#efe7d6', '#d6cbb5', '#e2d7c2', '#645c50');
+          this.drawPoly3D(ctx, cam, [
+            [spX - 18, y1 + 6.5, gz], [spX + 18, y1 + 6.5, gz],
+            [spX + 18, y1 + 6.5, gz + 40], [spX, y1 + 6.5, gz + 54], [spX - 18, y1 + 6.5, gz + 40]
+          ], '#292524', '#a89c88', 1.6);
+          // Carved triangular gable & spire cross above South Portal
+          this.drawPoly3D(ctx, cam, [[spX - 22, y1 + 6.4, gz + 58], [spX + 22, y1 + 6.4, gz + 58], [spX, y1 + 6.4, gz + 114]], '#f5efe2', '#645c50', 1.3);
+          this.drawLine3D(ctx, cam, [spX, y1 + 6.5, gz + 114], [spX, y1 + 6.5, gz + 128], '#78716c', 2.1);
+          this.drawLine3D(ctx, cam, [spX - 5, y1 + 6.5, gz + 123], [spX + 5, y1 + 6.5, gz + 123], '#78716c', 1.9);
+          // Carved limestone statuette niches flanking the portal arch
+          for (const nxOff of [-22, -11, 11, 22]) {
+            this.drawPoly3D(ctx, cam, [[spX + nxOff - 2.5, y1 + 6.6, gz + 58], [spX + nxOff + 2.5, y1 + 6.6, gz + 58], [spX + nxOff + 2.5, y1 + 6.6, gz + 76], [spX + nxOff - 2.5, y1 + 6.6, gz + 76]], '#dfd6c4', '#78716c', 0.8);
+          }
+        }
+      } else if (style === 'museu-marinha') {
+        // Museu de Marinha & Biblioteca Central da Marinha (DSCF1161.JPG):
+        // Pale-white arched monastery west wing rear backdrop + modernist pale-grey concrete Pavilhao das Galeotas
+        // foreground hall with slanted dark clerestory windows, corrugated roof & white naval signal mast!
+        drawRectBox(x0, y0 + 6, x1, y0 + 62, gz, gz + 84, '#f2ede2', '#ded6c4', '#b84a32', highlighted ? '#facc15' : '#645c50');
+        // Modernist pale-grey concrete Galeotas foreground pavilion
+        drawRectBox(x0 + 18, y0 + 62, x1 - 12, y1, gz, gz + 52, '#a3a8ae', '#8d9298', '#6b7280', highlighted ? '#facc15' : '#374151');
+        // Dark ribbed slate pavilion roof
+        this.drawPoly3D(ctx, cam, [[x0 + 18, y0 + 62, gz + 52], [x1 - 12, y0 + 62, gz + 52], [x1 - 12, y1, gz + 52], [x0 + 18, y1, gz + 52]], '#525860', '#374151', 1.1);
+        for (let ry = y0 + 70; ry < y1; ry += 12) {
+          this.drawLine3D(ctx, cam, [x0 + 20, ry, gz + 52.3], [x1 - 14, ry, gz + 52.3], '#3f454c', 1.0);
+        }
+        // White steel naval signal mast with horizontal yardarm (DSCF1161 left side)
+        const mastX = x0 + 52;
+        const mastY = y1 - 8;
+        this.drawLine3D(ctx, cam, [mastX, mastY, gz], [mastX, mastY, gz + 112], '#f8fafc', 3.0);
+        this.drawLine3D(ctx, cam, [mastX - 24, mastY, gz + 94], [mastX + 24, mastY, gz + 94], '#e2e8f0', 2.2);
+        this.drawLine3D(ctx, cam, [mastX - 22, mastY, gz + 94], [mastX, mastY, gz + 110], '#cbd5e1', 0.9);
+        this.drawLine3D(ctx, cam, [mastX + 22, mastY, gz + 94], [mastX, mastY, gz + 110], '#cbd5e1', 0.9);
+        // Fluttering maritime pennant
+        const wave = Math.sin(animTime * 3.5) * 3;
+        this.drawPoly3D(ctx, cam, [[mastX, mastY, gz + 109], [mastX + 18, mastY + wave, gz + 105], [mastX, mastY, gz + 101]], '#1d4ed8', '#f8fafc', 0.8);
+        if (cam.camY > y1) {
+          // Dark continuous clerestory ribbon window across modernist concrete facade
+          this.drawPoly3D(ctx, cam, [[x0 + 28, y1 + 0.5, gz + 34], [x1 - 22, y1 + 0.5, gz + 34], [x1 - 22, y1 + 0.5, gz + 44], [x0 + 28, y1 + 0.5, gz + 44]], isEvening ? '#fde68a' : '#111827', '#475569', 1.2);
+          for (let mx = x0 + 48; mx < x1 - 26; mx += 26) {
+            this.drawLine3D(ctx, cam, [mx, y1 + 0.7, gz + 34], [mx, y1 + 0.7, gz + 44], '#9ca3af', 1.2);
+          }
+          // Recessed maritime entry doors
+          this.drawPoly3D(ctx, cam, [[cx - 24, y1 + 0.6, gz], [cx + 24, y1 + 0.6, gz], [cx + 24, y1 + 0.6, gz + 26], [cx - 24, y1 + 0.6, gz + 26]], '#1e3a8a', '#f8fafc', 1.4);
+          // Lush green tropical courtyard palm/banana fronds flanking entrance
+          for (const px of [x0 + 36, x0 + 80]) {
+            this.drawLine3D(ctx, cam, [px, y1 + 4, gz], [px, y1 + 4, gz + 24], '#5c3a21', 2.4);
+            this.drawPoly3D(ctx, cam, [[px - 14, y1 + 5, gz + 28], [px, y1 + 4, gz + 20], [px + 14, y1 + 5, gz + 28], [px, y1 + 2, gz + 34]], '#15803d', '#14532d', 0.9);
+          }
+        }
+        // Upper white wing windows visible above modernist pavilion
+        for (let wx = x0 + 20; wx < x1 - 18; wx += 30) {
+          this.drawPoly3D(ctx, cam, [[wx - 6, y0 + 62.5, gz + 58], [wx + 6, y0 + 62.5, gz + 58], [wx + 6, y0 + 62.5, gz + 76], [wx, y0 + 62.5, gz + 81], [wx - 6, y0 + 62.5, gz + 76]], '#334155', '#94a3b8', 0.9);
+        }
+      } else if (style === 'padrao-descobrimentos') {
+        // 1960 Padrao dos Descobrimentos (56m white limestone caravel prow monument over the Tagus)
+        drawRectBox(x0 + 18, y0 + 22, x1 - 18, y1 - 10, gz, gz + 16, '#efe9dd', '#d5ccbc', '#f5efe2', highlighted ? '#facc15' : '#64748b');
+        // Swept tall central stone sail slab & protruding caravel prow pointing south toward Tagus
+        drawRectBox(cx - 18, y0 + 26, cx + 18, y1 - 16, gz + 16, gz + 138, '#f5f0e6', '#ddd4c4', '#faf6ee', highlighted ? '#facc15' : '#64748b');
+        this.drawPoly3D(ctx, cam, [[cx - 54, y1 - 24, gz + 16], [cx + 54, y1 - 24, gz + 16], [cx + 18, y1 - 16, gz + 106], [cx - 18, y1 - 16, gz + 106]], '#ede7db', '#64748b', 1.3);
+        this.drawPoly3D(ctx, cam, [[cx - 16, y1 - 15.4, gz + 22], [cx + 16, y1 - 15.4, gz + 22], [cx, y1 + 8, gz + 84]], '#faf6ee', '#64748b', 1.4);
+        // Monumental vertical Sword Cross relief along the stone slab
+        this.drawLine3D(ctx, cam, [cx, y1 - 14.5, gz + 34], [cx, y1 - 14.5, gz + 124], '#9ca3af', 3.4);
+        this.drawLine3D(ctx, cam, [cx - 16, y1 - 14.5, gz + 98], [cx + 16, y1 - 14.5, gz + 98], '#9ca3af', 3.0);
+        // Carved explorers' stepped ramp detail at base
+        this.drawPoly3D(ctx, cam, [[cx - 46, y1 - 10, gz + 16], [cx + 46, y1 - 10, gz + 16], [cx + 28, y1 - 10, gz + 44], [cx - 28, y1 - 10, gz + 44]], '#dfd6c4', '#78716c', 1.0);
+      } else if (style === 'ccb-belem') {
+        // Centro Cultural de Belem: Warm rose-travertine limestone modular colonnade bays
+        drawRectBox(x0, y0 + 10, x1, y1, gz, gz + 76, '#e5d4c5', '#ccb8a8', '#d9c6b6', highlighted ? '#facc15' : '#645c50');
+        drawRectBox(x0 + 16, y0 + 20, x1 - 16, y1 - 20, gz + 76, gz + 96, '#d9c6b6', '#bda998', '#c7b5a5', '#645c50');
+        if (cam.camY > y1) {
+          for (let bx = x0 + 18; bx < x1 - 22; bx += 36) {
+            this.drawPoly3D(ctx, cam, [[bx, y1 + 0.5, gz + 6], [bx + 22, y1 + 0.5, gz + 6], [bx + 22, y1 + 0.5, gz + 54], [bx, y1 + 0.5, gz + 54]], isEvening ? '#fde68a' : '#292524', '#78716c', 1.2);
+          }
+          this.drawPoly3D(ctx, cam, [[x0, y1 + 0.4, gz + 56], [x1, y1 + 0.4, gz + 56], [x1, y1 + 0.4, gz + 62], [x0, y1 + 0.4, gz + 62]], '#ccb8a8');
+        }
+      } else if (style === 'planetario-marinha') {
+        // Planetario de Marinha (Calouste Gulbenkian, 1965): Modernist limestone pavilion + white hemispherical dome
+        drawRectBox(x0, y0 + 14, x1, y1, gz, gz + 52, '#ebe6dc', '#d2cbc0', '#d6d0c6', highlighted ? '#facc15' : '#475569');
+        const domeR = 54;
+        const domePts = [];
+        for (let i = 0; i <= 12; i += 1) {
+          const ang = (i / 12) * Math.PI;
+          domePts.push([cx + Math.cos(ang) * domeR, cy, gz + 52 + Math.sin(ang) * 48]);
+        }
+        this.drawPoly3D(ctx, cam, domePts, '#f8fafc', '#64748b', 1.4);
+        for (const rOff of [-32, -16, 0, 16, 32]) {
+          const h = Math.sqrt(Math.max(0, 1 - (rOff / domeR) ** 2)) * 48;
+          this.drawLine3D(ctx, cam, [cx + rOff, cy + 28, gz + 52], [cx + rOff * 0.5, cy, gz + 52 + h], '#cbd5e1', 1.2);
+        }
+        if (cam.camY > y1) {
+          this.drawPoly3D(ctx, cam, [[x0 + 18, y1 + 0.5, gz + 12], [x1 - 18, y1 + 0.5, gz + 12], [x1 - 18, y1 + 0.5, gz + 40], [x0 + 18, y1 + 0.5, gz + 40]], isEvening ? '#38bdf8' : '#0c4a6e', '#94a3b8', 1.2);
+        }
+      } else if (style === 'museu-coches') {
+        // Museu Nacional dos Coches: Crisp white cantilevered gallery box over dark glazed ground colonnade
+        drawRectBox(x0 + 8, y0 + 12, x1 - 8, y1 - 8, gz, gz + 34, '#1e293b', '#0f172a', '#334155', '#475569');
+        drawRectBox(x0, y0 + 4, x1, y1, gz + 34, gz + 94, '#f8fafc', '#e2e8f0', '#cbd5e1', highlighted ? '#facc15' : '#64748b');
+        if (cam.camY > y1) {
+          this.drawPoly3D(ctx, cam, [[cx - 32, y1 + 0.5, gz + 48], [cx + 32, y1 + 0.5, gz + 48], [cx + 32, y1 + 0.5, gz + 76], [cx - 32, y1 + 0.5, gz + 76]], isEvening ? '#fde68a' : '#334155', '#94a3b8', 1.2);
+        }
+      } else if (style === 'belem-tower') {
         // 1515 Manueline Torre de Belem limestone bastion, arched loggia, crenellations & keep tower
         drawRectBox(x0 + 6, y0 + 18, x1 - 6, y1, gz, gz + 44, '#f2ead9', '#dfd4bf', '#e5dbc7', highlighted ? '#facc15' : '#645c50');
         drawRectBox(x0 + 46, y0 + 8, x1 - 46, y1 - 24, gz + 44, gz + 128, '#f5efe2', '#e2d7c2', '#d6cbb5', highlighted ? '#facc15' : '#57534e');
@@ -2813,20 +2965,30 @@ class _Mixin {
       }
     } else {
       // Greater Lisboa Eatery or Cultural Shop 3D Pombaline Facade with terracotta roof, windows, awning & door
-      const wallCol = spot.kind === 'eatery' ? '#f6ecd9' : '#eaf2fb';
-      const sideCol = spot.kind === 'eatery' ? '#e2d5be' : '#d5e1ee';
+      const isPasteisBelem = spot.skylineStyle === 'pasteis-belem';
+      const wallCol = isPasteisBelem ? '#f8fafc' : spot.kind === 'eatery' ? '#f6ecd9' : '#eaf2fb';
+      const sideCol = isPasteisBelem ? '#dbeafe' : spot.kind === 'eatery' ? '#e2d5be' : '#d5e1ee';
       drawRectBox(x0, y0, x1, y1, gz, gz + topH, wallCol, sideCol, '#b84a32', highlighted ? '#facc15' : '#334155');
       if (cam.camY > y1) {
         // Lower accent azulejo wainscot band
-        this.drawPoly3D(ctx, cam, [[x0, y1 + 0.4, gz], [x1, y1 + 0.4, gz], [x1, y1 + 0.4, gz + 14], [x0, y1 + 0.4, gz + 14]], accent);
+        this.drawPoly3D(ctx, cam, [[x0, y1 + 0.4, gz], [x1, y1 + 0.4, gz], [x1, y1 + 0.4, gz + (isPasteisBelem ? 22 : 14)], [x0, y1 + 0.4, gz + (isPasteisBelem ? 22 : 14)]], isPasteisBelem ? '#1d4ed8' : accent);
+        if (isPasteisBelem) {
+          // Iconic blue-and-white striped awnings for Fabrica dos Pasteis de Belem (1837)
+          for (let sx = x0 + 16; sx < x1 - 18; sx += 16) {
+            const stripeCol = Math.floor((sx - x0) / 16) % 2 === 0 ? '#1d4ed8' : '#f8fafc';
+            this.drawPoly3D(ctx, cam, [[sx, y1 + 0.5, gz + 48], [sx + 16, y1 + 0.5, gz + 48], [sx + 16, y1 + 15, gz + 38], [sx, y1 + 15, gz + 38]], stripeCol, '#1e3a8a', 0.8);
+          }
+        }
         // Shuttered upper windows & ground vitrines
         const winCol = isEvening ? '#fde68a' : '#2c4159';
         for (const wx of [x0 + 26, cx - 16, x1 - 58]) {
-          this.drawPoly3D(ctx, cam, [[wx, y1 + 0.5, gz + 64], [wx + 32, y1 + 0.5, gz + 64], [wx + 32, y1 + 0.5, gz + 92], [wx, y1 + 0.5, gz + 92]], winCol, '#475569', 1.2);
+          this.drawPoly3D(ctx, cam, [[wx, y1 + 0.5, gz + 64], [wx + 32, y1 + 0.5, gz + 64], [wx + 32, y1 + 0.5, gz + 92], [wx, y1 + 0.5, gz + 92]], winCol, isPasteisBelem ? '#1d4ed8' : '#475569', 1.2);
         }
         // Doorway & striped storefront awning
         this.drawPoly3D(ctx, cam, [[cx - 18, y1 + 0.6, gz], [cx + 18, y1 + 0.6, gz], [cx + 18, y1 + 0.6, gz + 38], [cx - 18, y1 + 0.6, gz + 38]], '#5c3a21', '#2d1a0f', 1.3);
-        this.drawPoly3D(ctx, cam, [[x0 + 16, y1 + 0.5, gz + 46], [x1 - 16, y1 + 0.5, gz + 46], [x1 - 16, y1 + 14, gz + 38], [x0 + 16, y1 + 14, gz + 38]], accent, '#fef3c7', 1.2);
+        if (!isPasteisBelem) {
+          this.drawPoly3D(ctx, cam, [[x0 + 16, y1 + 0.5, gz + 46], [x1 - 16, y1 + 0.5, gz + 46], [x1 - 16, y1 + 14, gz + 38], [x0 + 16, y1 + 14, gz + 38]], accent, '#fef3c7', 1.2);
+        }
       }
     }
 

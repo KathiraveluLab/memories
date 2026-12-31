@@ -2892,6 +2892,106 @@ class _Mixin {
       return;
     }
 
+    if (struct.type === 'sala-thai') {
+      // Pavilhao Sala Thai in Jardim Vasco da Gama, Belem (DSCF1164.JPG & DSCF1165.JPG):
+      // Raised 2-step grey granite plinth, ornate black-and-gold slender columns, emerald-green & gold
+      // balustrade railings, bright terracotta-orange tiled tiered gable roof with white bargeboards,
+      // gilded swan-tail chofa finials, and triangular filigree pediment with circular royal emblem!
+      const hw = (struct.w || 68) * 0.5;
+      const hd = (struct.h || 52) * 0.5;
+      const x0 = sx - hw;
+      const x1 = sx + hw;
+      const y0 = sy - hd;
+      const y1 = sy + hd;
+      // 2-step grey granite base plinth
+      this.drawPoly3D(ctx, cam, [[x0 - 4, y0 - 4, gz], [x1 + 4, y0 - 4, gz], [x1 + 4, y1 + 4, gz], [x0 - 4, y1 + 4, gz]], '#9ca3af', '#475569', 1.1);
+      this.drawPoly3D(ctx, cam, [[x0, y0, gz + 7], [x1, y0, gz + 7], [x1, y1, gz + 7], [x0, y1, gz + 7]], '#cbd5e1', '#475569', 1.0);
+      this.drawPoly3D(ctx, cam, [[x0, y1, gz], [x1, y1, gz], [x1, y1, gz + 7], [x0, y1, gz + 7]], '#6b7280', '#334155', 0.9);
+      this.drawPoly3D(ctx, cam, [[x0 - 4, y1 + 4, gz], [x1 + 4, y1 + 4, gz], [x1 + 4, y1 + 4, gz + 3.5], [x0 - 4, y1 + 4, gz + 3.5]], '#9ca3af', '#334155', 0.8);
+
+      // Emerald-green & gold balustrade railings around sides (leaving central front stair opening)
+      for (const [rx0, rx1] of [[x0 + 2, sx - 12], [sx + 12, x1 - 2]]) {
+        this.drawPoly3D(ctx, cam, [[rx0, y1 - 1, gz + 7], [rx1, y1 - 1, gz + 7], [rx1, y1 - 1, gz + 17], [rx0, y1 - 1, gz + 17]], '#14532d', '#facc15', 1.4);
+        this.drawLine3D(ctx, cam, [rx0, y1 - 0.8, gz + 17], [rx1, y1 - 0.8, gz + 17], '#eab308', 2.4);
+      }
+      this.drawPoly3D(ctx, cam, [[x0 + 1, y0 + 2, gz + 7], [x0 + 1, y1 - 2, gz + 7], [x0 + 1, y1 - 2, gz + 17], [x0 + 1, y0 + 2, gz + 17]], '#14532d', '#facc15', 1.3);
+      this.drawPoly3D(ctx, cam, [[x1 - 1, y0 + 2, gz + 7], [x1 - 1, y1 - 2, gz + 7], [x1 - 1, y1 - 2, gz + 17], [x1 - 1, y0 + 2, gz + 17]], '#14532d', '#facc15', 1.3);
+
+      // Four slender black-and-gold carved columns supporting the golden eaves
+      for (const [cxP, cyP] of [[x0 + 4, y0 + 4], [x1 - 4, y0 + 4], [x0 + 4, y1 - 4], [x1 - 4, y1 - 4], [sx - 12, y1 - 4], [sx + 12, y1 - 4]]) {
+        this.drawLine3D(ctx, cam, [cxP, cyP, gz + 7], [cxP, cyP, gz + 48], '#1c1917', 3.4);
+        this.drawLine3D(ctx, cam, [cxP, cyP, gz + 18], [cxP, cyP, gz + 44], '#eab308', 1.3);
+      }
+      // Golden carved archway lintel beams
+      this.drawLine3D(ctx, cam, [x0 + 2, y1 - 3, gz + 46], [x1 - 2, y1 - 3, gz + 46], '#facc15', 3.2);
+      this.drawLine3D(ctx, cam, [x0 + 2, y0 + 3, gz + 46], [x1 - 2, y0 + 3, gz + 46], '#facc15', 3.0);
+
+      // Vibrant terracotta-orange tiled tiered Thai gable roof with crisp white bargeboards
+      this.drawPoly3D(ctx, cam, [[x0 - 8, y0 - 6, gz + 48], [x1 + 8, y0 - 6, gz + 48], [x1 + 4, sy, gz + 76], [x0 - 4, sy, gz + 76]], '#c2410c', '#f8fafc', 1.8);
+      this.drawPoly3D(ctx, cam, [[x0 - 8, y1 + 6, gz + 48], [x1 + 8, y1 + 6, gz + 48], [x1 + 4, sy, gz + 76], [x0 - 4, sy, gz + 76]], '#ea580c', '#f8fafc', 1.8);
+      // Higher central cross-gable front facing south
+      this.drawPoly3D(ctx, cam, [[sx - 24, y1 + 10, gz + 48], [sx + 24, y1 + 10, gz + 48], [sx, y1 + 10, gz + 86]], '#fef9c3', '#eab308', 2.0);
+      this.drawLine3D(ctx, cam, [sx - 26, y1 + 10.5, gz + 46], [sx, y1 + 10.5, gz + 88], '#f8fafc', 2.6);
+      this.drawLine3D(ctx, cam, [sx + 26, y1 + 10.5, gz + 46], [sx, y1 + 10.5, gz + 88], '#f8fafc', 2.6);
+      // Central royal circular emblem inside golden filigree pediment (DSCF1164)
+      const embP = this.projectWorldPt(cam, sx, y1 + 11, gz + 64);
+      if (embP && embP.cz < 900) {
+        const er = clamp((7.5 * this.focal) / embP.cz, 3.5, 13);
+        ctx.save();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(embP.x, embP.y, er, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = Math.max(1.2, 2.0);
+        ctx.stroke();
+        ctx.fillStyle = '#1d4ed8';
+        ctx.beginPath();
+        ctx.arc(embP.x, embP.y, er * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(embP.x + er * 0.12, embP.y - er * 0.1, er * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      // Upward-curving gilded swan-tail chofa finials at peaks and corners
+      this.drawLine3D(ctx, cam, [sx, y1 + 10.5, gz + 86], [sx, y1 + 12, gz + 98], '#facc15', 2.8);
+      for (const [fx, fy] of [[x0 - 8, y1 + 6], [x1 + 8, y1 + 6], [x0 - 8, y0 - 6], [x1 + 8, y0 - 6]]) {
+        this.drawLine3D(ctx, cam, [fx, fy, gz + 48], [fx + (fx < sx ? -3 : 3), fy, gz + 57], '#facc15', 2.2);
+      }
+      return;
+    }
+
+    if (struct.type === 'rosa-dos-ventos') {
+      // Inlaid black-and-white marble Rosa dos Ventos (Compass Rose) plaza mosaic in front of Padrao dos Descobrimentos
+      const r = struct.radius || 24;
+      const outer = [];
+      for (let i = 0; i < 16; i += 1) {
+        const a = (i / 16) * Math.PI * 2;
+        outer.push([sx + Math.cos(a) * r, sy + Math.sin(a) * r, gz + 0.6]);
+      }
+      this.drawPoly3D(ctx, cam, outer, isEvening ? '#d6d3d1' : '#f8fafc', '#1e293b', 1.4);
+      // 8-pointed nautical compass star
+      for (let i = 0; i < 8; i += 1) {
+        const a = (i / 8) * Math.PI * 2;
+        const tipR = i % 2 === 0 ? r * 0.92 : r * 0.62;
+        const aL = a - 0.19;
+        const aR = a + 0.19;
+        this.drawPoly3D(ctx, cam, [
+          [sx, sy, gz + 0.8],
+          [sx + Math.cos(aL) * (r * 0.25), sy + Math.sin(aL) * (r * 0.25), gz + 0.8],
+          [sx + Math.cos(a) * tipR, sy + Math.sin(a) * tipR, gz + 0.8]
+        ], i % 2 === 0 ? '#1e293b' : '#b45309');
+        this.drawPoly3D(ctx, cam, [
+          [sx, sy, gz + 0.8],
+          [sx + Math.cos(a) * tipR, sy + Math.sin(a) * tipR, gz + 0.8],
+          [sx + Math.cos(aR) * (r * 0.25), sy + Math.sin(aR) * (r * 0.25), gz + 0.8]
+        ], i % 2 === 0 ? '#dc2626' : '#f1f5f9');
+      }
+      return;
+    }
+
     if (struct.type === 'areeiro-oculus') {
       // Circular dark-glass gridded underground Metro Areeiro skylight oculus ringed in white Lioz limestone (IMG_1203.JPG lower-right)
       const r = struct.radius || 14;
