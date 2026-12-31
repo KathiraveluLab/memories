@@ -53,7 +53,7 @@ import {
   getOutfitById,
   getMonthInfo
 } from '../../data.js';
-import { getDayPhase, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, FERRY_PIER_ZONES, computeFunicularCarPose } from '../../engine.js';
+import { getDayPhase, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, FERRY_PIER_ZONES, computeFunicularCarPose, computeCableCarCabinPose } from '../../engine.js';
 
 const ALL_STOPS = getAllTransitStops();
 
@@ -404,10 +404,11 @@ class _Mixin {
       this.drawTransitVehicle(ctx, vehicle, playerAboard, isEvening, remoteAboard);
     }
     this.drawFunicularCars(ctx, state, isEvening);
+    this.drawCableCarLines2D(ctx, state, nearbyInteraction, isEvening);
 
     // 15. Local & Connected Multiplayer Travelers on foot (Y-sorted for clean depth layering)
     const overworldTravelers = [];
-    if (!state.ridingVehicleId && !state.ridingFunicularId) {
+    if (!state.ridingVehicleId && !state.ridingFunicularId && !state.ridingCableCarId) {
       overworldTravelers.push({
         x: state.player.x,
         y: state.player.y,
@@ -748,27 +749,7 @@ class _Mixin {
         ctx.ellipse(-2510 + Math.cos(dAng) * 22, -815 + Math.sin(dAng) * 12, 10, 4.5, dAng, 0, Math.PI * 2);
         ctx.fill();
 
-        // Overhead Aerial Teleferico do Jardim Zoologico Cable & Gliding Gondola Baskets!
-        ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(pz.cableX0, pz.cableY - 5);
-        ctx.lineTo(pz.cableX1, pz.cableY - 5);
-        ctx.moveTo(pz.cableX0, pz.cableY + 5);
-        ctx.lineTo(pz.cableX1, pz.cableY + 5);
-        ctx.stroke();
-        const cabCols = ['#dc2626', '#eab308', '#16a34a', '#2563eb'];
-        for (let i = 0; i < 4; i += 1) {
-          const u = (this.animTime * 0.085 + i * 0.25) % 1;
-          const cx = pz.cableX0 + (pz.cableX1 - pz.cableX0) * (i % 2 === 0 ? u : 1 - u);
-          const cy = pz.cableY + (i % 2 === 0 ? -5 : 5);
-          ctx.fillStyle = cabCols[i];
-          ctx.fillRect(cx - 6, cy - 5, 12, 10);
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(cx - 6, cy - 5, 12, 10);
-        }
-
+        // Zoo Teleferico cable & cabins are rendered live from state.cableCars by drawCableCarLines2D
         ctx.fillStyle = '#fef9c3';
         ctx.font = '800 9.5px Georgia, serif';
         ctx.textAlign = 'center';
@@ -1215,6 +1196,78 @@ class _Mixin {
         }
         ctx.restore();
       }
+    }
+  }
+
+  drawCableCarLines2D(ctx, state, nearbyInteraction, isEvening) {
+    for (const cc of state.cableCars || []) {
+      const isEW = cc.axis === 'ew';
+      const isZoo = cc.cabinStyle === 'zoo-basket';
+      const latOff = cc.laneOffset || 6;
+      const s0 = cc.startStation;
+      const s1 = cc.endStation;
+
+      ctx.save();
+      ctx.strokeStyle = isEvening ? '#94a3b8' : '#1e293b';
+      ctx.lineWidth = 2;
+      for (const sign of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(s0.x + (isEW ? 0 : latOff * sign), s0.y + (isEW ? latOff * sign : 0));
+        ctx.lineTo(s1.x + (isEW ? 0 : latOff * sign), s1.y + (isEW ? latOff * sign : 0));
+        ctx.stroke();
+      }
+
+      // Boarding stations at both ends
+      for (const [endKey, st] of [['start', s0], ['end', s1]]) {
+        const isHi =
+          nearbyInteraction?.type === 'cablecar-station' &&
+          nearbyInteraction.id === cc.id &&
+          nearbyInteraction.fromEnd === endKey;
+        drawRoundedRect(ctx, st.platformX - 24, st.platformY - 12, 48, 24, 5);
+        ctx.fillStyle = isHi ? '#b45309' : (isZoo ? '#14532d' : '#0c4a6e');
+        ctx.fill();
+        ctx.strokeStyle = isHi ? '#fde047' : '#38bdf8';
+        ctx.lineWidth = isHi ? 2.6 : 1.6;
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.font = '800 7.2px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(isZoo ? 'ZOO' : 'CABLE', st.platformX, st.platformY - 1);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 6.5px "Segoe UI", sans-serif';
+        ctx.fillText(isEW ? (endKey === 'start' ? 'E' : 'W') : (endKey === 'start' ? 'N' : 'S'), st.platformX, st.platformY + 8);
+        ctx.textAlign = 'left';
+      }
+
+      // Moving gondolas synced to live state
+      const count = Math.max(1, cc.cabinCount || 4);
+      for (let i = 0; i < count; i += 1) {
+        const pose = computeCableCarCabinPose(cc, i, { isPlayerRide: false });
+        const col = isZoo
+          ? ((cc.cabinColors && cc.cabinColors[i % cc.cabinColors.length]) || '#dc2626')
+          : '#0284c7';
+        ctx.fillStyle = col;
+        ctx.fillRect(pose.x - 6, pose.y - 5, 12, 10);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(pose.x - 6, pose.y - 5, 12, 10);
+      }
+
+      // Highlighted occupied cabin when the player is riding this cable car
+      if (state.ridingCableCarId === cc.id) {
+        const rp = computeCableCarCabinPose(cc, 0, { isPlayerRide: true });
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(rp.x - 8, rp.y - 6.5, 16, 13);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.6;
+        ctx.strokeRect(rp.x - 8, rp.y - 6.5, 16, 13);
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, 13, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   }
 

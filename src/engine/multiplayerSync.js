@@ -1021,7 +1021,8 @@ class _Mixin {
       this.state.cameraYaw = Math.atan2(Math.sin(next), Math.cos(next));
     }
     if (Number.isFinite(deltaPitch) && deltaPitch !== 0) {
-      this.state.cameraPitch = clamp((this.state.cameraPitch || 0) + deltaPitch, -0.24, 0.34);
+      const minPitch = this.state.ridingCableCarId ? -0.42 : -0.24;
+      this.state.cameraPitch = clamp((this.state.cameraPitch || 0) + deltaPitch, minPitch, 0.34);
     }
     return { yaw: this.state.cameraYaw, pitch: this.state.cameraPitch };
   }
@@ -1031,7 +1032,8 @@ class _Mixin {
       this.state.cameraYaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
     }
     if (Number.isFinite(pitch)) {
-      this.state.cameraPitch = clamp(pitch, -0.24, 0.34);
+      const minPitch = this.state.ridingCableCarId ? -0.42 : -0.24;
+      this.state.cameraPitch = clamp(pitch, minPitch, 0.34);
     }
     return { yaw: this.state.cameraYaw, pitch: this.state.cameraPitch };
   }

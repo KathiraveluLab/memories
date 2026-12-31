@@ -29,7 +29,7 @@ import {
   getOutfitById,
   getMonthInfo
 } from '../../data.js';
-import { getDayPhase, computeFunicularCarPose } from '../../engine.js';
+import { getDayPhase, computeFunicularCarPose, computeCableCarCabinPose } from '../../engine.js';
 import {
   ELEV_3D_SCALE, getTerrainElevation, ALL_STOPS, NEAR_Z, MAX_VIEW_DIST, FOV_DEG, EYE_HEIGHT, STREET_TREES, STREET_LAMPS, clamp, drawRoundedRect, parseHexRgb, shadeColor, getSunShadowVector, getVenueHeight, getVenueWallBaseColor, getVenueTileMode, clipPolyNearZ, clipSegmentNearZ, rayBoxEntryDistance, getBoxViewOrdering, sortOccludersBackToFront, pointInPolygon2D, findNearestStreetName, CALCADA_TEX_SIZE, CALCADA_TEX_MASK, IS_LITTLE_ENDIAN, hash2DInt, buildCalcadaTextureData
 } from './constants.js';
@@ -689,6 +689,247 @@ class _Mixin {
       { x: sign.x - bw * 0.6, y: sign.y + bh * 1.4 }
     ];
     this.lastHitTargets.push({ kind: 'funicular-station', id: fun.id, fromEnd, funicular: fun, station, poly: hitPoly });
+  }
+
+  drawCableCarStation3D(ctx, cam, cc, station, fromEnd, highlighted, isEvening) {
+    const px = station.platformX;
+    const py = station.platformY;
+    const gz = getTerrainElevation(px, py);
+    const isZoo = cc.cabinStyle === 'zoo-basket';
+    const deckColor = isEvening ? '#334155' : '#64748b';
+    const canopyColor = isZoo ? (isEvening ? '#166534' : '#15803d') : (isEvening ? '#0369a1' : '#0284c7');
+    const trimColor = highlighted ? '#fde047' : '#f8fafc';
+
+    // Raised boarding pavilion deck & slender corner steel columns
+    this.drawPoly3D(ctx, cam, [[px - 22, py - 16, gz + 0.6], [px + 22, py - 16, gz + 0.6], [px + 22, py + 16, gz + 0.6], [px - 22, py + 16, gz + 0.6]], deckColor, trimColor, 1.2);
+    for (const [ox, oy] of [[-18, -12], [18, -12], [-18, 12], [18, 12]]) {
+      this.drawLine3D(ctx, cam, [px + ox, py + oy, gz], [px + ox, py + oy, gz + 38], isEvening ? '#cbd5e1' : '#e2e8f0', 2.4);
+    }
+    this.drawPoly3D(ctx, cam, [[px - 24, py - 18, gz + 38], [px + 24, py - 18, gz + 38], [px + 24, py + 18, gz + 38], [px - 24, py + 18, gz + 38]], canopyColor, trimColor, 1.6);
+
+    // Tall illuminated boarding totem sign
+    this.drawLine3D(ctx, cam, [px, py, gz + 38], [px, py, gz + 66], '#0f172a', 3.0);
+    const sign = this.projectWorldPt(cam, px, py, gz + 68);
+    if (!sign) return;
+    const s = clamp(this.focal / sign.cz, 0.42, 1.5);
+    const bw = 96 * s;
+    const bh = 28 * s;
+    drawRoundedRect(ctx, sign.x - bw * 0.5, sign.y - bh * 0.5, bw, bh, 5);
+    ctx.fillStyle = highlighted ? '#b45309' : (isZoo ? '#14532d' : '#0c4a6e');
+    ctx.fill();
+    ctx.strokeStyle = highlighted ? '#fef08a' : '#38bdf8';
+    ctx.lineWidth = highlighted ? 2.4 : 1.5;
+    ctx.stroke();
+
+    const dirLabel = cc.axis === 'ew'
+      ? (fromEnd === 'start' ? 'BOARD EAST' : 'BOARD WEST')
+      : (fromEnd === 'start' ? 'BOARD NORTH' : 'BOARD SOUTH');
+    ctx.fillStyle = '#fef08a';
+    ctx.font = `800 ${Math.max(7, Math.round(8.2 * s))}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(isZoo ? 'TELEFERICO DO ZOO' : 'TELECABINE LISBOA', sign.x, sign.y - 2 * s);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = `700 ${Math.max(6, Math.round(6.8 * s))}px "Segoe UI", sans-serif`;
+    ctx.fillText(`${dirLabel}  •  ${cc.fareEur.toFixed(2)} EUR`, sign.x, sign.y + 8.4 * s);
+    ctx.textAlign = 'left';
+
+    const hitPoly = [
+      { x: sign.x - bw * 0.65, y: sign.y - bh * 0.65 },
+      { x: sign.x + bw * 0.65, y: sign.y - bh * 0.65 },
+      { x: sign.x + bw * 0.65, y: sign.y + bh * 2.2 },
+      { x: sign.x - bw * 0.65, y: sign.y + bh * 2.2 }
+    ];
+    this.lastHitTargets.push({ kind: 'cablecar-station', id: cc.id, fromEnd, cableCar: cc, station, poly: hitPoly });
+  }
+
+  drawCableCarLine3D(ctx, cam, cc, state, isEvening, animTime) {
+    const isEW = cc.axis === 'ew';
+    const isZoo = cc.cabinStyle === 'zoo-basket';
+    const s0 = cc.startStation;
+    const s1 = cc.endStation;
+    const anchorZ = isEW
+      ? null
+      : Math.max(getTerrainElevation(s0.x, s0.y), getTerrainElevation(s1.x, s1.y));
+    const pylonZAt = (px, py) => (isEW ? getTerrainElevation(px, py) + cc.cableHeightZ : anchorZ + cc.cableHeightZ);
+
+    // Terrain-grounded steel pylons & crossarms
+    for (const p of cc.pylons || []) {
+      const pgz = getTerrainElevation(p.x, p.y);
+      const topZ = pylonZAt(p.x, p.y);
+      this.drawLine3D(ctx, cam, [p.x, p.y, pgz], [p.x, p.y, topZ + 10], isZoo ? '#475569' : '#f8fafc', isZoo ? 3.8 : 4.4);
+      const off = (cc.laneOffset || 6) + 6;
+      if (isEW) {
+        this.drawLine3D(ctx, cam, [p.x, p.y - off, topZ + 5], [p.x, p.y + off, topZ + 5], '#1e293b', 3.0);
+      } else {
+        this.drawLine3D(ctx, cam, [p.x - off, p.y, topZ + 5], [p.x + off, p.y, topZ + 5], '#e2e8f0', 3.2);
+      }
+    }
+
+    // Twin overhead steel haul cables following gentle catenary sag
+    const segs = 10;
+    const latOff = cc.laneOffset || 6;
+    for (const sign of [-1, 1]) {
+      for (let i = 0; i < segs; i += 1) {
+        const t0 = i / segs;
+        const t1 = (i + 1) / segs;
+        const x0 = s0.x + (s1.x - s0.x) * t0 + (isEW ? 0 : latOff * sign);
+        const y0 = s0.y + (s1.y - s0.y) * t0 + (isEW ? latOff * sign : 0);
+        const x1 = s0.x + (s1.x - s0.x) * t1 + (isEW ? 0 : latOff * sign);
+        const y1 = s0.y + (s1.y - s0.y) * t1 + (isEW ? latOff * sign : 0);
+        const z0 = (isEW ? getTerrainElevation(x0, y0) : anchorZ) + cc.cableHeightZ - Math.sin(t0 * Math.PI) * 6;
+        const z1 = (isEW ? getTerrainElevation(x1, y1) : anchorZ) + cc.cableHeightZ - Math.sin(t1 * Math.PI) * 6;
+        this.drawLine3D(ctx, cam, [x0, y0, z0], [x1, y1, z1], '#334155', 1.7);
+      }
+    }
+
+    // Live gliding gondolas synced to state.cableCars
+    const count = Math.max(1, cc.cabinCount || 4);
+    const ridingThis = state.ridingCableCarId === cc.id;
+    for (let i = 0; i < count; i += 1) {
+      const pose = computeCableCarCabinPose(cc, i, { isPlayerRide: false });
+      if (ridingThis && Math.hypot(pose.x - cam.camX, pose.y - cam.camY) < 28) continue;
+      const sway = Math.sin(animTime * 1.4 + i * 1.9) * 1.2;
+      const gx = pose.x + (isEW ? 0 : sway * 0.4);
+      const gy = pose.y + (isEW ? sway * 0.4 : 0);
+
+      // Steel hanger arm from cable down to cabin roof
+      this.drawLine3D(ctx, cam, [pose.x, pose.y, pose.cableZ], [gx, gy, pose.cableZ - 14], '#1e293b', 1.9);
+
+      const cabP = this.projectWorldPt(cam, gx, gy, pose.cableZ - 22);
+      if (!cabP || cabP.cz > 1250) continue;
+      const sc = clamp(this.focal / cabP.cz, 0.35, 1.85);
+      const bw = (isZoo ? 20 : 24) * sc;
+      const bh = (isZoo ? 16 : 21) * sc;
+      ctx.save();
+      if (isZoo) {
+        const col = (cc.cabinColors && cc.cabinColors[i % cc.cabinColors.length]) || '#dc2626';
+        drawRoundedRect(ctx, cabP.x - bw * 0.5, cabP.y - bh * 0.5, bw, bh, 4 * sc);
+        ctx.fillStyle = shadeColor(col, 1, isEvening);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1, 1.4 * sc);
+        ctx.stroke();
+        // Open-air upper viewing gap & safety rail
+        ctx.fillStyle = isEvening ? '#1e293b' : '#bae6fd';
+        ctx.fillRect(cabP.x - bw * 0.36, cabP.y - bh * 0.28, bw * 0.72, bh * 0.36);
+      } else {
+        // Blue-and-white Telecabine Lisboa glass gondola
+        drawRoundedRect(ctx, cabP.x - bw * 0.5, cabP.y - bh * 0.5, bw, bh, 5 * sc);
+        ctx.fillStyle = isEvening ? '#0ea5e9' : '#0284c7';
+        ctx.fill();
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = Math.max(1.1, 1.7 * sc);
+        ctx.stroke();
+        drawRoundedRect(ctx, cabP.x - bw * 0.38, cabP.y - bh * 0.28, bw * 0.76, bh * 0.48, 2 * sc);
+        ctx.fillStyle = isEvening ? '#fef08a' : '#bae6fd';
+        ctx.fill();
+        // Warm wood bench accent inside cabin
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(cabP.x - bw * 0.3, cabP.y + bh * 0.14, bw * 0.6, Math.max(1.5, 2.2 * sc));
+      }
+      ctx.restore();
+
+      const nearestEnd = pose.t < 0.5 ? 'start' : 'end';
+      const nearestStation = nearestEnd === 'start' ? s0 : s1;
+      this.lastHitTargets.push({
+        kind: 'cablecar-station',
+        id: cc.id,
+        fromEnd: nearestEnd,
+        cableCar: cc,
+        station: nearestStation,
+        poly: [
+          { x: cabP.x - bw * 0.7, y: cabP.y - bh * 0.7 },
+          { x: cabP.x + bw * 0.7, y: cabP.y - bh * 0.7 },
+          { x: cabP.x + bw * 0.7, y: cabP.y + bh * 0.7 },
+          { x: cabP.x - bw * 0.7, y: cabP.y + bh * 0.7 }
+        ]
+      });
+    }
+  }
+
+  drawCableCarCabinOverlay3D(ctx, cam, state, animTime, isEvening) {
+    const cc = cam.cableCar;
+    const pose = cam.cableCarPose;
+    if (!cc || !pose) return;
+    const w = this.viewWidth;
+    const h = this.viewHeight;
+    const isZoo = cc.cabinStyle === 'zoo-basket';
+    const swayX = Math.sin(animTime * 1.4) * 2.5;
+    const swayY = Math.cos(animTime * 0.9) * 1.2;
+
+    ctx.save();
+    // Subtle translucent glass tint reflection in top corners (keeps >85% crystal-clear panoramic view!)
+    const refl = ctx.createLinearGradient(0, 0, w * 0.3, h * 0.35);
+    refl.addColorStop(0, isEvening ? 'rgba(186, 230, 253, 0.08)' : 'rgba(255, 255, 255, 0.14)');
+    refl.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = refl;
+    ctx.fillRect(0, 0, w * 0.35, h * 0.4);
+
+    // Overhead hanger clamp & roof bar (compact so top-left HUD box stays crisp & unobstructed)
+    const roofH = 11 + swayY * 0.5;
+    ctx.fillStyle = isZoo ? '#1e293b' : '#0f172a';
+    ctx.fillRect(0, 0, w, roofH);
+    ctx.fillStyle = isZoo ? '#dc2626' : '#0284c7';
+    ctx.fillRect(0, roofH - 3, w, 3);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(w * 0.5 - 12 + swayX, 0, 24, roofH + 6);
+
+    // Slender panoramic side mullions
+    const frameCol = isZoo ? '#334155' : '#1e293b';
+    ctx.strokeStyle = frameCol;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(18 + swayX * 0.4, roofH);
+    ctx.lineTo(8, h - 18);
+    ctx.moveTo(w - 18 + swayX * 0.4, roofH);
+    ctx.lineTo(w - 8, h - 18);
+    ctx.stroke();
+
+    // Bottom cabin safety rail & sill
+    const sillY = h - 16 + swayY * 0.4;
+    ctx.fillStyle = isZoo ? '#334155' : '#0f172a';
+    ctx.fillRect(0, sillY, w, h - sillY + 4);
+    ctx.fillStyle = isZoo ? '#eab308' : '#38bdf8';
+    ctx.fillRect(0, sillY, w, 3);
+    ctx.fillStyle = isZoo ? '#cbd5e1' : '#e2e8f0';
+    ctx.fillRect(0, sillY - 9, w, 2.5);
+
+    // Compact bottom-center aerial status pill with live altitude & ride progress bar
+    // Stacked cleanly above the interaction banner (which occupies h - 58 .. h - 12) so top HUD & skyline stay 100% clear!
+    const goingToEnd = state.ridingCableCarTargetEnd === 'end';
+    const progress = goingToEnd ? pose.t : 1 - pose.t;
+    const altAboveGroundM = Math.round(pose.altitudeAboveGround * 0.65);
+    const pillW = Math.min(340, w - 60);
+    const pillH = 38;
+    const pillX = (w - pillW) * 0.5;
+    const pillY = h - 58 - pillH - 10;
+    drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 8);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+    ctx.fill();
+    ctx.strokeStyle = isZoo ? 'rgba(250, 204, 21, 0.8)' : 'rgba(56, 189, 248, 0.85)';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    ctx.fillStyle = '#fde047';
+    ctx.font = '800 10px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${cc.shortName.toUpperCase()}  |  ALT ${state.elevationMeters}m (+${altAboveGroundM}m AGL)`, w * 0.5, pillY + 13);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 8.5px "Segoe UI", sans-serif';
+    ctx.fillText('Drag to look 360° over Lisboa  |  [E] Step off at station', w * 0.5, pillY + 24);
+
+    // Smooth aerial route progress bar
+    const barX = pillX + 20;
+    const barY = pillY + 29;
+    const barW = pillW - 40;
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+    drawRoundedRect(ctx, barX, barY, barW, 4.5, 2.5);
+    ctx.fill();
+    ctx.fillStyle = isZoo ? '#facc15' : '#38bdf8';
+    drawRoundedRect(ctx, barX, barY, Math.max(8, barW * clamp(progress, 0, 1)), 4.5, 2.5);
+    ctx.fill();
+    ctx.textAlign = 'left';
+    ctx.restore();
   }
 
   drawTree3D(ctx, cam, tree, isEvening, monthInfo = getMonthInfo()) {
@@ -2403,43 +2644,7 @@ class _Mixin {
     }
 
     if (struct.type === 'zoo-teleferico') {
-      // Aerial Teleferico do Jardim Zoologico (1994): Steel Pylons, Overhead Cable & Animated Gliding Cable-Car Baskets!
-      const x0 = struct.x0;
-      const x1 = struct.x1;
-      const cy = struct.y;
-      const cableH = 92;
-      for (const px of [x0, (x0 + x1) * 0.5, x1]) {
-        const pgz = getTerrainElevation(px, cy);
-        this.drawLine3D(ctx, cam, [px, cy, pgz], [px, cy, pgz + cableH], '#475569', 3.4);
-        this.drawLine3D(ctx, cam, [px - 10, cy, pgz + cableH], [px + 10, cy, pgz + cableH], '#1e293b', 2.8);
-      }
-      const z0 = getTerrainElevation(x0, cy) + cableH;
-      const z1 = getTerrainElevation(x1, cy) + cableH;
-      this.drawLine3D(ctx, cam, [x0, cy - 5, z0], [x1, cy - 5, z1], '#334155', 1.6);
-      this.drawLine3D(ctx, cam, [x0, cy + 5, z0], [x1, cy + 5, z1], '#334155', 1.6);
-
-      // 4 colorful gliding Zoo Teleferico gondola baskets (2 eastbound, 2 westbound)
-      const cabinCols = ['#dc2626', '#eab308', '#16a34a', '#2563eb'];
-      for (let i = 0; i < 4; i += 1) {
-        const u = ((animTime * 0.085 + i * 0.25) % 1);
-        const dir = i % 2 === 0 ? u : 1 - u;
-        const gx = x0 + (x1 - x0) * dir;
-        const gy = cy + (i % 2 === 0 ? -5 : 5);
-        const cgz = getTerrainElevation(gx, gy) + cableH;
-        this.drawLine3D(ctx, cam, [gx, gy, cgz], [gx, gy, cgz - 12], '#1e293b', 1.8);
-        const cabP = this.projectWorldPt(cam, gx, gy, cgz - 16);
-        if (cabP && cabP.cz < 1100) {
-          const sc = clamp(this.focal / cabP.cz, 0.35, 1.5);
-          ctx.save();
-          drawRoundedRect(ctx, cabP.x - 8 * sc, cabP.y - 6 * sc, 16 * sc, 13 * sc, 3);
-          ctx.fillStyle = shadeColor(cabinCols[i], 1, isEvening);
-          ctx.fill();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
+      // Rendered live from state.cableCars via drawCableCarLine3D so cabins are boardable and synced
       return;
     }
 

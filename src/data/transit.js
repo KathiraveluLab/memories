@@ -352,6 +352,160 @@ export const FUNICULAR_LINES = [
   }
 ];
 
+// Aerial Lisbon cable cars / telefericos with elevated 360-degree panoramic views from above
+export const CABLE_CAR_LINES = [
+  {
+    id: 'cablecar-telecabine-expo',
+    name: 'Telecabine Lisboa (Parque das Nacoes)',
+    shortName: 'Telecabine Lisboa',
+    badge: '[CABLE CAR]',
+    operator: 'Telecabine Lisboa',
+    fareEur: 4.5,
+    rideDurationSec: 22,
+    travelMinutes: 8,
+    cabinCount: 4,
+    cableHeightZ: 128,
+    axis: 'ns',
+    laneOffset: 8,
+    cabinStyle: 'telecabine',
+    cabinColors: ['#0284c7'],
+    startStation: {
+      id: 'telecabine-expo-sul',
+      name: 'Telecabine Estacao Sul (Oceanario & Jardim das Ondas)',
+      x: 3718,
+      y: 840,
+      platformX: 3718,
+      platformY: 865
+    },
+    endStation: {
+      id: 'telecabine-expo-norte',
+      name: 'Telecabine Estacao Norte (Torre Vasco da Gama & Oriente)',
+      x: 3718,
+      y: -440,
+      platformX: 3718,
+      platformY: -460
+    },
+    pylons: [
+      { x: 3718, y: 840 },
+      { x: 3718, y: 420 },
+      { x: 3718, y: 0 },
+      { x: 3718, y: -440 }
+    ],
+    defaultYawFromStart: -Math.PI * 0.62,
+    defaultYawFromEnd: Math.PI * 0.62,
+    phrase: {
+      pt: 'Um bilhete para a Telecabine de Lisboa, por favor!',
+      pronunciation: 'Oom bee-lyeh-teh pah-rah ah Teh-leh-kah-bee-neh deh Leesh-boh-ah, poor fah-vohr!',
+      en: 'One ticket for the Lisbon Cable Car, please!'
+    },
+    memory: {
+      id: 'mem-ride-telecabine-lisboa',
+      title: 'Soaring Above the Tagus on Telecabine Lisboa',
+      category: 'transit',
+      neighborhood: 'Oriente & Parque das Nacoes',
+      caption: 'Gliding high in a glass gondola above Oceanario, Pavilhao de Portugal, and the shimmering Tagus estuary.'
+    },
+    description: 'Panoramic glass gondola gliding high above Parque das Nacoes, Oceanario de Lisboa, Pavilhao de Portugal, and Torre Vasco da Gama.'
+  },
+  {
+    id: 'cablecar-telecabine-tagides',
+    name: 'Telecabine Passeio das Tagides (Tagus Riverfront)',
+    shortName: 'Telecabine Tagides',
+    badge: '[CABLE CAR]',
+    operator: 'Telecabine Lisboa',
+    fareEur: 4.5,
+    rideDurationSec: 20,
+    travelMinutes: 8,
+    cabinCount: 4,
+    cableHeightZ: 115,
+    axis: 'ns',
+    laneOffset: 8,
+    cabinStyle: 'telecabine',
+    cabinColors: ['#0284c7'],
+    startStation: {
+      id: 'telecabine-pier-sul',
+      name: 'Passeio das Tagides Pier South Station',
+      x: 5602,
+      y: 820,
+      platformX: 5555,
+      platformY: 820
+    },
+    endStation: {
+      id: 'telecabine-pier-norte',
+      name: 'Passeio das Tagides Pier North Station',
+      x: 5602,
+      y: -520,
+      platformX: 5555,
+      platformY: -520
+    },
+    pylons: [
+      { x: 5602, y: 820 },
+      { x: 5602, y: 180 },
+      { x: 5602, y: -480 }
+    ],
+    defaultYawFromStart: -Math.PI * 0.72,
+    defaultYawFromEnd: Math.PI * 0.72,
+    phrase: {
+      pt: 'Que vista incrivel sobre o Rio Tejo na Telecabine!',
+      pronunciation: 'Keh veesh-tah een-kree-vehl soh-breh oo Hee-oo Teh-zhoo nah Teh-leh-kah-bee-neh!',
+      en: 'What an incredible view over the Tagus River from the cable car!'
+    },
+    description: 'Waterfront cable car running along Passeio das Tagides wooden pier high over the eastern Tagus Estuary.'
+  },
+  {
+    id: 'cablecar-zoo-teleferico',
+    name: 'Teleferico do Jardim Zoologico (1994)',
+    shortName: 'Teleferico do Zoo',
+    badge: '[ZOO CABLE CAR]',
+    operator: 'Jardim Zoologico de Lisboa',
+    fareEur: 3.5,
+    rideDurationSec: 18,
+    travelMinutes: 7,
+    cabinCount: 4,
+    cableHeightZ: 92,
+    axis: 'ew',
+    laneOffset: 5,
+    cabinStyle: 'zoo-basket',
+    cabinColors: ['#dc2626', '#eab308', '#16a34a', '#2563eb'],
+    startStation: {
+      id: 'zoo-teleferico-west',
+      name: 'Teleferico do Zoo West Station (Savana)',
+      x: -2960,
+      y: -1465,
+      platformX: -2960,
+      platformY: -1400
+    },
+    endStation: {
+      id: 'zoo-teleferico-east',
+      name: 'Teleferico do Zoo East Station (Lago dos Flamingos)',
+      x: -2370,
+      y: -1465,
+      platformX: -2370,
+      platformY: -1400
+    },
+    pylons: [
+      { x: -2960, y: -1465 },
+      { x: -2665, y: -1465 },
+      { x: -2370, y: -1465 }
+    ],
+    defaultYawFromStart: 0.28,
+    defaultYawFromEnd: Math.PI - 0.28,
+    phrase: {
+      pt: 'Vamos ver as girafas e os elefantes la de cima no teleferico!',
+      pronunciation: 'Vah-moosh vehr ahsh zhee-rah-fahsh ee oosh eh-leh-fahn-tesh lah deh see-mah noo teh-leh-feh-ree-koo!',
+      en: 'Let us see the giraffes and elephants from high above on the cable car!'
+    },
+    memory: {
+      id: 'mem-ride-zoo-teleferico',
+      title: 'Aerial Canopy Ride on Teleferico do Zoo',
+      category: 'transit',
+      neighborhood: 'Sete Rios & Jardim Zoologico',
+      caption: 'Drifting silently in an open-air basket above the giraffes, African elephants, and pink flamingo lagoon of Sete Rios.'
+    },
+    description: 'Iconic 1994 open-air Zoo cable car gliding silently over the giraffes, African elephants, and flamingo lagoon at Sete Rios.'
+  }
+];
+
 
 export function getAllTransitStops() {
   const stops = [];

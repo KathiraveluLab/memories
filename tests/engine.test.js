@@ -59,6 +59,7 @@ import {
   CASTANHA_VENDORS,
   CASTANHA_CONE_ITEM,
   FUNICULAR_LINES,
+  CABLE_CAR_LINES,
   BAIRRO_ALTO_PARTY_REVELERS,
   isBairroAltoPartyTime,
   getTerrainElevation,
@@ -94,7 +95,8 @@ import {
   vehiclesOverlapOBB,
   SOLID_OVERWORLD_RECTS,
   formatClock,
-  getDayPhase
+  getDayPhase,
+  computeCableCarCabinPose
 } from '../src/engine.js';
 import { LisboaCanvasRenderer } from '../src/renderer.js';
 import { buildCalcadaTextureData } from '../src/streetview3d.js';
@@ -3715,6 +3717,85 @@ test('Smooth Greater Lisboa terrain (zero Oriente/Belem cliffs) & photo-authenti
   renderer.render(st, null, 1.0);
   st.viewMode = 'topdown2d';
   renderer.render(st, null, 1.0);
+});
+
+test('boardable cable cars: valid stations, aerial elevation camera, smooth gliding ride, disembark, and 3D+2D rendering', () => {
+  assert.equal(CABLE_CAR_LINES.length, 3);
+  for (const cc of CABLE_CAR_LINES) {
+    for (const [endKey, st] of [['start', cc.startStation], ['end', cc.endStation]]) {
+      assert.equal(
+        isOverworldPositionValid(st.platformX, st.platformY),
+        true,
+        `${cc.id} ${endKey} station (${st.platformX}, ${st.platformY}) must be walkable`
+      );
+      assert.equal(
+        isPointInVehicleLane(st.platformX, st.platformY, 20),
+        false,
+        `${cc.id} ${endKey} station must be outside vehicle lanes`
+      );
+    }
+  }
+
+  const engine = new MemoriesGameEngine();
+  const state = engine.getState();
+  const street3d = new LisboaStreetView3DRenderer(920, 560);
+  const noop = () => {};
+  const grad = { addColorStop: noop };
+  const ctx = {
+    save: noop, restore: noop, beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop,
+    arc: noop, ellipse: noop, arcTo: noop, quadraticCurveTo: noop, bezierCurveTo: noop,
+    fill: noop, stroke: noop, fillRect: noop, strokeRect: noop, clearRect: noop, rect: noop,
+    translate: noop, rotate: noop, scale: noop, clip: noop, setLineDash: noop, drawImage: noop,
+    createLinearGradient: () => grad, createRadialGradient: () => grad,
+    createPattern: () => ({}), measureText: (t) => ({ width: String(t).length * 7 }),
+    fillText: noop, strokeText: noop, setTransform: noop,
+    getImageData: (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData: noop
+  };
+  const renderer = new LisboaCanvasRenderer({ width: 920, height: 560, getContext: () => ctx });
+
+  // 1) Telecabine Lisboa (Parque das Nacoes)
+  const startEuros = state.euros;
+  const resExpo = engine.boardCableCar('cablecar-telecabine-expo', 'start');
+  assert.equal(resExpo.ok, true);
+  assert.equal(state.ridingCableCarId, 'cablecar-telecabine-expo');
+  assert.ok(state.euros < startEuros, 'Boarding must deduct fare');
+  assert.ok(state.cameraPitch <= -0.2, 'Aerial camera must tilt downward toward landmarks');
+  const camExpo = street3d.buildCamera(state, 0.5);
+  assert.equal(camExpo.isCableCar, true);
+  assert.ok(camExpo.camZ > camExpo.groundZ + 90, 'Telecabine Lisboa cabin must soar well above ground');
+
+  const yStart = state.player.y;
+  for (let i = 0; i < 40; i += 1) engine.tick(0.1);
+  assert.ok(state.player.y < yStart - 40, 'Telecabine cabin should glide north toward Torre Vasco da Gama');
+
+  // Render both 3D aerial view & 2D overworld while riding
+  state.viewMode = 'street3d';
+  renderer.render(state, engine.getNearbyInteraction(), 2.0);
+  state.viewMode = 'topdown2d';
+  renderer.render(state, engine.getNearbyInteraction(), 2.0);
+
+  // Advance until automatic arrival at northern terminal
+  for (let i = 0; i < 300 && state.ridingCableCarId; i += 1) engine.tick(0.1);
+  assert.equal(state.ridingCableCarId, null, 'Cable car should auto-disembark at destination station');
+  assert.equal(isOverworldPositionValid(state.player.x, state.player.y), true);
+
+  // 2) Teleferico do Jardim Zoologico (Sete Rios)
+  const resZoo = engine.boardCableCar('cablecar-zoo-teleferico', 'start');
+  assert.equal(resZoo.ok, true);
+  const camZoo = street3d.buildCamera(state, 1.0);
+  assert.ok(camZoo.camZ > camZoo.groundZ + 60, 'Zoo Teleferico must soar high above giraffes and elephants');
+  const poseZoo = computeCableCarCabinPose(resZoo.cableCar, 0, { isPlayerRide: true });
+  assert.ok(poseZoo.altitudeAboveGround > 60);
+  state.viewMode = 'street3d';
+  renderer.render(state, engine.getNearbyInteraction(), 2.5);
+  state.viewMode = 'topdown2d';
+  renderer.render(state, engine.getNearbyInteraction(), 2.5);
+
+  const dis = engine.disembarkCableCar({ early: true });
+  assert.equal(dis.ok, true);
+  assert.equal(state.ridingCableCarId, null);
+  assert.equal(isOverworldPositionValid(state.player.x, state.player.y), true);
 });
 
 test('compliance check: no emojis, no license mentions, and no prohibited internal naming', () => {

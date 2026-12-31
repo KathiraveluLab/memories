@@ -31,6 +31,7 @@ import {
   CASTANHA_VENDORS,
   CASTANHA_CONE_ITEM,
   FUNICULAR_LINES,
+  CABLE_CAR_LINES,
   BAIRRO_ALTO_PARTY_REVELERS,
   isBairroAltoPartyTime,
   PLAYER_OUTFITS,
@@ -142,7 +143,7 @@ const osmMapWidget = new LisboaOsmMapWidget({
 
     // Option 1: Walk there along obstacle-free Lisboa sidewalks
     const st = engine.getState();
-    if (st.ridingVehicleId || st.ridingFunicularId) {
+    if (st.ridingVehicleId || st.ridingFunicularId || st.ridingCableCarId) {
       setStatusBanner('Step off transit before walking via the Lisboa map, or pick Jump / teleport.', true);
       return;
     }
@@ -601,6 +602,29 @@ function handleCanvasClick(event) {
         setStatusBanner(`Walking along the Tagus promenade to sit on ${hit3d.bench.name}...`);
         return;
       }
+      if (hit3d.kind === 'cablecar-station' && hit3d.cableCar && hit3d.station) {
+        const dNear = Math.min(
+          Math.hypot(state.player.x - hit3d.station.platformX, state.player.y - hit3d.station.platformY),
+          Math.hypot(state.player.x - hit3d.station.x, state.player.y - hit3d.station.y)
+        );
+        if (dNear <= 85) {
+          const res = engine.boardCableCar(hit3d.cableCar.id, hit3d.fromEnd || 'start');
+          flushPendingSpokenDialogue();
+          if (!res.ok && res.error) setStatusBanner(res.error, true);
+          refreshUi(true);
+          return;
+        }
+        const path = buildOverworldPath(
+          state.player.x,
+          state.player.y,
+          hit3d.station.platformX,
+          hit3d.station.platformY,
+          { type: 'boardCableCar', id: hit3d.cableCar.id, fromEnd: hit3d.fromEnd || 'start' }
+        );
+        engine.setWalkPath(path);
+        setStatusBanner(`Walking to ${hit3d.station.name} to board ${hit3d.cableCar.shortName}...`);
+        return;
+      }
       if (hit3d.kind === 'funicular-station' && hit3d.funicular && hit3d.station) {
         const path = buildOverworldPath(
           state.player.x,
@@ -633,7 +657,7 @@ function handleCanvasClick(event) {
     }
   }
 
-  if (state.ridingFunicularId) {
+  if (state.ridingFunicularId || state.ridingCableCarId) {
     return;
   }
 
@@ -937,6 +961,27 @@ function handleCanvasClick(event) {
   }
 
   // Check historic Lisbon Cable Funicular stations (Elevador da Bica & Elevador da Gloria)
+  for (const cc of CABLE_CAR_LINES) {
+    for (const [endKey, st] of [['start', cc.startStation], ['end', cc.endStation]]) {
+      const d = Math.min(
+        Math.hypot(worldPt.x - st.platformX, worldPt.y - st.platformY),
+        Math.hypot(worldPt.x - st.x, worldPt.y - st.y)
+      );
+      if (d <= 44) {
+        const path = buildOverworldPath(
+          state.player.x,
+          state.player.y,
+          st.platformX,
+          st.platformY,
+          { type: 'boardCableCar', id: cc.id, fromEnd: endKey }
+        );
+        engine.setWalkPath(path);
+        setStatusBanner(`Walking to ${st.name} to board ${cc.shortName}...`);
+        return;
+      }
+    }
+  }
+
   for (const fun of FUNICULAR_LINES) {
     for (const [endKey, st] of [['lower', fun.lowerStation], ['upper', fun.upperStation]]) {
       const d = Math.min(
@@ -999,13 +1044,16 @@ function renderActiveContextPanel(state) {
     ridingId: riding?.id || null,
     ridingFunicularId: state.ridingFunicularId || null,
     ridingFunicularEnd: state.ridingFunicularTargetEnd || null,
-    elevM: state.ridingFunicularId ? state.elevationMeters : null,
+    ridingCableCarId: state.ridingCableCarId || null,
+    ridingCableCarEnd: state.ridingCableCarTargetEnd || null,
+    elevM: state.ridingFunicularId || state.ridingCableCarId ? state.elevationMeters : null,
     stopId: riding?.currentStopId || null,
     nextStop: riding?.nextStopName || null,
     alight: state.alightAtNextStop,
     seatedBenchId: state.seatedBenchId || null,
     nearbyCastanhaId: nearby?.type === 'castanha-cart' ? nearby.id : null,
     nearbyFunicularKey: nearby?.type === 'funicular-station' ? `${nearby.id}:${nearby.fromEnd}` : null,
+    nearbyCableCarKey: nearby?.type === 'cablecar-station' ? `${nearby.id}:${nearby.fromEnd}` : null,
     nearbyDistrictSpotId: nearby?.type === 'city-district-spot' ? nearby.spotId : null,
     seatedDiningId: state.seatedDining?.itemId || null,
     euros: state.euros
@@ -1029,6 +1077,34 @@ function renderActiveContextPanel(state) {
       <p class="helper-text">Strolling continuously across Lisboa on foot (${escapeHtml(distLabel)}, ~${cw.walkMinutes} min) into ${escapeHtml(getLisboaZoneLabel(cw.toZoneId))}...</p>
     `;
     return;
+  }
+
+  if (state.ridingCableCarId) {
+    const cc = (state.cableCars || []).find((c) => c.id === state.ridingCableCarId);
+    if (cc) {
+      const goingToEnd = state.ridingCableCarTargetEnd === 'end';
+      const destSt = goingToEnd ? cc.endStation : cc.startStation;
+      dom.activeContextPanel.classList.remove('hidden');
+      dom.activeContextPanel.innerHTML = `
+        <div class="context-header">
+          <div>
+            <h3>Aboard ${escapeHtml(cc.name)}</h3>
+            <div class="item-meta">Gliding toward <strong>${escapeHtml(destSt.name)}</strong> | Alt ${state.elevationMeters}m</div>
+          </div>
+          <span class="badge badge-tram">${escapeHtml(cc.badge || 'CABLE CAR')}</span>
+        </div>
+        <p class="helper-text">
+          ${escapeHtml(cc.description)} Drag viewport to look 360° over Lisboa from above!
+        </p>
+        <div class="action-strip">
+          <button type="button" class="btn btn-sm" data-speak-pt="${escapeHtml(cc.phrase.pt)}">Hear Portuguese Audio</button>
+          <button type="button" class="btn btn-primary btn-sm" data-disembark-cablecar="true">
+            Step Off at Nearest Station [E]
+          </button>
+        </div>
+      `;
+      return;
+    }
   }
 
   if (state.ridingFunicularId) {
@@ -1713,6 +1789,37 @@ function renderActiveContextPanel(state) {
         </div>
         <button type="button" class="btn btn-primary btn-sm" data-buy-castanha="${escapeHtml(cv.id)}" ${affordable ? '' : 'disabled'}>
           Order in Portuguese
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  if (nearby?.type === 'cablecar-station' && nearby.cableCar && nearby.station) {
+    const cc = nearby.cableCar;
+    const goingToEnd = nearby.fromEnd !== 'end';
+    const destSt = goingToEnd ? cc.endStation : cc.startStation;
+    const affordable = state.euros >= cc.fareEur;
+    dom.activeContextPanel.classList.remove('hidden');
+    dom.activeContextPanel.innerHTML = `
+      <div class="context-header">
+        <div>
+          <h3>${escapeHtml(cc.name)}</h3>
+          <div class="item-meta">${escapeHtml(nearby.station.name)} -> ${escapeHtml(destSt.name)}</div>
+        </div>
+        <span class="badge badge-tram">${escapeHtml(cc.badge || 'CABLE CAR')}</span>
+      </div>
+      <p class="helper-text">${escapeHtml(cc.description)}</p>
+      <div class="action-strip" style="margin-bottom:8px;">
+        <button type="button" class="btn btn-sm" data-speak-pt="${escapeHtml(cc.phrase.pt)}">Hear Portuguese Audio</button>
+      </div>
+      <div class="item-card">
+        <div>
+          <h4>Ride Overhead to ${escapeHtml(destSt.name)}</h4>
+          <div class="item-meta"><strong>${cc.fareEur.toFixed(2)} EUR</strong> | Aerial panoramic view from above (+10 Energy)</div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-board-cablecar="${escapeHtml(cc.id)}|${escapeHtml(nearby.fromEnd)}" ${affordable ? '' : 'disabled'}>
+          Board Cable Car [E]
         </button>
       </div>
     `;
@@ -2879,7 +2986,10 @@ window.addEventListener('keydown', (event) => {
     if (engine.getState().cityWalk?.active) {
       return;
     }
-    if (engine.getState().ridingFunicularId) {
+    if (engine.getState().ridingCableCarId) {
+      engine.disembarkCableCar({ early: true });
+      refreshUi(true);
+    } else if (engine.getState().ridingFunicularId) {
       engine.disembarkFunicular();
       refreshUi(true);
     } else if (engine.getState().seatedBenchId) {
@@ -3119,6 +3229,21 @@ document.addEventListener('click', (event) => {
 
 dom.activeContextPanel.addEventListener('click', (event) => {
   ensureAudioUnlocked();
+  if (event.target.closest('[data-disembark-cablecar]')) {
+    engine.disembarkCableCar({ early: true });
+    refreshUi(true);
+    return;
+  }
+  const boardCableBtn = event.target.closest('[data-board-cablecar]');
+  if (boardCableBtn) {
+    const [ccId, fromEnd] = boardCableBtn.dataset.boardCablecar.split('|');
+    const res = engine.boardCableCar(ccId, fromEnd || 'start');
+    flushPendingSpokenDialogue();
+    if (res.ok) soundEngine.playEffect('tram-bell');
+    if (!res.ok && res.error) setStatusBanner(res.error, true);
+    refreshUi(true);
+    return;
+  }
   if (event.target.closest('[data-disembark-funicular]')) {
     engine.disembarkFunicular();
     refreshUi(true);
@@ -3319,7 +3444,7 @@ dom.guideList.addEventListener('click', (event) => {
   if (walkCityBtn) {
     const targetZone = walkCityBtn.dataset.walkCityDistrict;
     const st = engine.getState();
-    if (st.ridingVehicleId || st.ridingFunicularId) return;
+    if (st.ridingVehicleId || st.ridingFunicularId || st.ridingCableCarId) return;
     if (st.mode === 'interior') {
       engine.exitVenue();
     } else if (st.mode === 'metro') {

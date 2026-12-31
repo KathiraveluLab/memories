@@ -39,7 +39,7 @@ import {
   getOutfitById,
   getMonthInfo
 } from '../../data.js';
-import { getDayPhase, computeFunicularCarPose } from '../../engine.js';
+import { getDayPhase, computeFunicularCarPose, computeCableCarCabinPose } from '../../engine.js';
 import {
   ELEV_3D_SCALE, getTerrainElevation, computeRiverBridgeVisibility, ALL_STOPS, NEAR_Z, MAX_VIEW_DIST, FOV_DEG, EYE_HEIGHT, STREET_TREES, STREET_LAMPS, clamp, drawRoundedRect, parseHexRgb, shadeColor, getVenueHeight, getVenueWallBaseColor, getVenueTileMode, clipPolyNearZ, clipSegmentNearZ, rayBoxEntryDistance, getBoxViewOrdering, sortOccludersBackToFront, pointInPolygon2D, findNearestStreetName, CALCADA_TEX_SIZE, CALCADA_TEX_MASK, IS_LITTLE_ENDIAN, hash2DInt, buildCalcadaTextureData
 } from './constants.js';
@@ -1348,27 +1348,7 @@ class _Mixin {
         this.drawPoly3D(ctx, cam, [[pierX0 - 12, by, bz0], [pierX0 - 2, by, bz0], [pierX0 - 2, by, topZ0], [pierX0 - 12, by, topZ0]], isEvening ? '#475569' : '#b8c3d0', '#475569', 0.9);
         this.drawLine3D(ctx, cam, [pierX1 - 1, by, bz0], [pierX1 - 1, by, bz0 + 22], '#f8fafc', 2.0);
       }
-      // Overhead Telecabine Lisboa: 3 terrain-grounded white steel pylons, twin cables & 3 gliding blue-and-white glass gondolas
-      const cabX = EAST_TAGUS_SHORE_X - 18;
-      const cableBaseZ = getTerrainElevation(cabX, 180) + 0.45;
-      const cableZ = cableBaseZ + 115;
-      for (const py of [-480, 180, 820]) {
-        const pyZ = getTerrainElevation(cabX, py);
-        this.drawLine3D(ctx, cam, [cabX, py, pyZ], [cabX, py, cableZ + 10], '#f8fafc', 4.0);
-        this.drawLine3D(ctx, cam, [cabX - 14, py, cableZ + 6], [cabX + 14, py, cableZ + 6], '#e2e8f0', 3.0);
-      }
-      this.drawLine3D(ctx, cam, [cabX - 8, -620, cableZ], [cabX - 8, 960, cableZ], '#334155', 1.5);
-      this.drawLine3D(ctx, cam, [cabX + 8, -620, cableZ], [cabX + 8, 960, cableZ], '#334155', 1.5);
-      for (let gi = 0; gi < 3; gi += 1) {
-        const span = 1480;
-        const gy = -560 + (((animTime * 42) + gi * (span / 3)) % span);
-        const cxCab = cabX + (gi % 2 === 0 ? -8 : 8);
-        this.drawLine3D(ctx, cam, [cxCab, gy, cableZ], [cxCab, gy, cableZ - 14], '#334155', 1.8);
-        this.drawPoly3D(ctx, cam, [[cxCab - 10, gy, cableZ - 32], [cxCab + 10, gy, cableZ - 32], [cxCab + 10, gy, cableZ - 14], [cxCab - 10, gy, cableZ - 14]], isEvening ? '#38bdf8' : '#0284c7', '#f8fafc', 1.6);
-        this.drawPoly3D(ctx, cam, [[cxCab - 7, gy, cableZ - 26], [cxCab + 7, gy, cableZ - 26], [cxCab + 7, gy, cableZ - 16], [cxCab - 7, gy, cableZ - 16]], isEvening ? '#fef08a' : '#bae6fd');
-        // Warm wood bench accent inside gondola cabin
-        this.drawLine3D(ctx, cam, [cxCab - 6, gy, cableZ - 28.5], [cxCab + 6, gy, cableZ - 28.5], '#d97706', 2.0);
-      }
+      // Telecabine Lisboa (pylons, twin cables & boardable gondolas) is now rendered live from state.cableCars via drawCableCarLine3D!
       // Perched white-and-grey Lisbon seagulls (gaivotas) atop the Passeio das Tagides white guardrail (IMG00176, IMG00182)
       for (let gy = -480; gy <= 860; gy += 140) {
         const gzRail = pierSegZ(gy) + 22;
@@ -1894,7 +1874,8 @@ class _Mixin {
     const inRange = (x0, y0, x1, y1) => {
       const nx = clamp(cam.camX, x0, x1);
       const ny = clamp(cam.camY, y0, y1);
-      if (Math.hypot(nx - cam.camX, ny - cam.camY) > MAX_VIEW_DIST) return false;
+      const viewDist = cam.isCableCar ? MAX_VIEW_DIST * 1.38 : MAX_VIEW_DIST;
+      if (Math.hypot(nx - cam.camX, ny - cam.camY) > viewDist) return false;
       // Check if at least one corner is ahead of the camera
       const corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
       return corners.some(([cx, cy]) => (cx - cam.camX) * cam.fx + (cy - cam.camY) * cam.fy > -20);
@@ -2019,18 +2000,9 @@ class _Mixin {
       }
     }
 
-    // Outer-Lisbon Park Monuments, Parque Eduardo VII Hedges & Columns, and Sete Rios Zoo Animals + Teleferico Cable Cars!
+    // Outer-Lisbon Park Monuments, Parque Eduardo VII Hedges & Columns, and Sete Rios Zoo Animals (Teleferico now rendered live via state.cableCars!)
     for (const st of OUTER_LISBOA_PARK_STRUCTURES) {
       if (st.type === 'zoo-teleferico') {
-        if (!inRange(st.x0 - 20, st.y - 20, st.x1 + 20, st.y + 20)) continue;
-        list.push({
-          kind: 'outer-park-structure',
-          x0: st.x0,
-          y0: st.y - 12,
-          x1: st.x1,
-          y1: st.y + 12,
-          struct: st
-        });
         continue;
       }
       const halfW = st.w ? st.w * 0.5 : (st.radius || 18);
@@ -2095,6 +2067,41 @@ class _Mixin {
           highlighted:
             nearbyInteraction?.type === 'funicular-station' &&
             nearbyInteraction.id === fun.id &&
+            nearbyInteraction.fromEnd === fromEnd
+        });
+      }
+    }
+
+    // Aerial Lisboa Cable Cars (Telecabine Lisboa Expo, Passeio das Tagides & Teleferico do Jardim Zoologico)
+    for (const cc of state.cableCars || []) {
+      const minX = Math.min(cc.startStation.x, cc.endStation.x) - 36;
+      const maxX = Math.max(cc.startStation.x, cc.endStation.x) + 36;
+      const minY = Math.min(cc.startStation.y, cc.endStation.y) - 36;
+      const maxY = Math.max(cc.startStation.y, cc.endStation.y) + 36;
+      if (inRange(minX, minY, maxX, maxY)) {
+        list.push({
+          kind: 'cablecar-line',
+          x0: minX,
+          y0: minY,
+          x1: maxX,
+          y1: maxY,
+          cableCar: cc
+        });
+      }
+      for (const [fromEnd, st] of [['start', cc.startStation], ['end', cc.endStation]]) {
+        if (!inRange(st.platformX - 28, st.platformY - 28, st.platformX + 28, st.platformY + 28)) continue;
+        list.push({
+          kind: 'cablecar-station',
+          x0: st.platformX - 18,
+          y0: st.platformY - 18,
+          x1: st.platformX + 18,
+          y1: st.platformY + 18,
+          cableCar: cc,
+          station: st,
+          fromEnd,
+          highlighted:
+            nearbyInteraction?.type === 'cablecar-station' &&
+            nearbyInteraction.id === cc.id &&
             nearbyInteraction.fromEnd === fromEnd
         });
       }
@@ -2977,8 +2984,12 @@ class _Mixin {
     const deg = (((cam.yaw * 180) / Math.PI) % 360 + 360) % 360;
     const dirs = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
     const compassLabel = dirs[Math.round(deg / 45) % 8];
-    const elevM = Math.round(getRawTerrainElevation(state.player.x, state.player.y) * 0.65);
-    const line1 = `STREET VIEW 3D  |  ${state.currentNeighborhoodName.toUpperCase()}  |  ELEV ${elevM}m  |  FACING ${compassLabel}`;
+    const elevM = cam.isCableCar
+      ? state.elevationMeters
+      : Math.round(getRawTerrainElevation(state.player.x, state.player.y) * 0.65);
+    const line1 = cam.isCableCar
+      ? `AERIAL CABLE CAR VIEW  |  ${(cam.cableCar?.shortName || 'TELECABINE').toUpperCase()}  |  ALT ${elevM}m  |  FACING ${compassLabel}`
+      : `STREET VIEW 3D  |  ${state.currentNeighborhoodName.toUpperCase()}  |  ELEV ${elevM}m  |  FACING ${compassLabel}`;
     const line2 = `${monthInfo.name.toUpperCase()} (${monthInfo.avgHighC}C, ${monthInfo.weatherLabel})  |  ${monthInfo.eventTag}  |  ${streetName}`;
     ctx.font = '700 11px "Segoe UI", sans-serif';
     const w1 = ctx.measureText(line1).width;

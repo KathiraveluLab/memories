@@ -62,7 +62,7 @@ import {
 
 class _Mixin {
   setWalkTarget(x, y, onArriveAction = null) {
-    if (this.state.ridingVehicleId || this.state.ridingFunicularId) return;
+    if (this.state.ridingVehicleId || this.state.ridingFunicularId || this.state.ridingCableCarId) return;
     if (this.state.mode === 'metro' && this.state.metro.phase !== 'platform') return;
     if (this.state.seatedBenchId) {
       this.standUpFromRiversideBench({ silent: true });
@@ -73,7 +73,7 @@ class _Mixin {
   }
 
   setWalkPath(waypoints = []) {
-    if (this.state.ridingVehicleId || this.state.ridingFunicularId || !Array.isArray(waypoints) || waypoints.length === 0) return;
+    if (this.state.ridingVehicleId || this.state.ridingFunicularId || this.state.ridingCableCarId || !Array.isArray(waypoints) || waypoints.length === 0) return;
     if (this.state.mode === 'metro' && this.state.metro.phase !== 'platform') return;
     if (this.state.seatedBenchId) {
       this.standUpFromRiversideBench({ silent: true });
@@ -749,7 +749,7 @@ class _Mixin {
 
     const getObstaclesForJogger = (jog) => {
       const list = [];
-      if (this.state.mode === 'overworld' && !this.state.ridingVehicleId && !this.state.ridingFunicularId) {
+      if (this.state.mode === 'overworld' && !this.state.ridingVehicleId && !this.state.ridingFunicularId && !this.state.ridingCableCarId) {
         list.push({ x: this.state.player.x, y: this.state.player.y, kind: 'player' });
       }
       for (const rp of this.state.remotePlayers || []) {
@@ -937,7 +937,7 @@ class _Mixin {
     }
     const player = this.state.player;
     // Automatic anti-trap recovery: never allow the player to remain wedged inside any solid building or interior rect
-    if (this.state.mode === 'overworld' && !this.state.ridingVehicleId && !this.state.ridingFunicularId && !this.state.seatedBenchId) {
+    if (this.state.mode === 'overworld' && !this.state.ridingVehicleId && !this.state.ridingFunicularId && !this.state.ridingCableCarId && !this.state.seatedBenchId) {
       if (!isOverworldPositionValid(player.x, player.y)) {
         const safe = nudgeToValidOverworldPosition(player.x, player.y);
         player.x = safe.x;
@@ -1271,6 +1271,8 @@ class _Mixin {
       this.buyCastanhaCone(action.id);
     } else if (action.type === 'boardFunicular') {
       this.boardFunicular(action.id, action.fromEnd || 'lower');
+    } else if (action.type === 'boardCableCar') {
+      this.boardCableCar(action.id, action.fromEnd || 'start');
     } else if (action.type === 'talkProprietor') {
       this.talkToProprietor();
     } else if (action.type === 'inspectDisplay') {

@@ -11,7 +11,7 @@ import {
   getMonthInfo,
   isBairroAltoPartyTime
 } from './data.js';
-import { getDayPhase } from './engine.js';
+import { getDayPhase, computeCableCarCabinPose } from './engine.js';
 import {
   ELEV_3D_SCALE, getTerrainElevation, ALL_STOPS, NEAR_Z, MAX_VIEW_DIST, FOV_DEG, EYE_HEIGHT, STREET_TREES, STREET_LAMPS, clamp, drawRoundedRect, parseHexRgb, shadeColor, blendHexWithFog, getSunShadowVector, getVenueHeight, getVenueWallBaseColor, getVenueTileMode, clipPolyNearZ, clipSegmentNearZ, rayBoxEntryDistance, getBoxViewOrdering, sortOccludersBackToFront, pointInPolygon2D, findNearestStreetName, CALCADA_TEX_SIZE, CALCADA_TEX_MASK, IS_LITTLE_ENDIAN, hash2DInt, buildCalcadaTextureData
 } from './render/street3d/constants.js';
@@ -34,24 +34,37 @@ export class LisboaStreetView3DRenderer {
     this.groundH = 0;
   }
 
-  buildCamera(state) {
+  buildCamera(state, animTime = 0) {
     const player = state.player;
     const yaw = Number.isFinite(state.cameraYaw) ? state.cameraYaw : 0.08;
-    const pitch = clamp(Number.isFinite(state.cameraPitch) ? state.cameraPitch : 0.03, -0.24, 0.34);
+    const isCableCar = Boolean(state.ridingCableCarId);
+    const minPitch = isCableCar ? -0.42 : -0.24;
+    const pitch = clamp(Number.isFinite(state.cameraPitch) ? state.cameraPitch : 0.03, minPitch, 0.34);
     const isSeated = Boolean(state.seatedBenchId);
     const isFunicular = Boolean(state.ridingFunicularId);
-    const bob = !isSeated && !isFunicular && player.isMoving ? Math.sin(player.walkPhase * 2) * 1.15 : 0;
-    const camX = player.x;
-    const camY = player.y;
-    const groundZ = getTerrainElevation(camX, camY);
-    const eyeOffset = isFunicular ? 36 : isSeated ? 24.5 : EYE_HEIGHT;
-    const camZ = groundZ + eyeOffset + bob;
+    const bob = !isSeated && !isFunicular && !isCableCar && player.isMoving ? Math.sin(player.walkPhase * 2) * 1.15 : 0;
+    let camX = player.x;
+    let camY = player.y;
+    let groundZ = getTerrainElevation(camX, camY);
+    let camZ = groundZ + (isFunicular ? 36 : isSeated ? 24.5 : EYE_HEIGHT) + bob;
+    let cableCar = null;
+    let cableCarPose = null;
+    if (isCableCar) {
+      cableCar = (state.cableCars || []).find((c) => c.id === state.ridingCableCarId) || null;
+      if (cableCar) {
+        cableCarPose = computeCableCarCabinPose(cableCar, 0, { isPlayerRide: true });
+        camX = cableCarPose.x;
+        camY = cableCarPose.y;
+        groundZ = cableCarPose.groundZ;
+        camZ = cableCarPose.cabinZ + Math.sin(animTime * 1.4) * 1.2;
+      }
+    }
     const fx = Math.cos(yaw);
     const fy = Math.sin(yaw);
     const rx = -fy;
     const ry = fx;
     const horizonY = this.viewHeight * 0.48 + pitch * this.focal * 0.65;
-    return { camX, camY, camZ, groundZ, yaw, pitch, fx, fy, rx, ry, horizonY, isSeated, isFunicular };
+    return { camX, camY, camZ, groundZ, yaw, pitch, fx, fy, rx, ry, horizonY, isSeated, isFunicular, isCableCar, cableCar, cableCarPose };
   }
 
   toCam(cam, wx, wy, wz) {
@@ -228,7 +241,7 @@ export class LisboaStreetView3DRenderer {
 
   render(ctx, state, nearbyInteraction, animTime = 0) {
     this.lastHitTargets = [];
-    const cam = this.buildCamera(state);
+    const cam = this.buildCamera(state, animTime);
     const phase = getDayPhase(state.minutesOfDay);
     const monthInfo = getMonthInfo(state.month);
     const isEvening = phase.id === 'evening';
@@ -275,6 +288,10 @@ export class LisboaStreetView3DRenderer {
         this.drawFunicularCar3D(ctx, cam, item.funicular, item.carIndex, item.pose, isEvening);
       } else if (item.kind === 'funicular-station') {
         this.drawFunicularStation3D(ctx, cam, item.funicular, item.station, item.fromEnd, item.highlighted, isEvening);
+      } else if (item.kind === 'cablecar-line') {
+        this.drawCableCarLine3D(ctx, cam, item.cableCar, state, isEvening, animTime);
+      } else if (item.kind === 'cablecar-station') {
+        this.drawCableCarStation3D(ctx, cam, item.cableCar, item.station, item.fromEnd, item.highlighted, isEvening);
       } else if (item.kind === 'tree') {
         this.drawTree3D(ctx, cam, item.tree, isEvening, monthInfo);
       } else if (item.kind === 'lamp') {
@@ -304,6 +321,11 @@ export class LisboaStreetView3DRenderer {
     // 7b. First-person steaming paper cone of Castanhas Assadas while enjoying roasted chestnuts!
     if ((state.holdingConeTimer || 0) > 0) {
       this.drawHeldCastanhaCone3D(ctx, state.holdingConeTimer, animTime, isEvening);
+    }
+
+    // 7c. Panoramic glass gondola cabin interior frame & altitude badge while soaring in a cable car
+    if (cam.isCableCar) {
+      this.drawCableCarCabinOverlay3D(ctx, cam, state, animTime, isEvening);
     }
 
     // 8. Crisp Google Street View style HUD: street address, month/weather/event badge & live radar mini-map

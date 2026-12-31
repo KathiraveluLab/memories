@@ -40,6 +40,7 @@ import {
   REST_SPOTS,
   TRANSIT_LINES,
   FUNICULAR_LINES,
+  CABLE_CAR_LINES,
   MILESTONE_MEMORIES,
   AMBIENT_NPCS,
   SEASONAL_CROWD_NPCS,
@@ -114,6 +115,58 @@ export const RIVERSIDE_BENCH_MAP = new Map(RIVERSIDE_BENCHES.map((b) => [b.id, b
 export const CASTANHA_VENDOR_MAP = new Map(CASTANHA_VENDORS.map((c) => [c.id, c]));
 export const TRANSIT_LINE_MAP = new Map(TRANSIT_LINES.map((l) => [l.id, l]));
 export const FUNICULAR_MAP = new Map(FUNICULAR_LINES.map((f) => [f.id, f]));
+export const CABLE_CAR_MAP = new Map(CABLE_CAR_LINES.map((c) => [c.id, c]));
+
+export function computeCableCarCabinPose(cc, cabinIndex = 0, { isPlayerRide = false } = {}) {
+  const count = Math.max(1, cc.cabinCount || 4);
+  let t;
+  let laneSign;
+  if (isPlayerRide) {
+    t = clamp(Number.isFinite(cc.rideProgress) ? cc.rideProgress : 0, 0, 1);
+    laneSign = (cc.rideDir || 1) >= 0 ? -1 : 1;
+  } else {
+    const u = ((cc.phase || 0) + cabinIndex / count) % 1;
+    if (cabinIndex % 2 === 0) {
+      t = u;
+      laneSign = -1;
+    } else {
+      t = 1 - u;
+      laneSign = 1;
+    }
+  }
+  const s0 = cc.startStation;
+  const s1 = cc.endStation;
+  const latOff = (cc.laneOffset || 6) * laneSign;
+  const isEW = cc.axis === 'ew';
+  const x = s0.x + (s1.x - s0.x) * t + (isEW ? 0 : latOff);
+  const y = s0.y + (s1.y - s0.y) * t + (isEW ? latOff : 0);
+  const baseGroundZ = getTerrainElevation(x, y);
+  const sag = Math.sin(t * Math.PI) * 6;
+  const anchorZ = isEW
+    ? baseGroundZ
+    : Math.max(getTerrainElevation(s0.x, s0.y), getTerrainElevation(s1.x, s1.y));
+  const cableZ = anchorZ + (cc.cableHeightZ || 110) - sag;
+  const cabinZ = cableZ - 18;
+  return {
+    x,
+    y,
+    cableZ,
+    cabinZ,
+    groundZ: baseGroundZ,
+    altitudeAboveGround: Math.max(10, cabinZ - baseGroundZ),
+    t,
+    laneSign
+  };
+}
+
+export function createInitialCableCars() {
+  return CABLE_CAR_LINES.map((line) => ({
+    ...line,
+    phase: 0,
+    rideProgress: 0,
+    rideDir: 1
+  }));
+}
 
 export function computeFunicularCarPose(fun, carIndex = 0) {
   const t = clamp(carIndex === 0 ? fun.progress : 1 - fun.progress, 0, 1);
@@ -1132,6 +1185,8 @@ export function createInitialState() {
     ridingFunicularId: null,
     ridingFunicularCarIndex: 0,
     ridingFunicularTargetEnd: null,
+    ridingCableCarId: null,
+    ridingCableCarTargetEnd: null,
     elevationMeters: Math.round(getTerrainElevation(950, 544) * 0.65),
     seatedBenchId: null,
     seatedBench: null,
@@ -1141,6 +1196,7 @@ export function createInitialState() {
     holdingConeTimer: 0,
     vehicles: createInitialVehicles(),
     funiculars: createInitialFuniculars(),
+    cableCars: createInitialCableCars(),
     npcs: createInitialNpcs(),
     joggers: createInitialJoggers(),
     memories: [],

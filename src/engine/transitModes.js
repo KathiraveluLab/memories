@@ -38,6 +38,7 @@ import {
   REST_SPOTS,
   TRANSIT_LINES,
   FUNICULAR_LINES,
+  CABLE_CAR_LINES,
   MILESTONE_MEMORIES,
   AMBIENT_NPCS,
   SEASONAL_CROWD_NPCS,
@@ -57,7 +58,7 @@ import {
   getNeighborhoodForX
 } from '../data.js';
 import {
-  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getPortugueseTimeSalutation, hashSpeakerVoiceSeed, toSpokenPortugueseItemName, buildPortugueseOrderRequest, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, getLanePoint, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
+  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, CABLE_CAR_MAP, computeFunicularCarPose, createInitialFuniculars, computeCableCarCabinPose, createInitialCableCars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getPortugueseTimeSalutation, hashSpeakerVoiceSeed, toSpokenPortugueseItemName, buildPortugueseOrderRequest, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, getLanePoint, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
 } from './constants.js';
 
 class _Mixin {
@@ -1805,7 +1806,7 @@ class _Mixin {
     if (this.state.mode !== 'overworld') {
       return { ok: false, error: 'Step outside onto the street before boarding transit.' };
     }
-    if (this.state.ridingVehicleId || this.state.ridingFunicularId) {
+    if (this.state.ridingVehicleId || this.state.ridingFunicularId || this.state.ridingCableCarId) {
       return { ok: false, error: 'You are already aboard public transit.' };
     }
 
@@ -2052,7 +2053,7 @@ class _Mixin {
   }
 
   boardFunicular(funicularId, fromEnd = 'lower') {
-    if (this.state.mode !== 'overworld' || this.state.ridingVehicleId || this.state.ridingFunicularId) {
+    if (this.state.mode !== 'overworld' || this.state.ridingVehicleId || this.state.ridingFunicularId || this.state.ridingCableCarId) {
       return { ok: false, error: 'Step onto the street before boarding a Lisbon funicular.' };
     }
     const fun = (this.state.funiculars || []).find((f) => f.id === funicularId);
@@ -2135,6 +2136,107 @@ class _Mixin {
     return { ok: true, funicular: fun, state: this.state };
   }
 
+  updateCableCars(dt) {
+    for (const cc of this.state.cableCars || []) {
+      const rate = 1 / Math.max(8, cc.rideDurationSec || 20);
+      cc.phase = ((cc.phase || 0) + rate * dt) % 1;
+      if (this.state.ridingCableCarId === cc.id) {
+        cc.rideProgress = clamp((cc.rideProgress || 0) + rate * dt * (cc.rideDir || 1), 0, 1);
+      }
+    }
+  }
+
+  boardCableCar(cableCarId, fromEnd = 'start') {
+    if (this.state.mode !== 'overworld' || this.state.ridingVehicleId || this.state.ridingFunicularId || this.state.ridingCableCarId) {
+      return { ok: false, error: 'Step onto the street before boarding a cable car.' };
+    }
+    const cc = (this.state.cableCars || []).find((c) => c.id === cableCarId);
+    if (!cc) {
+      return { ok: false, error: `Unknown Lisbon cable car: ${cableCarId}` };
+    }
+    if (this.state.euros < cc.fareEur) {
+      this.state.statusMessage = `Need ${cc.fareEur.toFixed(2)} EUR to ride ${cc.shortName} (you have ${this.state.euros.toFixed(2)} EUR).`;
+      return { ok: false, error: this.state.statusMessage, state: this.state };
+    }
+
+    if (this.state.seatedBenchId) {
+      this.standUpFromRiversideBench({ silent: true });
+    }
+    this.state.euros = roundMoney(this.state.euros - cc.fareEur);
+    this.state.stats.eurosSpent = roundMoney(this.state.stats.eurosSpent + cc.fareEur);
+    this.state.stats.cableCarRides = (this.state.stats.cableCarRides || 0) + 1;
+    this.state.energy = clamp(this.state.energy + 10, 0, 100);
+    this.advanceMinutes(cc.travelMinutes || 8);
+
+    const goingToEnd = fromEnd !== 'end';
+    cc.rideProgress = goingToEnd ? 0.01 : 0.99;
+    cc.rideDir = goingToEnd ? 1 : -1;
+
+    this.state.ridingCableCarId = cc.id;
+    this.state.ridingCableCarTargetEnd = goingToEnd ? 'end' : 'start';
+    this.state.player.walkTarget = null;
+    this.state.player.walkQueue = [];
+    this.state.player.isMoving = false;
+    this.state.cameraYaw = goingToEnd ? (cc.defaultYawFromStart ?? 0) : (cc.defaultYawFromEnd ?? Math.PI);
+    this.state.cameraPitch = -0.24;
+
+    const pose = computeCableCarCabinPose(cc, 0, { isPlayerRide: true });
+    this.state.player.x = pose.x;
+    this.state.player.y = pose.y;
+    this.state.player.overworldX = pose.x;
+    this.state.player.overworldY = pose.y;
+    this.updateNeighborhoodTracking();
+    this.state.elevationMeters = Math.round(pose.cabinZ * 0.65);
+
+    if (cc.phrase) {
+      recordPhrase(this.state, cc.phrase, cc.name);
+      if (typeof this.queueSpokenDialogue === 'function') {
+        this.queueSpokenDialogue([{ speaker: 'player', text: cc.phrase.pt }], { speaker: cc.shortName });
+      }
+    }
+    const newMemory = cc.memory ? unlockMemory(this.state, cc.memory) : false;
+    const destName = goingToEnd ? cc.endStation.name : cc.startStation.name;
+    this.state.statusMessage =
+      `Boarded ${cc.name} (-${cc.fareEur.toFixed(2)} EUR, +10 Energy) - Gliding high above Lisboa toward ${destName}. Drag to look 360° or press [E] to step off at the nearest station.`;
+    recordLog(this.state, 'transit', `Rode ${cc.name} toward ${destName} (-${cc.fareEur.toFixed(2)} EUR).`);
+    this.computeWalkSpeedMultiplier();
+    this.checkWalletGameOver();
+
+    return {
+      ok: true,
+      cableCar: cc,
+      goingToEnd,
+      newMemory,
+      soundEffect: 'chime',
+      state: this.state
+    };
+  }
+
+  disembarkCableCar({ early = false } = {}) {
+    if (!this.state.ridingCableCarId) {
+      return { ok: false, error: 'You are not currently riding a cable car.' };
+    }
+    const cc = (this.state.cableCars || []).find((c) => c.id === this.state.ridingCableCarId);
+    const targetEnd = this.state.ridingCableCarTargetEnd || 'end';
+    this.state.ridingCableCarId = null;
+    this.state.ridingCableCarTargetEnd = null;
+    if (cc) {
+      const dest = early
+        ? ((cc.rideProgress || 0) < 0.5 ? cc.startStation : cc.endStation)
+        : (targetEnd === 'end' ? cc.endStation : cc.startStation);
+      const safe = nudgeToValidOverworldPosition(dest.platformX, dest.platformY);
+      this.state.player.x = safe.x;
+      this.state.player.y = safe.y;
+      this.state.player.overworldX = safe.x;
+      this.state.player.overworldY = safe.y;
+      this.state.cameraPitch = 0.02;
+      this.updateNeighborhoodTracking();
+      this.state.statusMessage = `Stepped off ${cc.shortName} at ${dest.name} (Elevation ${this.state.elevationMeters}m).`;
+      recordLog(this.state, 'transit', `Disembarked ${cc.shortName} at ${dest.name}.`);
+    }
+    return { ok: true, cableCar: cc, state: this.state };
+  }
+
   /**
    * Option 3 on Lisboa Map: Instantaneously jump / teleport onto a valid sidewalk at (targetX, targetY),
    * exiting any active venue, Metro station, lift, ferry, or vehicle cleanly first.
@@ -2151,6 +2253,10 @@ class _Mixin {
       this.state.ridingFunicularId = null;
       this.state.ridingFunicularCarIndex = 0;
       this.state.ridingFunicularTargetEnd = null;
+    }
+    if (this.state.ridingCableCarId) {
+      this.state.ridingCableCarId = null;
+      this.state.ridingCableCarTargetEnd = null;
     }
     if (this.state.seatedBenchId) {
       this.standUpFromRiversideBench({ silent: true });
@@ -2212,8 +2318,8 @@ class _Mixin {
     if (!Number.isFinite(targetX) || !Number.isFinite(targetY)) {
       return { ok: false, error: 'Invalid destination coordinates.' };
     }
-    if (this.state.ridingVehicleId || this.state.ridingFunicularId) {
-      return { ok: false, error: 'Wait until you step off your current tram, bus, or funicular before starting a new route.' };
+    if (this.state.ridingVehicleId || this.state.ridingFunicularId || this.state.ridingCableCarId) {
+      return { ok: false, error: 'Wait until you step off your current tram, bus, funicular, or cable car before starting a new route.' };
     }
     if (this.state.seatedBenchId) {
       this.standUpFromRiversideBench({ silent: true });

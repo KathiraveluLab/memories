@@ -66,6 +66,20 @@ class _Mixin {
   getNearbyInteraction() {
     const state = this.state;
 
+    if (state.ridingCableCarId) {
+      const cc = (state.cableCars || []).find((c) => c.id === state.ridingCableCarId);
+      if (!cc) return null;
+      const goingToEnd = state.ridingCableCarTargetEnd === 'end';
+      const destLabel = goingToEnd ? cc.endStation.name : cc.startStation.name;
+      return {
+        type: 'cablecar-ride',
+        id: cc.id,
+        cableCar: cc,
+        label: `Disembark ${cc.shortName} at Station [E]`,
+        sublabel: `Soaring toward ${destLabel} (Alt ${state.elevationMeters}m) - Drag to look 360° or press [E]`
+      };
+    }
+
     if (state.ridingFunicularId) {
       const fun = (state.funiculars || []).find((f) => f.id === state.ridingFunicularId);
       if (!fun) return null;
@@ -560,6 +574,26 @@ class _Mixin {
       }
     }
 
+    // Aerial Lisboa Cable Cars (Telecabine Lisboa & Teleferico do Jardim Zoologico) boarding stations
+    for (const cc of state.cableCars || []) {
+      for (const [endKey, st] of [['start', cc.startStation], ['end', cc.endStation]]) {
+        const d = Math.min(distance(px, py, st.platformX, st.platformY), distance(px, py, st.x, st.y));
+        if (d <= 85 && d < bestDist) {
+          bestDist = d;
+          const destEnd = endKey === 'start' ? cc.endStation : cc.startStation;
+          best = {
+            type: 'cablecar-station',
+            id: cc.id,
+            fromEnd: endKey,
+            cableCar: cc,
+            station: st,
+            label: `Board ${cc.shortName} (${cc.fareEur.toFixed(2)} EUR) [E]`,
+            sublabel: `${st.name} to ${destEnd.name} - Elevated panoramic aerial view`
+          };
+        }
+      }
+    }
+
     // Interactive Tagus riverside seawall benches (sit & enjoy the Almada & Tagus view while restoring Energy)
     for (const rb of RIVERSIDE_BENCHES) {
       const d = distance(px, py, rb.x, rb.y);
@@ -642,6 +676,12 @@ class _Mixin {
     const nearby = this.getNearbyInteraction();
     if (!nearby) {
       return { ok: false, error: 'Move closer to a doorway, metro entrance, transit stop, or bench to interact.' };
+    }
+    if (nearby.type === 'cablecar-ride') {
+      return this.disembarkCableCar({ early: true });
+    }
+    if (nearby.type === 'cablecar-station') {
+      return this.boardCableCar(nearby.id, nearby.fromEnd);
     }
     if (nearby.type === 'riding-funicular') {
       return this.disembarkFunicular();
@@ -757,7 +797,7 @@ class _Mixin {
 
 
   enterVenue(venueId) {
-    if (this.state.ridingVehicleId || this.state.ridingFunicularId) {
+    if (this.state.ridingVehicleId || this.state.ridingFunicularId || this.state.ridingCableCarId) {
       return { ok: false, error: 'Step off transit before entering a shop or restaurant.' };
     }
     const venue = getVenueById(venueId);
@@ -1543,6 +1583,9 @@ class _Mixin {
   }
 
   restOvernight() {
+    if (this.state.ridingCableCarId) {
+      this.disembarkCableCar({ early: true });
+    }
     if (this.state.ridingFunicularId) {
       this.disembarkFunicular();
     }

@@ -259,6 +259,18 @@ export function computeSoundscapeProfile(state) {
     riverWater = Math.max(riverWater, 0.35);
   }
 
+  if (state.ridingCableCarId) {
+    const isZoo = state.ridingCableCarId === 'cablecar-zoo-teleferico';
+    return {
+      ...EMPTY_PROFILE,
+      riverWater: isZoo ? 0.18 : 0.72,
+      folkGuitar: isZoo ? 0.25 : 0.2,
+      rainLevel: Math.round(outdoorRain * 0.6 * 100) / 100,
+      badgeTone: isZoo ? 'warm' : 'water',
+      activeLabel: isZoo ? 'Teleferico do Zoo Aerial Breeze' : 'Telecabine Lisboa Aerial View'
+    };
+  }
+
   if (state.ridingVehicleId) {
     const line = TRANSIT_LINES.find((l) => l.id === state.ridingVehicleId);
     const isTram = line ? line.mode === 'tram' : state.ridingVehicleId.startsWith('tram-');

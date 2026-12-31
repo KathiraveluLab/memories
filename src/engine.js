@@ -12,6 +12,7 @@ import {
   getDayPhase,
   formatClock,
   computeFunicularCarPose,
+  computeCableCarCabinPose,
   recordLog
 } from './engine/constants.js';
 import { multiplayerSyncMethods } from './engine/multiplayerSync.js';
@@ -80,6 +81,7 @@ export class MemoriesGameEngine {
 
     this.updateVehicles(dt);
     this.updateFuniculars(dt);
+    this.updateCableCars(dt);
     this.updateNpcs(dt);
     this.updateJoggers(dt);
     this.updateRemotePlayers(dt);
@@ -220,7 +222,26 @@ export class MemoriesGameEngine {
       }
     }
 
-    if (this.state.ridingFunicularId) {
+    if (this.state.ridingCableCarId) {
+      const cc = (this.state.cableCars || []).find((c) => c.id === this.state.ridingCableCarId);
+      if (cc) {
+        const pose = computeCableCarCabinPose(cc, 0, { isPlayerRide: true });
+        this.state.player.x = pose.x;
+        this.state.player.y = pose.y;
+        this.state.player.overworldX = pose.x;
+        this.state.player.overworldY = pose.y;
+        this.state.player.isMoving = false;
+        this.state.energy = clamp(this.state.energy + dt * 1.1, 0, 100);
+        this.computeWalkSpeedMultiplier();
+        this.updateNeighborhoodTracking();
+        this.state.elevationMeters = Math.round(pose.cabinZ * 0.65);
+        const reachedEnd = this.state.ridingCableCarTargetEnd === 'end' && pose.t >= 0.995;
+        const reachedStart = this.state.ridingCableCarTargetEnd === 'start' && pose.t <= 0.005;
+        if (reachedEnd || reachedStart) {
+          this.disembarkCableCar();
+        }
+      }
+    } else if (this.state.ridingFunicularId) {
       const fun = (this.state.funiculars || []).find((f) => f.id === this.state.ridingFunicularId);
       if (fun) {
         const pose = computeFunicularCarPose(fun, this.state.ridingFunicularCarIndex || 0);
