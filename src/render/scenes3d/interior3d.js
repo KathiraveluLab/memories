@@ -854,6 +854,36 @@ class _Mixin {
             const fz = 54 + (fi % 3) * 14 + Math.sin(animTime * 3 + fi) * 3;
             this.drawPoly3D(ctx, cam, [lerpW(fu, fz), lerpW(fu + 0.022, fz + 2), lerpW(fu, fz + 4.5)], fi % 2 === 0 ? '#fb923c' : '#fde047');
           }
+          // Glowing chartreuse-green hanging kelp curtains framing upper tank corners (DSCF0681.JPG)
+          for (const [kStart, kEnd] of [[0.05, 0.16], [0.84, 0.95]]) {
+            for (let ki = 0; ki < 4; ki += 1) {
+              const ku = kStart + ((kEnd - kStart) * ki) / 3;
+              const sway = Math.sin(animTime * 1.9 + ki * 1.1) * 0.012;
+              this.drawLine3D(ctx, cam, lerpW(ku, 136), lerpW(ku + sway, 98 - (ki % 2) * 14), '#bef264', 2.8);
+            }
+          }
+          // Turquoise-lit sandy seabed with dark volcanic reef outcrops & vibrant Indo-Pacific coral reef (DSCF0692, DSCF0719, DSCF0872)
+          this.drawPoly3D(ctx, cam, [lerpW(0.04, 34), lerpW(0.96, 34), lerpW(0.96, 48), lerpW(0.04, 48)], '#2dd4bf');
+          for (const [ru, rw, rh, col] of [
+            [0.14, 0.06, 22, '#22c55e'], // emerald pillar coral
+            [0.24, 0.07, 14, '#eab308'], // golden brain coral
+            [0.34, 0.06, 16, '#f9a8d4'], // soft pink coral fan
+            [0.64, 0.07, 16, '#f9a8d4'],
+            [0.74, 0.06, 24, '#22c55e'],
+            [0.84, 0.07, 14, '#eab308']
+          ]) {
+            this.drawPoly3D(ctx, cam, [lerpW(ru - rw * 0.5, 42), lerpW(ru + rw * 0.5, 42), lerpW(ru + rw * 0.3, 42 + rh), lerpW(ru - rw * 0.3, 42 + rh)], col, '#064e3b', 0.8);
+          }
+          // Spotted tawny Zebra / Nurse Shark gliding low over sandy reef floor (DSCF0719.JPG)
+          const zsU = 0.72 - ((animTime * 0.05) % 0.52);
+          this.drawPoly3D(ctx, cam, [lerpW(zsU - 0.08, 48), lerpW(zsU + 0.08, 49), lerpW(zsU + 0.06, 55), lerpW(zsU - 0.07, 54)], '#b59461', '#78350f', 1.0);
+          this.drawPoly3D(ctx, cam, [lerpW(zsU + 0.04, 52), lerpW(zsU + 0.14, 50), lerpW(zsU + 0.13, 56)], '#a3804e');
+          // Darting pink-and-gold anthias reef fish around the corals (DSCF0872.JPG)
+          for (let ai = 0; ai < 6; ai += 1) {
+            const au = 0.10 + ((ai * 0.14 + animTime * 0.07) % 0.80);
+            const az = 56 + (ai % 2) * 10 + Math.sin(animTime * 3.4 + ai) * 2.5;
+            this.drawPoly3D(ctx, cam, [lerpW(au, az), lerpW(au + 0.022, az + 1.8), lerpW(au, az + 3.6)], ai % 2 === 0 ? '#f472b6' : '#facc15');
+          }
           // Heavy aquarium acrylic mullions
           for (const mu of [0.34, 0.66]) {
             this.drawLine3D(ctx, cam, lerpW(mu, 34), lerpW(mu, 136), '#0f172a', 3.4);
@@ -1490,11 +1520,21 @@ class _Mixin {
           { kind: 'display' }
         );
         if (isAquarium) {
-          // Open Turquoise Touch Pool (Tanque de Toque) with orange starfish & gliding ray!
-          this.drawBox3D(ctx, cam, 68, 210, 130, 316, 24, 29, { front: '#0369a1', side: '#0284c7', top: '#38bdf8', stroke: '#bae6fd', lineWidth: 1.4 });
-          this.drawBox3D(ctx, cam, 86, 232, 98, 244, 29.2, 31, { front: '#f97316', side: '#ea580c', top: '#fb923c' });
-          const ry = 262 + Math.sin(animTime * 2.4) * 24;
-          this.drawBox3D(ctx, cam, 88, ry - 9, 114, ry + 9, 29.2, 31.2, { front: '#1e293b', side: '#334155', top: '#475569' });
+          // Giant Japanese Spider Crab resting on cobalt-blue pebbles inside glowing showcase (DSCF0855.JPG)!
+          this.drawBox3D(ctx, cam, 68, 210, 130, 316, 24, 29, { front: '#1e3a8a', side: '#1d4ed8', top: '#2563eb', stroke: '#bae6fd', lineWidth: 1.4 });
+          // Smooth cobalt-blue pebbles floor accent
+          for (const [px, py, pc] of [[80, 228, '#1e40af'], [114, 242, '#1d4ed8'], [82, 292, '#3b82f6'], [116, 298, '#1e3a8a'], [96, 224, '#3b82f6']]) {
+            this.drawBox3D(ctx, cam, px - 5, py - 5, px + 5, py + 5, 29, 30.8, { front: pc, side: pc, top: pc });
+          }
+          // Crimson-orange spotted carapace
+          const crabX = 99;
+          const crabY = 264 + Math.sin(animTime * 1.1) * 2.5;
+          this.drawBox3D(ctx, cam, crabX - 9, crabY - 9, crabX + 9, crabY + 9, 30.5, 35.5, { front: '#b91c1c', side: '#991b1b', top: '#dc2626', stroke: '#fecaca', lineWidth: 0.9 });
+          // Long spindly crimson-and-white-jointed spider crab legs radiating onto pebbles
+          for (const [lx, ly] of [[-24, -22], [-26, -6], [-26, 8], [-22, 22], [24, -22], [26, -6], [26, 8], [22, 22]]) {
+            this.drawLine3D(ctx, cam, [crabX, crabY, 33], [crabX + lx * 0.55, crabY + ly * 0.55, 36.5], '#dc2626', 2.0);
+            this.drawLine3D(ctx, cam, [crabX + lx * 0.55, crabY + ly * 0.55, 36.5], [crabX + lx, crabY + ly, 29.8], '#f8fafc', 1.6);
+          }
         } else if (isMall) {
           // Boutique Fashion Display Platform with two dressed mannequins!
           this.drawBox3D(ctx, cam, 68, 210, 130, 316, 24, 54, { front: 'rgba(224,242,254,0.45)', side: 'rgba(186,230,253,0.45)', top: '#f8fafc', stroke: '#94a3b8', lineWidth: 1 });

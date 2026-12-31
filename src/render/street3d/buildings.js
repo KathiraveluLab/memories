@@ -2548,14 +2548,34 @@ class _Mixin {
         drawRectBox(x0 + 8, y0 + 16, x0 + 54, y0 + 68, gz + 76, gz + 174, '#e2e8f0', '#94a3b8', '#2563eb', '#1e293b');
         drawRectBox(x1 - 54, y0 + 16, x1 - 8, y0 + 68, gz + 76, gz + 174, '#e2e8f0', '#94a3b8', '#2563eb', '#1e293b');
       } else if (style === 'vasco-da-gama-mall') {
-        // Elaborate Multi-Building Centro Comercial Vasco da Gama (Parque das Nacoes):
-        // Flanking twin Expo 98 pavilions + sweeping blue-glass barrel-vault skylight + cascading water-wall facade!
+        // Elaborate Multi-Building Centro Comercial Vasco da Gama (Parque das Nacoes)
+        // + iconic twin sail-tipped Torres Sao Gabriel & Sao Rafael (DSCF0892.JPG, DSCF0895.JPG)!
         drawRectBox(x0, y0 + 10, x0 + 68, y1, gz, gz + 88, '#f1f5f9', '#cbd5e1', '#0284c7', highlighted ? '#facc15' : '#334155');
         drawRectBox(x1 - 68, y0 + 10, x1, y1, gz, gz + 88, '#f1f5f9', '#cbd5e1', '#0284c7', highlighted ? '#facc15' : '#334155');
         // Central glass galleria atrium with cascading wave-blue skylight vault
         drawRectBox(x0 + 64, y0 + 14, x1 - 64, y1 - 4, gz, gz + 106, '#e0f2fe', '#bae6fd', '#38bdf8', '#0284c7');
         for (const ox of [-30, 0, 30]) {
           this.drawLine3D(ctx, cam, [cx + ox, y0 + 14, gz + 106], [cx + ox, y1 - 4, gz + 124], '#ffffff', 2.8);
+        }
+        // Twin sail-tipped Torres Sao Gabriel & Sao Rafael rising above flanking wings
+        for (const [tx0, tx1, sailDir] of [[x0 + 6, x0 + 58, 1], [x1 - 58, x1 - 6, -1]]) {
+          const ty0 = y0 + 18;
+          const ty1 = y0 + 70;
+          const tMidX = (tx0 + tx1) * 0.5;
+          drawRectBox(tx0, ty0, tx1, ty1, gz + 88, gz + 206, '#d8f3f8', '#7dd3fc', '#f8fafc', '#0284c7');
+          // Crisp horizontal white floor bands across the turquoise-glass facades
+          for (let fz = gz + 104; fz <= gz + 198; fz += 16) {
+            this.drawLine3D(ctx, cam, [tx0, ty1 + 0.5, fz], [tx1, ty1 + 0.5, fz], '#f8fafc', 1.7);
+            this.drawLine3D(ctx, cam, [tx0, ty0 - 0.5, fz], [tx1, ty0 - 0.5, fz], '#e2e8f0', 1.4);
+          }
+          // Vertical dark window mullions
+          for (const mx of [tx0 + 12, tMidX, tx1 - 12]) {
+            this.drawLine3D(ctx, cam, [mx, ty1 + 0.6, gz + 88], [mx, ty1 + 0.6, gz + 206], 'rgba(15, 23, 42, 0.42)', 1.2);
+          }
+          // Swept white caravel-sail roof spire tapering dramatically up to gz + 244
+          const tipX = sailDir > 0 ? tx1 + 6 : tx0 - 6;
+          this.drawPoly3D(ctx, cam, [[tx0, ty1, gz + 206], [tx1, ty1, gz + 206], [tipX, ty1, gz + 244]], '#f8fafc', '#0284c7', 1.4);
+          this.drawPoly3D(ctx, cam, [[tx0, ty0, gz + 206], [tx1, ty0, gz + 206], [tipX, ty0, gz + 244]], '#e2e8f0', '#0284c7', 1.2);
         }
       } else if (style === 'estadio-luz' || style === 'estadio-alvalade') {
         // Iconic Lisbon Football Stadiums: Red-Arched Estadio da Luz (SL Benfica) & Emerald-Gold Estadio Jose Alvalade (Sporting CP)
@@ -2624,9 +2644,20 @@ class _Mixin {
         this.drawPoly3D(ctx, cam, [[x0 - 3, y1 - 3, gz + 4.7], [x1 + 3, y1 - 3, gz + 4.7], [x1 + 3, y1 + 33, gz + 4.7], [x0 - 3, y1 + 33, gz + 4.7]], isEvening ? '#0a1f36' : '#0f2c46', '#94a3b8', 1.1);
         // Tiny yellow waterside AVISO plaque on right rim of basin
         drawRectBox(x1 - 14, y1 + 34, x1 + 2, y1 + 39, gz + 4.5, gz + 12, '#facc15', '#ca8a04', '#fef08a', '#78350f');
-        // Soaring floating blue-glass marine pavilion rising behind the mosaic wall
-        drawRectBox(x0 + 16, y0 + 18, x1 - 16, y1 - 10, gz + 20, gz + 98, '#e0f2fe', '#bae6fd', '#0284c7', highlighted ? '#facc15' : '#0369a1');
-        drawRectBox(x0 + 6, y0 + 12, x1 - 6, y1 - 4, gz + 98, gz + 114, '#f8fafc', '#cbd5e1', '#e2e8f0', '#0284c7');
+        // Soaring floating dark charcoal-slate basalt Oceanario pavilion (DSCF0895.JPG left)
+        drawRectBox(x0 + 16, y0 + 18, x1 - 16, y1 - 10, gz + 20, gz + 98, '#334155', '#1e293b', '#0f172a', highlighted ? '#facc15' : '#0284c7');
+        // Dramatic cantilevered horizontal louvered steel-and-glass roof wing jutting outward
+        drawRectBox(x0 - 10, y0 + 8, x1 + 10, y1 + 10, gz + 98, gz + 108, '#cbd5e1', '#94a3b8', '#e2e8f0', '#334155');
+        for (let lx = x0 - 4; lx <= x1 + 4; lx += 18) {
+          this.drawLine3D(ctx, cam, [lx, y0 + 8, gz + 108.4], [lx, y1 + 10, gz + 108.4], '#475569', 1.2);
+        }
+        // External white steel emergency stair cage clinging to the west flank (DSCF0895.JPG)
+        for (let sz = gz + 26; sz <= gz + 94; sz += 14) {
+          this.drawLine3D(ctx, cam, [x0 + 6, y0 + 24, sz], [x0 + 16, y1 - 14, sz + 7], '#f8fafc', 1.6);
+          this.drawLine3D(ctx, cam, [x0 + 6, y1 - 14, sz + 7], [x0 + 16, y0 + 24, sz + 14], '#cbd5e1', 1.4);
+        }
+        this.drawLine3D(ctx, cam, [x0 + 6, y0 + 24, gz + 20], [x0 + 6, y0 + 24, gz + 100], '#f8fafc', 2.0);
+        this.drawLine3D(ctx, cam, [x0 + 6, y1 - 14, gz + 20], [x0 + 6, y1 - 14, gz + 100], '#f8fafc', 2.0);
         // Taut white roof tension masts & diagonal stay cables anchoring the cantilevered roof eave (IMG00169.jpg)
         for (const [mx, my] of [
           [x0 + 18, y0 + 18], [cx, y0 + 18], [x1 - 18, y0 + 18],

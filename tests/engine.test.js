@@ -2139,11 +2139,11 @@ test('Unified seamless open-world Lisboa: ZERO portals, continuous foot walking,
     assert.equal(isPointInVehicleLane(spot.spawnOutside.x, spot.spawnOutside.y), false, `${spot.id} spawnOutside must stay off vehicle lanes`);
   }
 
-  // 2. All 9 real Carris surface routes (28E, 15E, 24E trams & 737, 736, 728, 746, 706, 744 buses) and all 42 stops sit off vehicle lanes on walkable sidewalks
+  // 2. All 9 real Carris surface routes (28E, 15E, 24E trams & 737, 736, 728, 746, 706, 744 buses) and all 44 stops sit off vehicle lanes on walkable sidewalks
   const expectedRoutes = ['28E', '737', '15E', '24E', '736', '728', '746', '706', '744'];
   assert.deepEqual(TRANSIT_LINES.map((l) => l.routeNumber), expectedRoutes);
   const allStops = getAllTransitStops();
-  assert.equal(allStops.length, 42);
+  assert.equal(allStops.length, 44);
   for (const stop of allStops) {
     assert.equal(isOverworldPositionValid(stop.platformX, stop.platformY), true, `Stop ${stop.stopId} sidewalk platform must be walkable`);
     assert.equal(isPointInVehicleLane(stop.platformX, stop.platformY), false, `Stop ${stop.stopId} sidewalk platform must stay off vehicle lanes`);
@@ -3429,11 +3429,11 @@ test('Castelo hilltop climb above Martim Moniz & zero-collision multi-vehicle + 
   passState.player.y = 544;
   const bus728 = passState.vehicles.find((v) => v.id === 'bus-728');
   const bus737 = passState.vehicles.find((v) => v.id === 'bus-737-758');
-  // bus-728 heading east (y = 932 + 13.5 = 945.5) toward waypoint 2 (1460, 932)
+  // bus-728 heading east (y = 932 + 13.5 = 945.5) toward waypoint 3 (1460, 932)
   bus728.x = 1100;
   bus728.y = 945.5;
   bus728.heading = 0;
-  bus728.waypointIndex = 1;
+  bus728.waypointIndex = 2;
   bus728.direction = 1;
   bus728.dwellRemaining = 0;
   // bus-737-758 heading west (y = 932 - 13.5 = 918.5) toward waypoint 7 (950, 932)
@@ -3863,6 +3863,15 @@ test('Expanded Belem district: Museu de Marinha, Mosteiro dos Jeronimos, Sala Th
     renderer.render(state, null, 1.5);
     engine.exitVenue();
   }
+
+  // Render upgraded Parque das Nacoes (Torres Sao Gabriel & Sao Rafael, ochre shade sails, Oceanario coral reef & spider crab)
+  engine.setPlayerPosition(3760, 740);
+  state.cameraYaw = -Math.PI * 0.5;
+  state.viewMode = 'street3d';
+  renderer.render(state, null, 1.5);
+  assert.equal(engine.enterVenue('site-oceanario-de-lisboa').ok, true);
+  renderer.render(state, null, 1.5);
+  engine.exitVenue();
 });
 
 test('compliance check: no emojis, no license mentions, and no prohibited internal naming', () => {

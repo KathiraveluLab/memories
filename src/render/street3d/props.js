@@ -813,19 +813,23 @@ class _Mixin {
         ctx.fillStyle = isEvening ? '#1e293b' : '#bae6fd';
         ctx.fillRect(cabP.x - bw * 0.36, cabP.y - bh * 0.28, bw * 0.72, bh * 0.36);
       } else {
-        // Blue-and-white Telecabine Lisboa glass gondola
+        // Sleek silver-white Telecabine Lisboa glass gondola (DSCF0889.JPG)
         drawRoundedRect(ctx, cabP.x - bw * 0.5, cabP.y - bh * 0.5, bw, bh, 5 * sc);
-        ctx.fillStyle = isEvening ? '#0ea5e9' : '#0284c7';
+        ctx.fillStyle = isEvening ? '#cbd5e1' : '#f8fafc';
         ctx.fill();
-        ctx.strokeStyle = '#f8fafc';
-        ctx.lineWidth = Math.max(1.1, 1.7 * sc);
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = Math.max(1.1, 1.5 * sc);
         ctx.stroke();
-        drawRoundedRect(ctx, cabP.x - bw * 0.38, cabP.y - bh * 0.28, bw * 0.76, bh * 0.48, 2 * sc);
-        ctx.fillStyle = isEvening ? '#fef08a' : '#bae6fd';
+        // Wide dark-tinted panoramic glass cabin band
+        drawRoundedRect(ctx, cabP.x - bw * 0.44, cabP.y - bh * 0.24, bw * 0.88, bh * 0.48, 2 * sc);
+        ctx.fillStyle = isEvening ? '#fde047' : '#1e293b';
         ctx.fill();
-        // Warm wood bench accent inside cabin
-        ctx.fillStyle = '#d97706';
-        ctx.fillRect(cabP.x - bw * 0.3, cabP.y + bh * 0.14, bw * 0.6, Math.max(1.5, 2.2 * sc));
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = Math.max(0.8, 1.0 * sc);
+        ctx.stroke();
+        // Crisp horizontal silver roof trim line
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(cabP.x - bw * 0.4, cabP.y + bh * 0.28, bw * 0.8, Math.max(1.4, 2.2 * sc));
       }
       ctx.restore();
 
@@ -2499,23 +2503,40 @@ class _Mixin {
     }
 
     if (struct.type === 'shade-canopy') {
-      // Iconic Expo '98 white tensile sail pergola along Passeio dos Herois do Mar
+      // Iconic Expo '98 curved golden-ochre / terracotta tensile fabric shade sails (DSCF0662.JPG)
+      // suspended from white branching steel masts + blue-and-yellow striped concrete benches below!
       const x0 = struct.x;
       const y0 = struct.y;
       const x1 = struct.x + (struct.w || 68);
       const y1 = struct.y + (struct.h || 22);
-      const h = 42;
-      const postCol = isEvening ? '#64748b' : '#cbd5e1';
+      const xm = (x0 + x1) * 0.5;
+      const ym = (y0 + y1) * 0.5;
+      const h = 44;
+      const postCol = isEvening ? '#cbd5e1' : '#f8fafc';
       for (const [px, py] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) {
-        this.drawLine3D(ctx, cam, [px, py, gz], [px, py, gz + h], postCol, 2.5);
+        this.drawLine3D(ctx, cam, [px, py, gz], [px, py, gz + h], postCol, 2.8);
       }
-      this.drawPoly3D(
-        ctx, cam,
-        [[x0 - 3, y0 - 2, gz + h], [x1 + 3, y0 - 2, gz + h], [x1 + 3, y1 + 2, gz + h + 5], [x0 - 3, y1 + 2, gz + h + 5]],
-        isEvening ? 'rgba(226, 232, 240, 0.85)' : 'rgba(255, 255, 255, 0.94)',
-        '#94a3b8',
-        1.2
-      );
+      // Sculpted hyperbolic-paraboloid terracotta/ochre tensile fabric sail
+      this.drawPoly3D(ctx, cam, [[x0 - 4, y0 - 4, gz + h], [xm, ym, gz + h + 11], [x1 + 4, y0 - 4, gz + h]], isEvening ? '#a16232' : '#c8803c', '#f8fafc', 1.1);
+      this.drawPoly3D(ctx, cam, [[x0 - 4, y1 + 4, gz + h], [xm, ym, gz + h + 11], [x1 + 4, y1 + 4, gz + h]], isEvening ? '#b06d38' : '#d99552', '#f8fafc', 1.1);
+      this.drawPoly3D(ctx, cam, [[x0 - 4, y0 - 4, gz + h], [xm, ym, gz + h + 11], [x0 - 4, y1 + 4, gz + h]], isEvening ? '#8f552a' : '#ba7434', '#f8fafc', 1.0);
+      this.drawPoly3D(ctx, cam, [[x1 + 4, y0 - 4, gz + h], [xm, ym, gz + h + 11], [x1 + 4, y1 + 4, gz + h]], isEvening ? '#8f552a' : '#ba7434', '#f8fafc', 1.0);
+      // Dark internal tension fabric rib lines radiating from center peak
+      for (const [px, py] of [[x0 - 4, y0 - 4], [x1 + 4, y0 - 4], [x1 + 4, y1 + 4], [x0 - 4, y1 + 4]]) {
+        this.drawLine3D(ctx, cam, [xm, ym, gz + h + 11.2], [px, py, gz + h + 0.3], 'rgba(120, 53, 15, 0.55)', 1.2);
+      }
+      // Signature blue-and-yellow striped Expo '98 bench sitting cleanly beneath the sail
+      const bx0 = xm - 14;
+      const bx1 = xm + 14;
+      const bz = gz + 0.5;
+      for (let si = 0; si < 6; si += 1) {
+        const sx0 = bx0 + ((bx1 - bx0) * si) / 6;
+        const sx1 = bx0 + ((bx1 - bx0) * (si + 1)) / 6;
+        const col = si % 2 === 0 ? '#1d4ed8' : '#facc15';
+        this.drawPoly3D(ctx, cam, [[sx0, ym - 4, bz], [sx1, ym - 4, bz], [sx1, ym - 4, bz + 9], [sx0, ym - 4, bz + 9]], col);
+        this.drawPoly3D(ctx, cam, [[sx0, ym + 4, bz], [sx1, ym + 4, bz], [sx1, ym + 4, bz + 9], [sx0, ym + 4, bz + 9]], col);
+      }
+      this.drawPoly3D(ctx, cam, [[bx0, ym - 4, bz + 9], [bx1, ym - 4, bz + 9], [bx1, ym + 4, bz + 9], [bx0, ym + 4, bz + 9]], '#f8fafc', '#1e3a8a', 0.9);
     }
   }
 

@@ -1348,6 +1348,38 @@ class _Mixin {
         this.drawPoly3D(ctx, cam, [[pierX0 - 12, by, bz0], [pierX0 - 2, by, bz0], [pierX0 - 2, by, topZ0], [pierX0 - 12, by, topZ0]], isEvening ? '#475569' : '#b8c3d0', '#475569', 0.9);
         this.drawLine3D(ctx, cam, [pierX1 - 1, by, bz0], [pierX1 - 1, by, bz0 + 22], '#f8fafc', 2.0);
       }
+      // Sculpted white concrete back-to-back benches with blue-yellow & blue-white vertical stripes + terracotta-cream planters along southern promenade (DSCF0892, DSCF0895)
+      for (const [idx, bx] of [3520, 3660, 3820].entries()) {
+        const by = 855;
+        const bz = getTerrainElevation(bx, by) + 0.4;
+        const stripeAlt = idx % 2 === 0 ? '#facc15' : '#f8fafc';
+        for (let si = 0; si < 6; si += 1) {
+          const sx0 = bx - 15 + si * 5;
+          const sCol = si % 2 === 0 ? '#1d4ed8' : stripeAlt;
+          this.drawPoly3D(ctx, cam, [[sx0, by + 5, bz], [sx0 + 5, by + 5, bz], [sx0 + 5, by + 5, bz + 9], [sx0, by + 5, bz + 9]], shadeColor(sCol, 1.0, isEvening));
+          this.drawPoly3D(ctx, cam, [[sx0, by - 5, bz], [sx0 + 5, by - 5, bz], [sx0 + 5, by - 5, bz + 9], [sx0, by - 5, bz + 9]], shadeColor(sCol, 0.9, isEvening));
+        }
+        this.drawPoly3D(ctx, cam, [[bx - 15, by - 5, bz + 9], [bx + 15, by - 5, bz + 9], [bx + 15, by + 5, bz + 9], [bx - 15, by + 5, bz + 9]], '#f8fafc', '#1e3a8a', 0.8);
+        // Paired terracotta-and-cream striped square shrub planter
+        const px = bx + 26;
+        for (let pi = 0; pi < 4; pi += 1) {
+          const pxs = px - 8 + pi * 4;
+          const pCol = pi % 2 === 0 ? '#c2410c' : '#f5efe2';
+          this.drawPoly3D(ctx, cam, [[pxs, by + 6, bz], [pxs + 4, by + 6, bz], [pxs + 4, by + 6, bz + 10], [pxs, by + 6, bz + 10]], pCol);
+          this.drawPoly3D(ctx, cam, [[pxs, by - 6, bz], [pxs + 4, by - 6, bz], [pxs + 4, by - 6, bz + 10], [pxs, by - 6, bz + 10]], pCol);
+        }
+        this.drawPoly3D(ctx, cam, [[px - 7, by - 5, bz + 10], [px + 7, by - 5, bz + 10], [px + 7, by + 5, bz + 10], [px - 7, by + 5, bz + 10]], '#15803d', '#14532d', 0.8);
+      }
+
+      // Compact turquoise-and-white waterfront kiosk beside Passeio das Tagides (DSCF0889, DSCF0892)
+      const kx = EAST_TAGUS_SHORE_X - 58;
+      const ky = 140;
+      const kz = getTerrainElevation(kx, ky) + 0.4;
+      this.drawPoly3D(ctx, cam, [[kx - 14, ky + 14, kz], [kx + 14, ky + 14, kz], [kx + 14, ky + 14, kz + 26], [kx - 14, ky + 14, kz + 26]], '#0891b2', '#f8fafc', 1.1);
+      this.drawPoly3D(ctx, cam, [[kx - 14, ky - 14, kz], [kx + 14, ky - 14, kz], [kx + 14, ky - 14, kz + 26], [kx - 14, ky - 14, kz + 26]], '#0e7490', '#f8fafc', 1.1);
+      this.drawPoly3D(ctx, cam, [[kx - 14, ky - 14, kz], [kx - 14, ky + 14, kz], [kx - 14, ky + 14, kz + 26], [kx - 14, ky - 14, kz + 26]], '#06b6d4', '#f8fafc', 1.1);
+      this.drawPoly3D(ctx, cam, [[kx - 18, ky - 18, kz + 26], [kx + 18, ky - 18, kz + 26], [kx + 18, ky + 18, kz + 26], [kx - 18, ky + 18, kz + 26]], '#f8fafc', '#0891b2', 1.3);
+
       // Telecabine Lisboa (pylons, twin cables & boardable gondolas) is now rendered live from state.cableCars via drawCableCarLine3D!
       // Perched white-and-grey Lisbon seagulls (gaivotas) atop the Passeio das Tagides white guardrail (IMG00176, IMG00182)
       for (let gy = -480; gy <= 860; gy += 140) {
