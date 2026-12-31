@@ -170,13 +170,33 @@ class _Mixin {
       if (py >= 242 && Math.abs(px - 380) <= METRO_PLATFORM_ZONES.boardingHalfWidth) {
         const directOptions = getDirectStationsOnLine(m.stationId, curLineId);
         const nextDest = directOptions[0]?.station || null;
+        const lineName = curLine ? curLine.name : 'Metro';
         const fareLabel = m.ticketPaid ? 'Transfer Included (0.00 EUR)' : `${METRO_LINE.fareEur.toFixed(2)} EUR`;
+        const pendingDest = m.pendingRide ? getMetroStationById(m.pendingRide.toStationId)?.name : null;
+        let label;
+        let sublabel;
+        if (pendingDest) {
+          label =
+            m.trainState === 'arriving'
+              ? `Train Arriving -> Boarding for ${pendingDest}`
+              : `Waiting on Platform -> ${pendingDest} (${Math.ceil(m.trainWaitRemaining || 1)}s)`;
+          sublabel = 'Stand behind the yellow tactile line — you will step aboard automatically when the red doors open';
+        } else if (m.trainState === 'boarding') {
+          label = `Board ${lineName} (Doors Open) -> ${nextDest ? nextDest.name : 'Next Station'} (${fareLabel})`;
+          sublabel = `Press [E] to board direct on ${lineName}, or choose a station in the Metro panel`;
+        } else if (m.trainState === 'arriving') {
+          label = `${lineName} Train Arriving — Wait to Board -> ${nextDest ? nextDest.name : 'Next Station'}`;
+          sublabel = 'Press [E] to queue boarding as the train decelerates into the platform';
+        } else {
+          label = `Wait for ${lineName} Train (${Math.ceil(m.trainWaitRemaining || 3)}s) — Queue Boarding [E]`;
+          sublabel = 'Press [E] to queue for the next train arriving from the tunnel, or pick a station in the Metro panel';
+        }
         return {
           type: 'metro-board',
           destId: nextDest?.id || null,
           lineId: curLineId,
-          label: `Board ${curLine ? curLine.name : 'Metro'} -> ${nextDest ? nextDest.name : 'Next Station'} (${fareLabel})`,
-          sublabel: `Press [E] to board direct on ${curLine ? curLine.name : 'this line'}, or choose a station in the Metro panel`
+          label,
+          sublabel
         };
       }
       return null;
@@ -649,7 +669,7 @@ class _Mixin {
       return this.transferMetroLine(nearby.targetLineId);
     }
     if (nearby.type === 'metro-board' && nearby.destId) {
-      return this.rideMetro(this.state.metro.stationId, nearby.destId);
+      return this.rideMetro(this.state.metro.stationId, nearby.destId, { waitForTrain: true });
     }
     if (nearby.type === 'metro-transition') {
       if (this.state.mode === 'metro' && this.state.metro.phase === 'riding') {

@@ -165,6 +165,7 @@ let prevAudioRidingId = null;
 let lastAnnouncementId = 0;
 let lastFerryHornId = 0;
 let lastMetroDoorChimeId = 0;
+let lastMetroArrivalSeq = 0;
 let lastMiradouroEncoreId = 0;
 let lastSharedToastId = 0;
 let lastCathedralChimeId = 0;
@@ -1100,6 +1101,23 @@ function renderActiveContextPanel(state) {
     const destStationObj = ALL_METRO_STATIONS.find((s) => s.id === state.metro.toStationId);
     const activeRouteSummary = state.metro?.route?.summary || (activeLine ? activeLine.name : metroStation.lines.join(' & '));
 
+    const tState = state.metro?.trainState || 'waiting';
+    const waitSec = Math.ceil(state.metro?.trainWaitRemaining || 1);
+    const pendingDest = state.metro?.pendingRide
+      ? ALL_METRO_STATIONS.find((s) => s.id === state.metro.pendingRide.toStationId)?.name
+      : null;
+    const platformTrainStatus = pendingDest
+      ? tState === 'arriving'
+        ? `Train arriving now for ${escapeHtml(pendingDest)} — stand behind the yellow line, boarding automatically!`
+        : `Waiting on platform for ${escapeHtml(activeLine?.name || 'Metro')} toward ${escapeHtml(pendingDest)} (~${waitSec}s until arrival)...`
+      : tState === 'arriving'
+        ? `${escapeHtml(activeLine?.name || 'Metro')} train arriving out of the tunnel — stand behind the yellow line!`
+        : tState === 'boarding'
+          ? `Red sliding doors open on ${escapeHtml(activeLine?.name || 'Metro')} — click a destination or press [E] to step aboard now!`
+          : tState === 'departing'
+            ? `Train departing into tunnel — next ${escapeHtml(activeLine?.name || 'Metro')} train arriving shortly...`
+            : `Waiting on platform — next ${escapeHtml(activeLine?.name || 'Metro')} train arriving in ~${waitSec}s. Pick a destination to queue boarding!`;
+
     const phaseNote =
       state.metro.phase === 'descending'
         ? `Riding escalators down to the ${escapeHtml(activeLine?.name || 'underground')} platform...`
@@ -1109,7 +1127,7 @@ function renderActiveContextPanel(state) {
             ? `Walking through the Correspondencia underground passage to the ${escapeHtml(transferTargetLine?.name || 'connecting')} platform (Free transfer)...`
             : state.metro.phase === 'riding'
               ? `Traveling underground (${escapeHtml(activeRouteSummary)}) toward ${escapeHtml(destStationObj?.name || 'destination')}...`
-              : metroStation.note;
+              : platformTrainStatus;
 
     const ticketPaid = Boolean(state.metro?.ticketPaid);
     const nextRideFare = ticketPaid ? 0 : METRO_LINE.fareEur;
@@ -2380,11 +2398,22 @@ function refreshUi(force = false) {
       dom.sceneTitle.textContent = `Ascending from ${metroStation ? metroStation.name : 'Metro'}`;
       dom.sceneSubtitle.textContent = 'Taking the escalators up to the sunlit Lisboa street sidewalk.';
     } else {
+      const tState = state.metro.trainState || 'waiting';
+      const waitSec = Math.ceil(state.metro.trainWaitRemaining || 1);
+      const liveHint = state.metro.pendingRide
+        ? (tState === 'arriving' ? 'Train arriving — boarding automatically!' : `Queued — next train in ~${waitSec}s.`)
+        : tState === 'arriving'
+          ? 'Train arriving — stand behind the yellow line!'
+          : tState === 'boarding'
+            ? 'Doors open — step aboard now!'
+            : tState === 'departing'
+              ? 'Train departing into the tunnel...'
+              : `Next train in ~${waitSec}s — select destination to queue.`;
       dom.sceneTitle.textContent = `${metroStation ? metroStation.name : 'Metro Station'} - ${activeLines} Platform`;
       dom.sceneSubtitle.textContent =
         metroStation && getStationLineIds(metroStation).length > 1
-          ? `Board direct ${activeLines} trains, use the East Correspondencia corridor to switch lines (Free), or take the escalator out (Esc).`
-          : `Board direct ${activeLines} trains to stations on this line (or transfer hubs), or take the escalator out (Esc).`;
+          ? `${liveHint} East Correspondencia corridor switches lines (Free).`
+          : `${liveHint} Board direct ${activeLines} trains or take escalator out (Esc).`;
     }
   } else if (venue) {
     dom.sceneTitle.textContent = `Inside ${venue.name} (${venue.memory.neighborhood})`;
@@ -3236,7 +3265,8 @@ dom.activeContextPanel.addEventListener('click', (event) => {
   const rideMetroBtn = event.target.closest('[data-ride-metro]');
   if (rideMetroBtn) {
     const originId = engine.getState().activeMetroStationId;
-    const res = engine.rideMetro(originId, rideMetroBtn.dataset.rideMetro);
+    const onPlatform = engine.getState().mode === 'metro' && engine.getState().metro.phase === 'platform';
+    const res = engine.rideMetro(originId, rideMetroBtn.dataset.rideMetro, { waitForTrain: onPlatform });
     if (!res.ok && res.error) setStatusBanner(res.error, true);
     refreshUi(true);
     return;
@@ -3380,8 +3410,9 @@ dom.guideList.addEventListener('click', (event) => {
       return;
     }
 
-    // Attempt truthful direct ride on current line; if transfer is needed, guide or perform Leg 1 / platform switch!
-    const res = engine.rideMetro(originId, targetStationId);
+    // Attempt truthful direct ride on current line; wait for approaching train when standing on platform!
+    const onPlatform = afterSt.mode === 'metro' && afterSt.metro.phase === 'platform';
+    const res = engine.rideMetro(originId, targetStationId, { waitForTrain: onPlatform });
     if (!res.ok) {
       if (res.platformTransferRequired && res.targetLineId) {
         const trRes = engine.transferMetroLine(res.targetLineId);
@@ -3644,6 +3675,11 @@ function frame(now) {
     soundEngine.playEffect('door');
   }
   if (state.mode === 'metro' && prevAudioMode !== 'metro') {
+    soundEngine.playEffect('metro-chime');
+    lastMetroArrivalSeq = state.metro?.arrivalEventSeq || 0;
+  }
+  if (state.mode === 'metro' && (state.metro?.arrivalEventSeq || 0) !== lastMetroArrivalSeq) {
+    lastMetroArrivalSeq = state.metro?.arrivalEventSeq || 0;
     soundEngine.playEffect('metro-chime');
   }
   if (state.ferryHornSignal && state.ferryHornSignal.id !== lastFerryHornId) {

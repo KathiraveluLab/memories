@@ -225,7 +225,7 @@ export const TRANSIT_LINES = [
       en: 'Bus 706 connects Cais do Sodre to Rato and Alameda.'
     },
     waypoints: [
-      { x: -560, y: 932, stopId: 'stop-bus706-cais', stopName: 'Cais do Sodre / Santos (706)', platformX: -486, platformY: 878 },
+      { x: -560, y: 850, stopId: 'stop-bus706-cais', stopName: 'Cais do Sodre / Santos (706)', platformX: -486, platformY: 878 },
       { x: -560, y: -384, stopId: 'stop-bus706-rato', stopName: 'Metro Rato / Sao Bento (706)', platformX: -486, platformY: -454 },
       { x: 720, y: -384, stopId: 'stop-bus706-rossio', stopName: 'Rossio Oeste / Avenida (706)', platformY: -454 },
       { x: 1910, y: -384, stopId: 'stop-bus706-alameda', stopName: 'Metro Alameda / Fonte Luminosa (706)', platformY: -454 },

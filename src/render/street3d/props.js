@@ -49,7 +49,7 @@ class _Mixin {
     // front/rear cowcatchers (salva-vidas), canary yellow + creamy white upper band, 6 narrow wooden-mullioned
     // sash windows, single central round brass headlamp, red-and-white Carris crest, and dual pantograph + rear trolley pole.
     const halfL = 30;
-    const halfW = 11.5;
+    const halfW = 9.0;
     const baseZ = 5.5;
     const beltZ = 22.5;
     const topZ = 45.5;
@@ -290,8 +290,8 @@ class _Mixin {
     // dot-matrix fade band & white/blue interlocking carris ring logo, continuous edge-to-edge flush dark
     // tinted panoramic windows, white aerodynamic rooftop AC/CNG hump pod (NO pantograph/pole),
     // full-width windshield, amber LED destination board, twin white-LED headlights & protruding wing mirrors.
-    const halfL = 42;
-    const halfW = 14.5;
+    const halfL = 40;
+    const halfW = 10.5;
     const baseZ = 2.6;
     const skirtZ = 8.4;
     const beltZ = 18.6;

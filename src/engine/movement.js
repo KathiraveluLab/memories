@@ -57,7 +57,7 @@ import {
   getNeighborhoodForX
 } from '../data.js';
 import {
-  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, getLanePoint, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, shouldYieldToOtherVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, nudgeToValidInteriorPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
+  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, getLanePoint, getWaypointLaneTarget, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, vehiclesOverlapOBB, shouldYieldToOtherVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, nudgeToValidInteriorPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
 } from './constants.js';
 
 class _Mixin {
@@ -279,14 +279,15 @@ class _Mixin {
         return true;
       }
     }
-    // Never run over or collide with ambient Lisbon pedestrians or joggers
+    // Never run over or collide with ambient Lisbon pedestrians or joggers walking on the road
+    // (Sidewalk pedestrians outside vehicle lanes never freeze traffic!)
     for (const npc of this.state.npcs) {
-      if (blocksPerson(npc.x, npc.y, PLAYER_RADIUS)) {
+      if (isPointInVehicleLane(npc.x, npc.y) && blocksPerson(npc.x, npc.y, PLAYER_RADIUS)) {
         return true;
       }
     }
     for (const jog of this.state.joggers || []) {
-      if (blocksPerson(jog.x, jog.y, PLAYER_RADIUS)) {
+      if (isPointInVehicleLane(jog.x, jog.y) && blocksPerson(jog.x, jog.y, PLAYER_RADIUS)) {
         return true;
       }
     }
@@ -367,12 +368,48 @@ class _Mixin {
       const targetStep = getNextWaypointIndex(line, vehicle.waypointIndex, vehicle.direction);
       const targetWp = line.waypoints[targetStep.nextIndex];
       const segHeading = Math.atan2(targetWp.y - prevWp.y, targetWp.x - prevWp.x);
-      const laneTarget = getLanePoint(targetWp, segHeading, line);
+      // At pingpong termini, align cleanly onto the outgoing right-hand lane instead of drifting diagonally into oncoming traffic
+      vehicle.waitingForUturn = false;
+      if (Math.cos(segHeading - (vehicle.heading || 0)) < -0.5) {
+        const startLane = getLanePoint(prevWp, segHeading, line);
+        const startCand = { ...vehicle, x: startLane.x, y: startLane.y, heading: segHeading };
+        const blocked = this.state.vehicles.some(
+          (o) => o.id !== vehicle.id && vehiclesOverlapOBB(startCand, o, 4)
+        );
+        if (blocked) {
+          vehicle.waitingForUturn = true;
+          vehicle.yielding = true;
+          continue;
+        }
+        vehicle.x = startLane.x;
+        vehicle.y = startLane.y;
+        vehicle.heading = segHeading;
+      }
+      const laneTarget = getWaypointLaneTarget(line, vehicle.waypointIndex, targetStep.nextIndex, targetStep.nextDirection);
       const dx = laneTarget.x - vehicle.x;
       const dy = laneTarget.y - vehicle.y;
       const dist = Math.hypot(dx, dy);
       const nextHeading = dist > 0.001 ? Math.atan2(dy, dx) : vehicle.heading;
+      vehicle.intentHeading = nextHeading;
       const stepDist = line.speedPxPerSec * dt;
+
+      // Intersection box courtesy guard: if approaching a 90-degree corner waypoint, hold outside the box
+      // while another vehicle is already inside or rounding the same corner (prevents mutual rear-swing locks!)
+      const afterCornerStep = getNextWaypointIndex(line, targetStep.nextIndex, targetStep.nextDirection);
+      const afterCornerWp = line.waypoints[afterCornerStep.nextIndex];
+      const outHeading = afterCornerWp ? Math.atan2(afterCornerWp.y - targetWp.y, afterCornerWp.x - targetWp.x) : segHeading;
+      const isCornerAhead = Math.abs(Math.cos(segHeading - outHeading)) < 0.3;
+      if (isCornerAhead && dist > 36 && dist < 110) {
+        const cornerOccupied = this.state.vehicles.some((o) => {
+          if (o.id === vehicle.id) return false;
+          const od = Math.hypot(o.x - laneTarget.x, o.y - laneTarget.y);
+          return od < 56 || (od < 105 && String(o.id) < String(vehicle.id) && !o.yielding);
+        });
+        if (cornerOccupied) {
+          vehicle.yielding = true;
+          continue;
+        }
+      }
 
       // Safety brake: yield cleanly whenever any passenger, pedestrian, funicular, or other vehicle conflicts
       if (this.shouldVehicleYield(vehicle, nextHeading, stepDist)) {
@@ -1250,7 +1287,7 @@ class _Mixin {
       const direct = getDirectStationsOnLine(origin, lineId);
       const dest = direct[0]?.station || null;
       if (origin && dest) {
-        this.rideMetro(origin, dest.id);
+        this.rideMetro(origin, dest.id, { waitForTrain: true });
       }
     } else if (action.type === 'openFerry') {
       this.openFerryTerminal();

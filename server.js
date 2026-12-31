@@ -21,6 +21,7 @@ import {
   getMonthInfo
 } from './src/data.js';
 import {
+  isPointInVehicleLane,
   isPointOnSidewalk,
   randomizePedestrianPlacement,
   createInitialNpcs,
@@ -28,6 +29,7 @@ import {
 } from './src/engine.js';
 import {
   getLanePoint,
+  getWaypointLaneTarget,
   pointIntersectsVehicle,
   isPedestrianAheadOfVehicle,
   vehiclesOverlapOBB,
@@ -487,7 +489,9 @@ export function createMultiplayerServer({
       if (blocksPerson(p.x, p.y, 13)) return true;
     }
     for (const npc of sharedNpcs) {
-      if (blocksPerson(npc.x, npc.y, 13)) return true;
+      if (isPointInVehicleLane(npc.x, npc.y) && blocksPerson(npc.x, npc.y, 13)) {
+        return true;
+      }
     }
     for (const other of transitVehicles) {
       if (other.id === vehicle.id) continue;
@@ -514,12 +518,45 @@ export function createMultiplayerServer({
       const step = getNextWaypointStep(line, vehicle.waypointIndex, vehicle.direction);
       const targetWp = line.waypoints[step.nextIndex];
       const segHeading = Math.atan2(targetWp.y - prevWp.y, targetWp.x - prevWp.x);
-      const laneTarget = getLanePoint(targetWp, segHeading, line);
+      vehicle.waitingForUturn = false;
+      if (Math.cos(segHeading - (vehicle.heading || 0)) < -0.5) {
+        const startLane = getLanePoint(prevWp, segHeading, line);
+        const startCand = { ...vehicle, x: startLane.x, y: startLane.y, heading: segHeading };
+        const blocked = transitVehicles.some(
+          (o) => o.id !== vehicle.id && vehiclesOverlapOBB(startCand, o, 4)
+        );
+        if (blocked) {
+          vehicle.waitingForUturn = true;
+          vehicle.yielding = true;
+          continue;
+        }
+        vehicle.x = startLane.x;
+        vehicle.y = startLane.y;
+        vehicle.heading = segHeading;
+      }
+      const laneTarget = getWaypointLaneTarget(line, vehicle.waypointIndex, step.nextIndex, step.nextDirection);
       const dx = laneTarget.x - vehicle.x;
       const dy = laneTarget.y - vehicle.y;
       const dist = Math.hypot(dx, dy);
       const nextHeading = dist > 0.001 ? Math.atan2(dy, dx) : vehicle.heading;
+      vehicle.intentHeading = nextHeading;
       const moveDist = line.speedPxPerSec * dt;
+
+      const afterCornerStep = getNextWaypointStep(line, step.nextIndex, step.nextDirection);
+      const afterCornerWp = line.waypoints[afterCornerStep.nextIndex];
+      const outHeading = afterCornerWp ? Math.atan2(afterCornerWp.y - targetWp.y, afterCornerWp.x - targetWp.x) : segHeading;
+      const isCornerAhead = Math.abs(Math.cos(segHeading - outHeading)) < 0.3;
+      if (isCornerAhead && dist > 36 && dist < 110) {
+        const cornerOccupied = transitVehicles.some((o) => {
+          if (o.id === vehicle.id) return false;
+          const od = Math.hypot(o.x - laneTarget.x, o.y - laneTarget.y);
+          return od < 56 || (od < 105 && String(o.id) < String(vehicle.id) && !o.yielding);
+        });
+        if (cornerOccupied) {
+          vehicle.yielding = true;
+          continue;
+        }
+      }
       if (shouldServerVehicleYield(vehicle, nextHeading, moveDist)) {
         vehicle.yielding = true;
         continue;

@@ -1179,43 +1179,100 @@ class _Mixin {
       }
     }
 
-    // 3D Silver-and-Crimson Metropolitano de Lisboa ML99 Train parked cleanly at the platform!
-    const tx = m.trainX || 380;
-    this.drawBox3D(
-      ctx,
-      cam,
-      tx - 175,
-      302,
-      tx + 175,
-      376,
-      -12,
-      46,
-      { front: '#cbd5e1', back: '#e2e8f0', side: '#94a3b8', top: '#64748b', stroke: '#1e293b', lineWidth: 1.4 },
-      { kind: 'metro-board' }
-    );
-    // Active Line lower skirt, Crimson Lisbon Metro belt & illuminated open passenger doors along the train side facing platform (y = 302)
-    const doorColor = state.metroDoorChime ? '#fb923c' : '#fef08a';
-    this.drawPoly3D(ctx, cam, [[tx + 175, 301.6, -10], [tx - 175, 301.6, -10], [tx - 175, 301.6, 4], [tx + 175, 301.6, 4]], primaryLineColor);
-    this.drawPoly3D(ctx, cam, [[tx + 175, 301.5, 4], [tx - 175, 301.5, 4], [tx - 175, 301.5, 16], [tx + 175, 301.5, 16]], '#c81e32');
-    for (let dx = -140; dx <= 120; dx += 52) {
-      this.drawPoly3D(ctx, cam, [[tx + dx + 34, 301, 18], [tx + dx, 301, 18], [tx + dx, 301, 38], [tx + dx + 34, 301, 38]], doorColor, '#1e293b', 1.2);
-      // Yellow vertical passenger grab pole inside open doorway
-      this.drawLine3D(ctx, cam, [tx + dx + 17, 301.2, 18], [tx + dx + 17, 301.2, 38], '#eab308', 2);
+    // Approaching Train Twin Headlight Bloom in Dark Tunnel Portal (waiting <= 2.2s or arriving!)
+    const tState = m.trainState || 'waiting';
+    const tDir = m.direction < 0 ? -1 : 1;
+    const waitRem = m.trainWaitRemaining ?? 4.0;
+    const enterPortalX = tDir > 0 ? 52 : 708;
+    const exitPortalX = tDir > 0 ? 708 : 52;
+    if ((tState === 'waiting' && waitRem <= 2.2) || (tState === 'arriving' && (m.trainStateProgress || 0) < 0.45)) {
+      const intensity = tState === 'waiting' ? clamp(1 - waitRem / 2.2, 0.2, 0.9) : 0.95;
+      const glowPt = this.projectWorldPt(cam, enterPortalX + tDir * 4, 336, 12);
+      if (glowPt && glowPt.cz > 16 && typeof ctx.createRadialGradient === 'function') {
+        const gr = clamp((54 * this.focal) / glowPt.cz, 24, 118) * (0.65 + intensity * 0.65);
+        const hg = ctx.createRadialGradient(glowPt.x, glowPt.y, 2, glowPt.x, glowPt.y, gr);
+        hg.addColorStop(0, `rgba(255, 250, 220, ${0.85 * intensity})`);
+        hg.addColorStop(0.4, `rgba(254, 240, 138, ${0.42 * intensity})`);
+        hg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.arc(glowPt.x, glowPt.y, gr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle headlight reflection along wet steel rails
+      this.drawLine3D(ctx, cam, [enterPortalX, 322, -14], [enterPortalX + tDir * 220 * intensity, 322, -14], `rgba(254, 240, 138, ${0.45 * intensity})`, 3.2);
+      this.drawLine3D(ctx, cam, [enterPortalX, 356, -14], [enterPortalX + tDir * 220 * intensity, 356, -14], `rgba(254, 240, 138, ${0.45 * intensity})`, 3.2);
+    } else if (tState === 'departing' && (m.trainStateProgress || 0) > 0.45) {
+      const tailPt = this.projectWorldPt(cam, exitPortalX - tDir * 4, 336, 12);
+      if (tailPt && tailPt.cz > 16 && typeof ctx.createRadialGradient === 'function') {
+        const tr = clamp((32 * this.focal) / tailPt.cz, 14, 62);
+        const tg = ctx.createRadialGradient(tailPt.x, tailPt.y, 2, tailPt.x, tailPt.y, tr);
+        tg.addColorStop(0, 'rgba(239, 68, 68, 0.72)');
+        tg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = tg;
+        ctx.beginPath();
+        ctx.arc(tailPt.x, tailPt.y, tr, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
-    // Suspended Red-LED Next-Train Countdown Boards (strictly matching active platform line termini!)
+    // Authentic 3-Car Articulated Metropolitano de Lisboa ML95/ML97/ML99/ML20 Stainless-Steel Train!
+    // Strictly X-clamped to tunnel portals [52, 708] so the train smoothly emerges from and enters the dark tunnels.
+    this.drawMetroTrain3D(ctx, cam, state, station, activeLine, primaryLineColor, animTime);
+
+    // Clickable boarding safety zone on the platform so travelers can queue boarding even while waiting for the train
+    const boardMatPoly = this.drawPoly3D(
+      ctx,
+      cam,
+      [[240, 266, 0.35], [520, 266, 0.35], [520, 285, 0.35], [240, 285, 0.35]],
+      m.pendingRide ? 'rgba(250, 204, 21, 0.28)' : 'rgba(250, 204, 21, 0.10)',
+      m.pendingRide ? '#facc15' : 'rgba(250, 204, 21, 0.48)',
+      1.6
+    );
+    if (boardMatPoly) this.lastHitTargets.push({ kind: 'metro-board', poly: boardMatPoly });
+
+    // Ambient Lisbon commuters waiting calmly behind the yellow tactile safety strip (clear of player spawn x=380)
+    const commuters = [
+      { x: 168, y: 256, outfitId: 'lisbon-trench' },
+      { x: 258, y: 254, outfitId: 'maritime-striped' },
+      { x: 512, y: 258, outfitId: 'alfama-dress' }
+    ];
+    for (const c of commuters) {
+      if (Math.hypot(c.x - state.player.x, c.y - state.player.y) < 34) continue;
+      this.drawPersonSprite3D(ctx, cam, {
+        x: c.x,
+        y: c.y,
+        outfitId: c.outfitId,
+        walkPhase: 0,
+        isMoving: false,
+        label: ''
+      });
+    }
+
+    // Suspended LED Proximo Comboio Countdown Boards (live synced to train arrival cycle!)
     const ledTerminusA = (activeLine?.termini?.[1] || theme.nextTrainDest || 'SANTA APOLONIA').toUpperCase();
     const ledTerminusB = (activeLine?.termini?.[0] || theme.oppositeDest || 'REBOLEIRA').toUpperCase();
-    for (const [bx, destLabel, mins] of [
-      [300, ledTerminusA, '1 MIN'],
-      [460, ledTerminusB, '4 MIN']
+    const waitDigits = `00:0${Math.max(1, Math.min(9, Math.ceil(waitRem)))}`;
+    const primaryStatusText =
+      tState === 'arriving'
+        ? (Math.floor(animTime * 4) % 2 === 0 ? 'A CHEGAR' : 'CUIDADO')
+        : tState === 'boarding'
+          ? 'EMBARQUE'
+          : tState === 'departing'
+            ? '00:06'
+            : waitDigits;
+    const primaryStatusCol =
+      tState === 'boarding' ? '#4ade80' : tState === 'arriving' ? '#fde047' : '#fb923c';
+    for (const [bx, destLabel, statusTxt, statusCol] of [
+      [300, ledTerminusA, primaryStatusText, primaryStatusCol],
+      [460, ledTerminusB, '3 MIN', '#fb923c']
     ]) {
       this.drawLine3D(ctx, cam, [bx - 22, 296, ceilZ], [bx - 22, 296, 56], '#475569', 1.8);
       this.drawLine3D(ctx, cam, [bx + 22, 296, ceilZ], [bx + 22, 296, 56], '#475569', 1.8);
       const bPt = this.projectWorldPt(cam, bx, 296, 53);
       if (bPt && bPt.cz > 25) {
         ctx.save();
-        const bw = clamp((86 * this.focal) / bPt.cz, 118, 196);
+        const bw = clamp((86 * this.focal) / bPt.cz, 126, 206);
         const bh = clamp((18 * this.focal) / bPt.cz, 22, 32);
         drawRoundedRect(ctx, bPt.x - bw * 0.5, bPt.y - bh * 0.5, bw, bh, 4);
         ctx.fillStyle = '#090d16';
@@ -1223,10 +1280,10 @@ class _Mixin {
         ctx.strokeStyle = primaryLineColor;
         ctx.lineWidth = 1.6;
         ctx.stroke();
-        ctx.fillStyle = '#fb923c';
+        ctx.fillStyle = statusCol;
         ctx.font = '700 10px "Consolas", monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(`DEST: ${destLabel}  ${mins}`, bPt.x, bPt.y + 3.5, bw - 10);
+        ctx.fillText(`DEST: ${destLabel}  ${statusTxt}`, bPt.x, bPt.y + 3.5, bw - 10);
         ctx.restore();
       }
     }
@@ -1295,6 +1352,208 @@ class _Mixin {
         pois: platformPois
       }
     );
+  }
+
+  // =========================================================================
+  // 2B. AUTHENTIC 3D METROPOLITANO DE LISBOA ML95 / ML97 / ML99 / ML20 TRAIN
+  // =========================================================================
+  drawMetroTrain3D(ctx, cam, state, station, activeLine, primaryLineColor, animTime = 0) {
+    const m = state.metro;
+    const tx = Number.isFinite(m.trainX) ? m.trainX : -520;
+    const tDir = m.direction < 0 ? -1 : 1;
+    const openFrac = clamp(Number.isFinite(m.doorOpenRatio) ? m.doorOpenRatio : 0, 0, 1);
+    const tState = m.trainState || 'waiting';
+    const minX = 52;
+    const maxX = 708;
+    // Skip drawing entirely when train is still deep inside dark tunnel
+    if (tx + 228 <= minX + 1 || tx - 228 >= maxX - 1) return;
+
+    const clampX = (x) => clamp(x, minX, maxX);
+    const yFront = 300;
+    const yBack = 374;
+    const zBot = -10;
+    const zTop = 48;
+
+    const drawClampedBox = (bx0, bx1, by0, by1, bz0, bz1, colors, hitMeta = null) => {
+      if (bx1 <= minX + 0.5 || bx0 >= maxX - 0.5) return;
+      const cx0 = clampX(bx0);
+      const cx1 = clampX(bx1);
+      if (cx1 - cx0 < 0.8) return;
+      this.drawBox3D(ctx, cam, cx0, by0, cx1, by1, bz0, bz1, colors, hitMeta);
+    };
+    const drawFrontQuad = (fx0, fx1, fz0, fz1, fill, stroke = null, lw = 1, yOff = 0) => {
+      if (fx1 <= minX + 0.5 || fx0 >= maxX - 0.5) return;
+      const cx0 = clampX(fx0);
+      const cx1 = clampX(fx1);
+      if (cx1 - cx0 < 0.6) return;
+      const fy = yFront + yOff;
+      this.drawPoly3D(ctx, cam, [[cx1, fy, fz0], [cx0, fy, fz0], [cx0, fy, fz1], [cx1, fy, fz1]], fill, stroke, lw);
+    };
+
+    const carW = 144;
+    const gapW = 12;
+    const carCenters = [tx - (carW + gapW), tx, tx + (carW + gapW)];
+    const hitMeta = { kind: 'metro-board' };
+
+    // 1. Dark pleated black accordion gangway bellows between articulated cars
+    for (const gx of [tx - carW * 0.5 - gapW, tx + carW * 0.5]) {
+      drawClampedBox(gx, gx + gapW, yFront + 6, yBack - 6, zBot + 3, zTop - 3, {
+        front: '#111827',
+        back: '#0f172a',
+        side: '#1e293b',
+        top: '#1f2937',
+        stroke: '#09090b',
+        lineWidth: 1.0
+      });
+      for (let px = gx + 3; px < gx + gapW - 1; px += 3.5) {
+        if (px > minX + 1 && px < maxX - 1) {
+          this.drawLine3D(ctx, cam, [px, yFront + 5.6, zBot + 4], [px, yFront + 5.6, zTop - 4], '#374151', 1.1);
+        }
+      }
+    }
+
+    // 2. Three articulated brushed stainless-steel carriages (NO pantograph — authentic third-rail Lisbon Metro!)
+    for (let ci = 0; ci < 3; ci += 1) {
+      const cc = carCenters[ci];
+      const x0 = cc - carW * 0.5;
+      const x1 = cc + carW * 0.5;
+      if (x1 <= minX + 0.5 || x0 >= maxX - 0.5) continue;
+
+      // Dark underframe bogies & steel wheels sitting cleanly on rails
+      for (const bogOff of [-44, 44]) {
+        drawClampedBox(cc + bogOff - 16, cc + bogOff + 16, yFront + 8, yBack - 8, -15, zBot, {
+          front: '#111827',
+          side: '#0f172a',
+          top: '#1f2937'
+        });
+      }
+
+      // Main brushed silver stainless-steel body shell
+      drawClampedBox(x0, x1, yFront, yBack, zBot, zTop, {
+        front: '#cbd5e1',
+        back: '#e2e8f0',
+        side: '#94a3b8',
+        top: '#64748b',
+        stroke: '#334155',
+        lineWidth: 1.2
+      }, hitMeta);
+
+      // Brushed stainless horizontal metallic sheen band + sleek roof bevel
+      drawFrontQuad(x0, x1, zTop - 6, zTop, '#e2e8f0', null, 1, -0.2);
+      drawFrontQuad(x0, x1, 14, 17, '#f1f5f9', null, 1, -0.2);
+      // Signature Metropolitano de Lisboa royal-blue corporate stripe + thin active-line sill accent
+      drawFrontQuad(x0, x1, 2, 11, '#1d4ed8', null, 1, -0.25);
+      drawFrontQuad(x0, x1, zBot + 3, 2, primaryLineColor, null, 1, -0.25);
+      drawFrontQuad(x0, x1, zBot, zBot + 3, '#334155', null, 1, -0.25);
+
+      // Smoked panoramic passenger windows between the red doors
+      for (const wxOff of [-25, 25]) {
+        const wx0 = cc + wxOff - 10;
+        const wx1 = cc + wxOff + 10;
+        drawFrontQuad(wx0, wx1, 20, 40, '#0f172a', '#475569', 0.9, -0.35);
+        // Subtle cabin reflection sheen
+        drawFrontQuad(wx0 + 2, wx0 + 8, 24, 38, 'rgba(226, 232, 240, 0.22)', null, 1, -0.45);
+      }
+
+      // 3 wide bright Metropolitano de Lisboa RED sliding double doors per car (ML99 / Stadler ML20!)
+      for (const dOff of [-48, 0, 48]) {
+        const dMid = cc + dOff;
+        const dHalf = 12;
+        const dx0 = dMid - dHalf;
+        const dx1 = dMid + dHalf;
+        if (dx1 <= minX + 1 || dx0 >= maxX - 1) continue;
+
+        // Warm brightly-lit interior vestibule revealed when red doors slide apart
+        const vestibuleCol = state.metroDoorChime ? '#fed7aa' : '#fef9c3';
+        drawFrontQuad(dx0, dx1, 0, 41, openFrac > 0.04 ? vestibuleCol : '#1e293b', '#0f172a', 0.9, -0.3);
+        if (openFrac > 0.12) {
+          // Yellow vertical stainless-steel passenger grab pole & blue/red interior bench hint
+          if (dMid > minX + 1 && dMid < maxX - 1) {
+            this.drawLine3D(ctx, cam, [dMid, yFront - 0.32, 2], [dMid, yFront - 0.32, 39], '#eab308', 2.4);
+          }
+          drawFrontQuad(dx0 + 2, dx0 + 7, 4, 15, '#1d4ed8', null, 1, -0.22);
+          drawFrontQuad(dx1 - 7, dx1 - 2, 4, 15, '#1d4ed8', null, 1, -0.22);
+        }
+
+        // Left & right bright RED sliding door leaves with narrow dark door windows
+        const slide = openFrac * 9.5;
+        const l0 = dx0 - slide;
+        const l1 = dMid - slide;
+        const r0 = dMid + slide;
+        const r1 = dx1 + slide;
+        drawFrontQuad(l0, l1, 0, 41, '#c81e32', '#7f1d1d', 1.0, -0.5);
+        drawFrontQuad(l0 + 3, l1 - 2.5, 20, 38, '#0f172a', '#450a0a', 0.7, -0.58);
+        drawFrontQuad(r0, r1, 0, 41, '#c81e32', '#7f1d1d', 1.0, -0.5);
+        drawFrontQuad(r0 + 2.5, r1 - 3, 20, 38, '#0f172a', '#450a0a', 0.7, -0.58);
+      }
+    }
+
+    // 3. Sculpted Aerodynamic Cab Noses (leading nose faces tunnel ahead, trailing nose shows red taillights)
+    const destText = (activeLine?.termini?.[tDir < 0 ? 0 : 1] || 'LISBOA').toUpperCase().slice(0, 14);
+    for (const isRightEnd of [false, true]) {
+      const endX = isRightEnd ? tx + 228 : tx - 228;
+      if (endX < minX + 1.5 || endX > maxX - 1.5) continue;
+      const isLead = (tDir > 0 && isRightEnd) || (tDir < 0 && !isRightEnd);
+      const nxSign = isRightEnd ? 1 : -1;
+      const noseX = endX + nxSign * 0.4;
+      // Vibrant red sculpted lower apron & dark anthracite wraparound windshield mask
+      this.drawPoly3D(ctx, cam, [[noseX, yFront, zBot], [noseX, yBack, zBot], [noseX, yBack, 18], [noseX, yFront, 18]], '#c81e32', '#7f1d1d', 1.1);
+      this.drawPoly3D(ctx, cam, [[noseX, yFront + 3, 18], [noseX, yBack - 3, 18], [noseX, yBack - 4, zTop - 2], [noseX, yFront + 4, zTop - 2]], '#0f172a', '#334155', 1.1);
+      this.drawPoly3D(ctx, cam, [[noseX, yFront, zTop - 2], [noseX, yBack, zTop - 2], [noseX, yBack, zTop], [noseX, yFront, zTop]], '#cbd5e1');
+
+      // White-bordered red diamond "M" emblem on cab apron
+      const midY = (yFront + yBack) * 0.5;
+      const mPt = this.projectWorldPt(cam, noseX, midY, 10);
+      if (mPt && mPt.cz > 20) {
+        const dr = clamp((4.8 * this.focal) / mPt.cz, 3, 9);
+        ctx.save();
+        ctx.fillStyle = '#c81e32';
+        ctx.beginPath();
+        ctx.moveTo(mPt.x, mPt.y - dr);
+        ctx.lineTo(mPt.x + dr, mPt.y);
+        ctx.lineTo(mPt.x, mPt.y + dr);
+        ctx.lineTo(mPt.x - dr, mPt.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        ctx.restore();
+      }
+      // Twin warm-white LED headlights (leading) or red LED taillights (trailing)
+      for (const ly of [yFront + 12, yBack - 12]) {
+        const lPt = this.projectWorldPt(cam, noseX, ly, 8);
+        if (lPt && lPt.cz > 20) {
+          const lr = clamp((3.8 * this.focal) / lPt.cz, 2, 7.5);
+          if (isLead && (tState === 'arriving' || tState === 'departing')) {
+            ctx.fillStyle = 'rgba(254, 240, 138, 0.34)';
+            ctx.beginPath();
+            ctx.arc(lPt.x, lPt.y, lr * 2.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = isLead ? '#fef08a' : '#ef4444';
+          ctx.beginPath();
+          ctx.arc(lPt.x, lPt.y, lr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Glowing amber LED front headsign above windshield
+      if (isLead) {
+        const hPt = this.projectWorldPt(cam, noseX, midY, zTop - 6.5);
+        if (hPt && hPt.cz > 24 && hPt.cz < 480) {
+          ctx.save();
+          const fs = Math.max(6, Math.round(clamp((6.5 * this.focal) / hPt.cz, 6, 10)));
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(hPt.x - fs * 2.8, hPt.y - fs * 0.7, fs * 5.6, fs * 1.35);
+          ctx.fillStyle = '#f59e0b';
+          ctx.font = `800 ${fs}px "Consolas", monospace`;
+          ctx.textAlign = 'center';
+          ctx.fillText(destText.slice(0, 9), hPt.x, hPt.y + fs * 0.32);
+          ctx.restore();
+        }
+      }
+    }
+    void animTime;
   }
 
   // =========================================================================

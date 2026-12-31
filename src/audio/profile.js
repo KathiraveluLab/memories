@@ -157,12 +157,27 @@ export function computeSoundscapeProfile(state) {
 
   if (state.mode === 'metro') {
     const isRiding = state.metro?.phase === 'riding';
+    const tState = state.metro?.trainState || 'waiting';
+    const platformRumble =
+      tState === 'arriving' || tState === 'departing'
+        ? 0.80
+        : tState === 'boarding'
+          ? 0.62
+          : 0.56;
     return {
       ...EMPTY_PROFILE,
-      metroRumble: isRiding ? 1 : 0.58,
+      metroRumble: isRiding ? 1 : platformRumble,
       metroRiding: isRiding,
       badgeTone: 'metro',
-      activeLabel: isRiding ? 'Metro Tunnel Rumble' : 'Metro Station Vault'
+      activeLabel: isRiding
+        ? 'Metro Tunnel Rumble'
+        : tState === 'arriving'
+          ? 'Metro Train Arriving'
+          : tState === 'boarding'
+            ? 'Metro Doors Open'
+            : tState === 'departing'
+              ? 'Metro Train Departing'
+              : 'Metro Station Vault'
     };
   }
 

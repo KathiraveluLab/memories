@@ -1961,8 +1961,8 @@ class _Mixin {
     ctx.rotate(vehicle.heading);
 
     const isTram = vehicle.mode === 'tram';
-    const len = isTram ? 60 : 82;
-    const wid = isTram ? 22 : 28;
+    const len = isTram ? 60 : 80;
+    const wid = isTram ? 18 : 22;
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.3)';
     drawRoundedRect(ctx, -len / 2 + 3, -wid / 2 + 4, len, wid, isTram ? 6 : 5);

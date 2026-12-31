@@ -468,14 +468,16 @@ class _Mixin {
         (METRO_PLATFORM_ZONES.escalatorBottomY - METRO_PLATFORM_ZONES.escalatorTopY) * t;
       player.facing = 'down';
       player.isMoving = false;
-      // Metro train glides smoothly into the station while you descend
-      const easeOut = 1 - Math.pow(1 - t, 3);
-      m.trainX = -260 + (380 - -260) * easeOut;
+      // Keep the track clear while descending so the traveler genuinely waits to watch the next Metro train arrive
+      m.trainX = m.direction < 0 ? 1280 : -520;
+      m.trainState = 'waiting';
+      m.trainStateProgress = 0;
+      m.doorOpenRatio = 0;
+      m.trainWaitRemaining = Math.max(2.6, (m.trainWaitRemaining ?? 4.2) - dt * 0.5);
 
       if (m.phaseProgress >= 1) {
         m.phase = 'platform';
         m.phaseProgress = 0;
-        m.trainX = 380;
         player.y = METRO_PLATFORM_ZONES.escalatorBottomY + 8;
         const station = getMetroStationById(m.stationId);
         const curLine = getMetroLineById(m.activeLineId) || getMetroLineById(getStationLineIds(station)[0]);
@@ -483,9 +485,10 @@ class _Mixin {
         const xferHint = otherLines.length > 0
           ? ` Or take the free Correspondencia corridor to ${getMetroLineById(otherLines[0])?.name}.`
           : '';
+        const waitSec = Math.ceil(m.trainWaitRemaining || 3);
         this.state.statusMessage = station
-          ? `Arrived on ${station.name} (${curLine ? curLine.name : station.lines[0]} platform). Board a direct ${curLine ? curLine.name : 'Metro'} train or ride the escalator to the street.${xferHint}`
-          : 'Arrived on the underground Metro platform.';
+          ? `Arrived on ${station.name} (${curLine ? curLine.name : station.lines[0]} platform). Next train arriving in ~${waitSec}s — stand behind the yellow line or select your destination to queue boarding.${xferHint}`
+          : `Arrived on the underground Metro platform. Next train arriving in ~${waitSec}s.`;
       }
       return;
     }
@@ -502,13 +505,18 @@ class _Mixin {
         m.transferToLineId = null;
         m.phase = 'platform';
         m.phaseProgress = 0;
-        m.trainX = 380;
+        m.trainX = -520;
+        m.trainState = 'waiting';
+        m.trainStateProgress = 0;
+        m.trainWaitRemaining = 3.4;
+        m.doorOpenRatio = 0;
+        m.pendingRide = null;
         player.x = 380;
         player.y = METRO_PLATFORM_ZONES.escalatorBottomY + 24;
         player.facing = 'down';
         this.state.cameraYaw = Math.PI * 0.5;
         this.state.cameraPitch = 0.02;
-        this.state.statusMessage = `Walked through the Correspondencia corridor at ${station ? station.name : 'station'} onto the ${nextLine ? nextLine.name : 'connecting'} platform (free transfer).`;
+        this.state.statusMessage = `Walked through the Correspondencia corridor at ${station ? station.name : 'station'} onto the ${nextLine ? nextLine.name : 'connecting'} platform (free transfer). Next train arriving in ~4s.`;
       }
       return;
     }
@@ -546,6 +554,11 @@ class _Mixin {
         m.phase = 'platform';
         m.phaseProgress = 0;
         m.trainX = 380;
+        m.trainState = 'boarding';
+        m.trainStateProgress = 0.35;
+        m.trainWaitRemaining = 0;
+        m.doorOpenRatio = 1;
+        m.pendingRide = null;
         player.x = 380;
         player.y = 254;
         player.facing = 'up';
@@ -591,8 +604,7 @@ class _Mixin {
       return;
     }
 
-    // Platform idle state: gently keep train docked at center (or advance active autoTransit journey!)
-    m.trainX = 380;
+    // Platform idle state: live waiting -> arriving -> red-doors-opening -> boarding -> departing train cycle!
     if (m.phase === 'platform' && this.state.autoTransit?.mode === 'metro') {
       const auto = this.state.autoTransit;
       if (m.stationId === auto.destStationId || auto.legIndex >= (auto.legs?.length || 0)) {
@@ -613,6 +625,84 @@ class _Mixin {
             this.state.autoTransit = null;
             this.exitMetroStation();
           }
+        }
+      }
+      return;
+    }
+
+    if (m.phase === 'platform') {
+      const dir = m.direction < 0 ? -1 : 1;
+      const enterX = dir > 0 ? -520 : 1280;
+      const exitX = dir > 0 ? 1280 : -520;
+      const tState = m.trainState || 'waiting';
+      const station = getMetroStationById(m.stationId);
+      const curLine = getMetroLineById(m.activeLineId) || getMetroLineById(getStationLineIds(station)[0]);
+      const lineName = curLine ? curLine.name : 'Metropolitano de Lisboa';
+
+      if (tState === 'waiting') {
+        m.trainX = enterX;
+        m.doorOpenRatio = 0;
+        m.trainWaitRemaining = Math.max(0, (m.trainWaitRemaining ?? 4.0) - dt);
+        if (m.trainWaitRemaining <= 0) {
+          m.trainState = 'arriving';
+          m.trainStateProgress = 0;
+          m.trainX = enterX;
+          if (!m.pendingRide) {
+            this.state.statusMessage = `${lineName} train approaching ${station ? station.name : 'platform'} — stand behind the yellow tactile line!`;
+          }
+        }
+      } else if (tState === 'arriving') {
+        const ARRIVE_DUR = 2.3;
+        m.trainStateProgress = Math.min(1, (m.trainStateProgress || 0) + dt / ARRIVE_DUR);
+        const t = m.trainStateProgress;
+        const easeOut = 1 - Math.pow(1 - t, 3);
+        m.trainX = enterX + (380 - enterX) * easeOut;
+        m.doorOpenRatio = 0;
+        if (t >= 1) {
+          m.trainX = 380;
+          m.trainState = 'boarding';
+          m.trainStateProgress = 0;
+          m.trainWaitRemaining = 0;
+          m.arrivalEventSeq = (m.arrivalEventSeq || 0) + 1;
+          if (!m.pendingRide) {
+            this.state.statusMessage = `${lineName} train arrived at ${station ? station.name : 'platform'}! Red sliding doors opening — step aboard now.`;
+          }
+        }
+      } else if (tState === 'boarding') {
+        const DWELL_DUR = m.pendingRide ? 1.25 : 6.5;
+        m.trainX = 380;
+        m.trainStateProgress = Math.min(1, (m.trainStateProgress || 0) + dt / DWELL_DUR);
+        const elapsed = m.trainStateProgress * DWELL_DUR;
+        const remaining = DWELL_DUR - elapsed;
+        if (elapsed < 0.65) {
+          m.doorOpenRatio = clamp(elapsed / 0.65, 0, 1);
+        } else if (!m.pendingRide && remaining < 0.65) {
+          m.doorOpenRatio = clamp(remaining / 0.65, 0, 1);
+        } else {
+          m.doorOpenRatio = 1;
+        }
+        if (m.pendingRide && elapsed >= 0.95) {
+          const queued = m.pendingRide;
+          m.pendingRide = null;
+          this.rideMetro(queued.originId, queued.toStationId, { waitForTrain: false });
+          return;
+        }
+        if (m.trainStateProgress >= 1 && !m.pendingRide) {
+          m.doorOpenRatio = 0;
+          m.trainState = 'departing';
+          m.trainStateProgress = 0;
+        }
+      } else if (tState === 'departing') {
+        const DEPART_DUR = 1.8;
+        m.doorOpenRatio = 0;
+        m.trainStateProgress = Math.min(1, (m.trainStateProgress || 0) + dt / DEPART_DUR);
+        const t = m.trainStateProgress;
+        m.trainX = 380 + (exitX - 380) * (t * t);
+        if (t >= 1) {
+          m.trainState = 'waiting';
+          m.trainStateProgress = 0;
+          m.trainX = enterX;
+          m.trainWaitRemaining = m.pendingRide ? 2.2 : 5.5;
         }
       }
     }
@@ -1039,7 +1129,13 @@ class _Mixin {
       toStationId: null,
       rideDuration: METRO_RIDE_BASE_DURATION,
       direction: 1,
-      trainX: -260,
+      trainX: -520,
+      trainState: 'waiting',
+      trainStateProgress: 0,
+      trainWaitRemaining: 4.2,
+      doorOpenRatio: 0,
+      pendingRide: null,
+      arrivalEventSeq: 0,
       tunnelOffset: 0,
       route: null
     };
@@ -1459,7 +1555,7 @@ class _Mixin {
     };
   }
 
-  rideMetro(fromStationId, toStationId) {
+  rideMetro(fromStationId, toStationId, { waitForTrain = false } = {}) {
     if (this.state.ridingVehicleId || this.state.mode === 'interior') {
       return { ok: false, error: 'Enter a Metro station before riding the Metro.' };
     }
@@ -1561,6 +1657,43 @@ class _Mixin {
     const rideDuration =
       METRO_RIDE_BASE_DURATION + (hops - 1) * (METRO_RIDE_EXTRA_HOP_DURATION * 0.65);
 
+    // Live interactive mode: if the traveler is standing on the platform and the train hasn't docked with open red doors yet,
+    // queue the boarding so they watch the train arrive out of the dark tunnel, open its doors, and step aboard naturally!
+    if (
+      waitForTrain &&
+      this.state.mode === 'metro' &&
+      this.state.metro.phase === 'platform' &&
+      !(this.state.metro.trainState === 'boarding' && (this.state.metro.doorOpenRatio || 0) >= 0.45)
+    ) {
+      const m = this.state.metro;
+      m.pendingRide = {
+        originId: origin.id,
+        toStationId: destination.id,
+        activeLineId: currentLineId,
+        direction,
+        route
+      };
+      m.direction = direction;
+      if ((m.trainState || 'waiting') === 'waiting') {
+        m.trainWaitRemaining = Math.min(m.trainWaitRemaining ?? 3.2, 3.2);
+      }
+      const destShort = destination.name.replace('Metro ', '');
+      const lineName = currentLine ? currentLine.name : 'Metropolitano de Lisboa';
+      this.state.statusMessage =
+        m.trainState === 'arriving'
+          ? `Waiting on ${origin.name} platform — ${lineName} train arriving now for ${destShort}!`
+          : `Queued on ${origin.name} platform for ${lineName} toward ${destShort} — watching the tunnel for arrival (~${Math.ceil(m.trainWaitRemaining || 3)}s).`;
+      return {
+        ok: true,
+        waitingForTrain: true,
+        origin,
+        destination,
+        activeLineId: currentLineId,
+        route,
+        state: this.state
+      };
+    }
+
     this.state.mode = 'metro';
     this.state.activeMetroStationId = origin.id;
     this.state.seatedDining = null;
@@ -1579,6 +1712,12 @@ class _Mixin {
       rideDuration,
       direction,
       trainX: 380,
+      trainState: 'departing',
+      trainStateProgress: 0,
+      trainWaitRemaining: 0,
+      doorOpenRatio: 0,
+      pendingRide: null,
+      arrivalEventSeq: this.state.metro.arrivalEventSeq || 0,
       tunnelOffset: 0,
       route
     };

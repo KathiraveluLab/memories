@@ -384,14 +384,19 @@ class _Mixin {
       ctx.font = '700 8.5px "Segoe UI", sans-serif';
       const activeLineUpper = (activeLine?.name || station.lines[0] || 'LINHA AZUL').toUpperCase();
       ctx.fillText(`${activeLineUpper} PLATFORM`, px - 64, 56, 166);
-      // Red-LED Next-Train Countdown Line at bottom of plaque (strictly matching active platform line!)
-      ctx.fillStyle = '#fb923c';
+      // Red-LED Next-Train Countdown Line synced to live arrival/boarding state!
+      const tState = m.trainState || 'waiting';
+      const waitDigits = `00:0${Math.max(1, Math.min(9, Math.ceil(m.trainWaitRemaining || 1)))}`;
+      const liveStatus = idx === 0
+        ? (tState === 'arriving' ? 'A CHEGAR' : tState === 'boarding' ? 'EMBARQUE' : tState === 'departing' ? '00:06' : waitDigits)
+        : '3 MIN';
+      ctx.fillStyle = idx === 0 && tState === 'boarding' ? '#4ade80' : '#fb923c';
       ctx.font = '700 8.5px "Consolas", monospace';
       const nextDest =
         idx === 0
           ? (activeLine?.termini?.[1] || theme.nextTrainDest || 'Santa Apolonia')
           : (activeLine?.termini?.[0] || theme.oppositeDest || 'Reboleira');
-      ctx.fillText(`DEST: ${nextDest.toUpperCase()} ${idx === 0 ? '1 MIN' : '4 MIN'}`, px - 64, 67, 166);
+      ctx.fillText(`DEST: ${nextDest.toUpperCase()} ${liveStatus}`, px - 64, 67, 166);
     }
 
     // 2. Animated Moving Escalator Bank (center top: x 328..432, y 22..162)
@@ -558,14 +563,40 @@ class _Mixin {
     ctx.beginPath();
     ctx.rect(8, 290, INTERIOR_WIDTH - 16, 158);
     ctx.clip();
-    const doorsOpen = m.phase === 'platform';
+    // Approaching tunnel headlight glow when train is about to emerge!
+    const tState2d = m.trainState || 'waiting';
+    const waitRem2d = m.trainWaitRemaining ?? 4.0;
+    const tDir2d = m.direction < 0 ? -1 : 1;
+    if (tState2d === 'waiting' && waitRem2d <= 2.2) {
+      const gx = tDir2d > 0 ? 28 : INTERIOR_WIDTH - 28;
+      const gEnd = tDir2d > 0 ? 240 : INTERIOR_WIDTH - 240;
+      const glow = ctx.createLinearGradient(gx, 360, gEnd, 360);
+      glow.addColorStop(0, 'rgba(254, 249, 195, 0.52)');
+      glow.addColorStop(1, 'rgba(254, 249, 195, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.moveTo(gx, 336);
+      ctx.lineTo(gEnd, 304);
+      ctx.lineTo(gEnd, 416);
+      ctx.lineTo(gx, 384);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    const doorOpenRatio = Number.isFinite(m.doorOpenRatio)
+      ? m.doorOpenRatio
+      : m.phase === 'platform'
+        ? 1
+        : 0;
     const showRiderInTrain = m.phase === 'riding';
     this.drawMetroTrain(ctx, m.trainX, 360, {
-      doorsOpen,
+      doorsOpen: doorOpenRatio > 0.1,
+      doorOpenRatio,
       showRiderInTrain,
       direction: m.direction || 1,
       headlightsOn: true,
-      lineColor: primaryLineColor
+      lineColor: primaryLineColor,
+      destLabel: (activeLine?.termini?.[m.direction < 0 ? 0 : 1] || 'SANTA APOLONIA').toUpperCase()
     });
     ctx.restore();
 
@@ -761,27 +792,28 @@ class _Mixin {
     ctx.restore();
   }
 
-  drawMetroTrain(ctx, centerX, centerY, { doorsOpen, showRiderInTrain, direction, headlightsOn, lineColor = '#1d4ed8' }) {
-    const trainW = 510;
+  drawMetroTrain(ctx, centerX, centerY, { doorsOpen, doorOpenRatio = null, showRiderInTrain, direction, headlightsOn, lineColor = '#1d4ed8', destLabel = 'LISBOA' }) {
+    const trainW = 540;
     const trainH = 74;
     const x = centerX - trainW / 2;
     const y = centerY - trainH / 2;
+    const openFrac = clamp(Number.isFinite(doorOpenRatio) ? doorOpenRatio : doorsOpen ? 1 : 0, 0, 1);
 
     ctx.save();
 
     // Forward headlight cone in tunnel
     if (headlightsOn) {
       const noseX = direction >= 0 ? x + trainW : x;
-      const beamEndX = direction >= 0 ? noseX + 160 : noseX - 160;
+      const beamEndX = direction >= 0 ? noseX + 170 : noseX - 170;
       const beam = ctx.createLinearGradient(noseX, centerY, beamEndX, centerY);
-      beam.addColorStop(0, 'rgba(254, 249, 195, 0.45)');
+      beam.addColorStop(0, 'rgba(254, 249, 195, 0.52)');
       beam.addColorStop(1, 'rgba(254, 249, 195, 0)');
       ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.moveTo(noseX, centerY - 18);
-      ctx.lineTo(beamEndX, centerY - 46);
-      ctx.lineTo(beamEndX, centerY + 46);
-      ctx.lineTo(noseX, centerY + 18);
+      ctx.moveTo(noseX, centerY - 20);
+      ctx.lineTo(beamEndX, centerY - 50);
+      ctx.lineTo(beamEndX, centerY + 50);
+      ctx.lineTo(noseX, centerY + 20);
       ctx.closePath();
       ctx.fill();
     }
@@ -791,78 +823,125 @@ class _Mixin {
     drawRoundedRect(ctx, x + 4, y + 8, trainW, trainH, 14);
     ctx.fill();
 
-    // Brushed stainless-steel Lisbon Metro body
-    const bodyGrad = ctx.createLinearGradient(x, y, x, y + trainH);
-    bodyGrad.addColorStop(0, '#e2e8f0');
-    bodyGrad.addColorStop(0.5, '#cbd5e1');
-    bodyGrad.addColorStop(1, '#94a3b8');
-    ctx.fillStyle = bodyGrad;
-    drawRoundedRect(ctx, x, y, trainW, trainH, 14);
-    ctx.fill();
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    // 3-Car Articulated Brushed Stainless-Steel Metropolitano de Lisboa ML99/ML20 Formation
+    const carW = 168;
+    const gapW = 18;
+    const carOffsets = [0, carW + gapW, (carW + gapW) * 2];
 
-    // Signature Lisbon Metro crimson cab noses & active line color lower livery stripe
-    ctx.fillStyle = '#c81e32';
-    drawRoundedRect(ctx, x, y + 6, 22, trainH - 12, 8);
-    ctx.fill();
-    drawRoundedRect(ctx, x + trainW - 22, y + 6, 22, trainH - 12, 8);
-    ctx.fill();
-
-    ctx.fillStyle = lineColor;
-    ctx.fillRect(x + 20, y + trainH - 14, trainW - 40, 7);
-
-    // Carriage coupling joints (3 articulated cars)
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(x + 168, y + 4, 8, trainH - 8);
-    ctx.fillRect(x + 334, y + 4, 8, trainH - 8);
-
-    // Illuminated passenger windows & sliding doors
-    const windowXs = [36, 78, 120, 190, 232, 274, 356, 398, 440];
-    windowXs.forEach((wx, idx) => {
-      const isDoor = idx === 1 || idx === 4 || idx === 7;
-      if (isDoor && doorsOpen) {
-        ctx.fillStyle = '#fef3c7';
-        ctx.fillRect(x + wx - 2, y + 12, 34, 46);
-        ctx.strokeStyle = '#475569';
-        ctx.lineWidth = 1.4;
-        ctx.strokeRect(x + wx - 2, y + 12, 34, 46);
-      } else {
-        ctx.fillStyle = '#fde68a';
-        drawRoundedRect(ctx, x + wx, y + 14, 30, 28, 4);
-        ctx.fill();
-        ctx.strokeStyle = '#334155';
-        ctx.lineWidth = 1.4;
+    // Dark ribbed pleated accordion gangway bellows between cars
+    for (const gx of [x + carW, x + carW + gapW + carW]) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(gx - 2, y + 5, gapW + 4, trainH - 10);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.4;
+      for (let px = gx + 2; px < gx + gapW; px += 4) {
+        ctx.beginPath();
+        ctx.moveTo(px, y + 6);
+        ctx.lineTo(px, y + trainH - 6);
         ctx.stroke();
       }
-    });
+    }
 
-    // Traveler seated inside center illuminated window when aboard
+    for (let ci = 0; ci < 3; ci += 1) {
+      const cx = x + carOffsets[ci];
+      const bodyGrad = ctx.createLinearGradient(cx, y, cx, y + trainH);
+      bodyGrad.addColorStop(0, '#f1f5f9');
+      bodyGrad.addColorStop(0.28, '#cbd5e1');
+      bodyGrad.addColorStop(0.75, '#94a3b8');
+      bodyGrad.addColorStop(1, '#64748b');
+      ctx.fillStyle = bodyGrad;
+      drawRoundedRect(ctx, cx, y, carW, trainH, ci === 0 || ci === 2 ? 12 : 4);
+      ctx.fill();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Classic Metropolitano de Lisboa royal-blue corporate stripe & active line accent
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(cx + (ci === 0 ? 18 : 2), y + trainH - 17, carW - (ci === 0 || ci === 2 ? 20 : 4), 6);
+      ctx.fillStyle = lineColor;
+      ctx.fillRect(cx + (ci === 0 ? 18 : 2), y + trainH - 10, carW - (ci === 0 || ci === 2 ? 20 : 4), 4);
+
+      // 3 bright RED sliding double doors per car (ML99 / Stadler ML20!)
+      for (const dxOff of [26, 72, 118]) {
+        const doorX = cx + dxOff;
+        const doorW = 24;
+        // Illuminated vestibule opening behind sliding leaves
+        ctx.fillStyle = openFrac > 0.05 ? '#fef9c3' : '#1e293b';
+        ctx.fillRect(doorX, y + 6, doorW, trainH - 14);
+        if (openFrac > 0.05) {
+          ctx.fillStyle = '#eab308';
+          ctx.fillRect(doorX + doorW / 2 - 1.5, y + 8, 3, trainH - 18);
+        }
+        // Bright red sliding leaves moving apart cleanly!
+        const leafW = 12;
+        const slide = openFrac * 9;
+        ctx.fillStyle = '#c81e32';
+        ctx.fillRect(doorX - slide, y + 6, leafW, trainH - 14);
+        ctx.fillRect(doorX + leafW + slide, y + 6, leafW, trainH - 14);
+        // Narrow dark door glass panes
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(doorX - slide + 3, y + 12, 6, 22);
+        ctx.fillRect(doorX + leafW + slide + 3, y + 12, 6, 22);
+        ctx.strokeStyle = '#7f1d1d';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(doorX - slide, y + 6, leafW, trainH - 14);
+        ctx.strokeRect(doorX + leafW + slide, y + 6, leafW, trainH - 14);
+      }
+
+      // Smoked panoramic passenger windows between doors
+      for (const wxOff of [54, 100]) {
+        ctx.fillStyle = '#0f172a';
+        drawRoundedRect(ctx, cx + wxOff, y + 10, 15, 28, 3);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.32)';
+        ctx.fillRect(cx + wxOff + 2, y + 12, 5, 16);
+      }
+    }
+
+    // Sculpted aerodynamic red/anthracite cab noses on both ends with white-bordered red diamond M
+    for (const isRight of [false, true]) {
+      const nx = isRight ? x + trainW - 20 : x;
+      ctx.fillStyle = '#c81e32';
+      drawRoundedRect(ctx, nx, y + 4, 20, trainH - 8, 8);
+      ctx.fill();
+      // Anthracite wraparound windshield visor
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(isRight ? nx + 5 : nx + 3, y + 12, 12, trainH - 24);
+      // Amber LED headsign sliver on leading end
+      const isLead = (direction >= 0 && isRight) || (direction < 0 && !isRight);
+      ctx.fillStyle = isLead ? '#f59e0b' : '#dc2626';
+      ctx.fillRect(isRight ? nx + 14 : nx + 2, y + 26, 4, 22);
+      // Twin LED headlights (leading) or red taillights (trailing)
+      const lx = isRight ? x + trainW - 3 : x + 3;
+      ctx.fillStyle = isLead ? '#fef08a' : '#ef4444';
+      ctx.beginPath();
+      ctx.arc(lx, centerY - 14, 3.2, 0, Math.PI * 2);
+      ctx.arc(lx, centerY + 14, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle destination tag above center car roof when arriving/boarding
+    if (destLabel && openFrac > 0.25) {
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(centerX - 64, y + 1, 128, 12);
+      ctx.fillStyle = '#f59e0b';
+      ctx.font = '800 7.5px "Consolas", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(destLabel.slice(0, 18), centerX, y + 9.5);
+    }
+
+    // Traveler seated inside center car window when aboard
     if (showRiderInTrain) {
-      const rx = x + 247;
-      const ry = y + 32;
+      const rx = centerX;
+      const ry = y + 30;
       ctx.fillStyle = '#1b4d89';
       ctx.fillRect(rx - 6, ry, 12, 10);
-      ctx.fillStyle = '#d4583b';
-      ctx.fillRect(rx - 6, ry, 12, 3);
       ctx.fillStyle = '#f2cfb2';
       ctx.beginPath();
       ctx.arc(rx, ry - 4, 5.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#2d211b';
-      ctx.beginPath();
-      ctx.arc(rx, ry - 6, 5.2, Math.PI, Math.PI * 2);
-      ctx.fill();
     }
-
-    // LED headlights on front nose
-    const lightX = direction >= 0 ? x + trainW - 6 : x + 6;
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.arc(lightX, centerY - 12, 3.5, 0, Math.PI * 2);
-    ctx.arc(lightX, centerY + 12, 3.5, 0, Math.PI * 2);
-    ctx.fill();
 
     ctx.restore();
   }

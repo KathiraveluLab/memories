@@ -64,6 +64,7 @@ import {
   getVehicleDimensions,
   getVehicleLaneOffset,
   getLanePoint,
+  getWaypointLaneTarget,
   toVehicleLocal,
   pointIntersectsVehicle,
   isPedestrianAheadOfVehicle,
@@ -76,6 +77,7 @@ export {
   getVehicleDimensions,
   getVehicleLaneOffset,
   getLanePoint,
+  getWaypointLaneTarget,
   toVehicleLocal,
   pointIntersectsVehicle,
   isPedestrianAheadOfVehicle,
@@ -93,8 +95,8 @@ export const LOW_FUND_STIPEND_THRESHOLD = 25.0;
 export const LOW_FUND_STIPEND_AMOUNT = 25.0;
 export const PLAYER_RADIUS = 13;
 export const PERSON_SEPARATION_DIST = PLAYER_RADIUS * 2 + 2;
-export const VEHICLE_HALF_LEN = 43;
-export const VEHICLE_HALF_WIDTH = 15;
+export const VEHICLE_HALF_LEN = 40;
+export const VEHICLE_HALF_WIDTH = 10.5;
 export const BASE_WALK_SPEED = 64;
 export const INTERIOR_WALK_SPEED = 76;
 export const INTERACT_DISTANCE = 76;
@@ -1029,7 +1031,13 @@ export function createInitialState() {
       toStationId: null,
       rideDuration: METRO_RIDE_BASE_DURATION,
       direction: 1, // 1 = eastbound/southbound, -1 = westbound/northbound
-      trainX: 380,
+      trainX: -520,
+      trainState: 'waiting', // 'waiting' | 'arriving' | 'boarding' | 'departing'
+      trainStateProgress: 0,
+      trainWaitRemaining: 4.2,
+      doorOpenRatio: 0,
+      pendingRide: null,
+      arrivalEventSeq: 0,
       tunnelOffset: 0,
       route: null
     },

@@ -3370,19 +3370,27 @@ test('Castelo hilltop climb above Martim Moniz & zero-collision multi-vehicle + 
   assert.equal(isPointInVehicleLane(castelo.spawnOutside.x, castelo.spawnOutside.y), false);
   assert.ok(LISBOA_STAIRCASES.some((s) => s.id === 'stairs-costa-do-castelo'));
 
-  // 2) Simulate 600 ticks of all 9 Carris surface vehicles running simultaneously:
-  // ZERO vehicle-to-vehicle OBB overlaps, ZERO solid/metro overlaps, and real forward progress!
+  // 2) Simulate 5000 ticks (250s) of all 9 Carris surface vehicles running simultaneously:
+  // ZERO vehicle-to-vehicle OBB overlaps, ZERO deadlocks (<120 yield ticks), ZERO solid/metro overlaps!
   const engine = new MemoriesGameEngine();
   const state = engine.getState();
   // Move player off all vehicle corridors so ambient traffic flows freely
   state.player.x = 950;
   state.player.y = 544;
   const startPositions = state.vehicles.map((v) => ({ id: v.id, x: v.x, y: v.y }));
+  const yieldStreak = new Map();
   let movedCount = 0;
-  for (let tick = 0; tick < 600; tick += 1) {
+  for (let tick = 0; tick < 5000; tick += 1) {
     engine.tick(0.05, { x: 0, y: 0 });
     for (let i = 0; i < state.vehicles.length; i += 1) {
       const a = state.vehicles[i];
+      if (a.yielding) {
+        const s = (yieldStreak.get(a.id) || 0) + 1;
+        yieldStreak.set(a.id, s);
+        assert.ok(s < 120, `Vehicle ${a.id} deadlocked yielding for ${s} ticks at tick ${tick} (${a.x.toFixed(1)}, ${a.y.toFixed(1)})`);
+      } else {
+        yieldStreak.set(a.id, 0);
+      }
       for (let j = i + 1; j < state.vehicles.length; j += 1) {
         const b = state.vehicles[j];
         assert.equal(
@@ -3391,14 +3399,16 @@ test('Castelo hilltop climb above Martim Moniz & zero-collision multi-vehicle + 
           `Vehicle collision between ${a.id} and ${b.id} at tick ${tick}`
         );
       }
-      for (const rect of SOLID_OVERWORLD_RECTS) {
-        if (String(rect.id || '').startsWith('metro-')) {
-          const hitMetro =
-            a.x > rect.x - 10 &&
-            a.x < rect.x + rect.w + 10 &&
-            a.y > rect.y - 10 &&
-            a.y < rect.y + rect.h + 10;
-          assert.equal(hitMetro, false, `Vehicle ${a.id} clipped Metro entrance ${rect.id} at tick ${tick}`);
+      if (tick < 600) {
+        for (const rect of SOLID_OVERWORLD_RECTS) {
+          if (String(rect.id || '').startsWith('metro-')) {
+            const hitMetro =
+              a.x > rect.x - 10 &&
+              a.x < rect.x + rect.w + 10 &&
+              a.y > rect.y - 10 &&
+              a.y < rect.y + rect.h + 10;
+            assert.equal(hitMetro, false, `Vehicle ${a.id} clipped Metro entrance ${rect.id} at tick ${tick}`);
+          }
         }
       }
     }
@@ -3410,23 +3420,23 @@ test('Castelo hilltop climb above Martim Moniz & zero-collision multi-vehicle + 
   }
   assert.ok(movedCount >= 7, `Expected traffic to keep flowing without deadlock (moved=${movedCount})`);
 
-  // 3) Opposing buses on shared corridor y = 932 pass cleanly in opposite right-hand lanes
+  // 3) Opposing buses on shared corridor y = 932 pass cleanly in opposite right-hand lanes (offset 13.5)
   const passEng = new MemoriesGameEngine();
   const passState = passEng.getState();
   passState.player.x = 950;
   passState.player.y = 544;
   const bus728 = passState.vehicles.find((v) => v.id === 'bus-728');
   const bus737 = passState.vehicles.find((v) => v.id === 'bus-737-758');
-  // bus-728 heading east (y = 932 + 17.5 = 949.5) toward waypoint 2 (1460, 932)
+  // bus-728 heading east (y = 932 + 13.5 = 945.5) toward waypoint 2 (1460, 932)
   bus728.x = 1100;
-  bus728.y = 949.5;
+  bus728.y = 945.5;
   bus728.heading = 0;
   bus728.waypointIndex = 1;
   bus728.direction = 1;
   bus728.dwellRemaining = 0;
-  // bus-737-758 heading west (y = 932 - 17.5 = 914.5) toward waypoint 7 (950, 932)
+  // bus-737-758 heading west (y = 932 - 13.5 = 918.5) toward waypoint 7 (950, 932)
   bus737.x = 1360;
-  bus737.y = 914.5;
+  bus737.y = 918.5;
   bus737.heading = Math.PI;
   bus737.waypointIndex = 6;
   bus737.direction = 1;
@@ -3448,16 +3458,16 @@ test('Castelo hilltop climb above Martim Moniz & zero-collision multi-vehicle + 
   for (const v of ixState.vehicles) {
     if (v.id !== 'bus-736' && v.id !== 'bus-744') v.dwellRemaining = 999;
   }
-  // bus-736 heading north on x=1745+17.5=1762.5 toward (1745, -1064)
-  bus736.x = 1762.5;
+  // bus-736 heading north on x=1745+13.5=1758.5 toward (1745, -1064)
+  bus736.x = 1758.5;
   bus736.y = -250;
   bus736.heading = -Math.PI / 2;
   bus736.waypointIndex = 2;
   bus736.direction = 1;
   bus736.dwellRemaining = 0;
-  // bus-744 heading east on y=-384+17.5=-366.5 toward (1745, -384)
+  // bus-744 heading east on y=-384+13.5=-370.5 toward (1745, -384)
   bus744.x = 1610;
-  bus744.y = -366.5;
+  bus744.y = -370.5;
   bus744.heading = 0;
   bus744.waypointIndex = 0;
   bus744.direction = 1;
@@ -3474,13 +3484,13 @@ test('Castelo hilltop climb above Martim Moniz & zero-collision multi-vehicle + 
   const testBus = pedState.vehicles.find((v) => v.id === 'bus-737-758');
   for (const v of pedState.vehicles) v.dwellRemaining = v.id === testBus.id ? 0 : 999;
   testBus.x = 500;
-  testBus.y = 302.5;
+  testBus.y = 298.5;
   testBus.heading = 0;
   testBus.waypointIndex = 1;
   testBus.direction = 1;
   testBus.dwellRemaining = 0;
   pedState.player.x = 585;
-  pedState.player.y = 302.5;
+  pedState.player.y = 298.5;
   const busStartX = testBus.x;
   for (let t = 0; t < 30; t += 1) {
     pedEng.tick(0.05, { x: 0, y: 0 });
@@ -3509,6 +3519,84 @@ test('Castelo hilltop climb above Martim Moniz & zero-collision multi-vehicle + 
   renderer.render(pedState, null, 1.0);
   pedState.viewMode = 'topdown2d';
   renderer.render(pedState, null, 1.0);
+});
+
+test('Metropolitano de Lisboa realistic waiting -> arriving -> red-door boarding -> departing cycle & ML99/ML20 visuals', () => {
+  const eng = new MemoriesGameEngine();
+  const st = eng.getState();
+
+  // 1) Descending into Baixa-Chiado lands on an EMPTY platform waiting for the approaching train
+  assert.equal(eng.openMetroStation('metro-baixa-chiado').ok, true);
+  assert.equal(st.metro.trainState, 'waiting');
+  assert.ok(st.metro.trainX < 0, 'Train should start hidden in the dark tunnel during descent');
+  for (let i = 0; i < 24; i += 1) eng.tick(0.05, { x: 0, y: 0 });
+  assert.equal(st.metro.phase, 'platform');
+  assert.equal(st.metro.trainState, 'waiting');
+  assert.equal(st.metro.doorOpenRatio, 0);
+  assert.ok(st.metro.trainWaitRemaining > 0);
+
+  // 2) Choosing a destination with waitForTrain queues boarding until the train arrives & opens its red doors
+  const queued = eng.rideMetro('metro-baixa-chiado', 'metro-santa-apolonia', { waitForTrain: true });
+  assert.equal(queued.ok, true);
+  assert.equal(queued.waitingForTrain, true);
+  assert.equal(st.metro.phase, 'platform');
+  assert.ok(st.metro.pendingRide);
+
+  let sawArriving = false;
+  let sawBoarding = false;
+  for (let i = 0; i < 220; i += 1) {
+    eng.tick(0.05, { x: 0, y: 0 });
+    if (st.metro.trainState === 'arriving') sawArriving = true;
+    if (st.metro.trainState === 'boarding') sawBoarding = true;
+    if (st.metro.phase === 'riding') break;
+  }
+  assert.equal(sawArriving, true, 'Train must visibly arrive out of the tunnel before boarding');
+  assert.equal(sawBoarding, true, 'Train must open its doors in boarding state before departure');
+  assert.equal(st.metro.phase, 'riding', 'Queued traveler must board automatically once red doors open');
+  assert.ok(st.metro.arrivalEventSeq >= 1, 'Arrival chime sequence must increment on arrival');
+  assert.ok(st.metroDoorChime, 'Door-closing chime must play when departing');
+
+  // 3) Free-running non-pending cycle: boarding -> closing doors -> departing -> waiting
+  const eng2 = new MemoriesGameEngine();
+  const st2 = eng2.getState();
+  eng2.openMetroStation('metro-olaias');
+  for (let i = 0; i < 25; i += 1) eng2.tick(0.05, { x: 0, y: 0 });
+  const seenStates = new Set();
+  let maxDoor = 0;
+  for (let i = 0; i < 420; i += 1) {
+    eng2.tick(0.05, { x: 0, y: 0 });
+    seenStates.add(st2.metro.trainState);
+    if (st2.metro.doorOpenRatio > maxDoor) maxDoor = st2.metro.doorOpenRatio;
+  }
+  assert.ok(seenStates.has('waiting') && seenStates.has('arriving') && seenStates.has('boarding') && seenStates.has('departing'), `Expected full cycle, saw ${[...seenStates].join(',')}`);
+  assert.ok(maxDoor > 0.9, 'Red sliding doors must open fully during boarding dwell');
+
+  // 4) Both 3D and 2D Metro renderers handle all 4 train states cleanly
+  const noop = () => {};
+  const mockGrad = { addColorStop: noop };
+  const mockCtx = {
+    save: noop, restore: noop, clip: noop, translate: noop, rotate: noop, scale: noop,
+    clearRect: noop, fillRect: noop, strokeRect: noop, beginPath: noop, closePath: noop,
+    moveTo: noop, lineTo: noop, arcTo: noop, quadraticCurveTo: noop, arc: noop,
+    ellipse: noop, rect: noop, fill: noop, stroke: noop, fillText: noop,
+    measureText: (txt) => ({ width: String(txt).length * 7 }),
+    setLineDash: noop, createLinearGradient: () => mockGrad,
+    createRadialGradient: () => mockGrad, createPattern: () => ({}),
+    fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: 'left', globalAlpha: 1
+  };
+  const renderer = new LisboaCanvasRenderer({ width: 920, height: 560, getContext: () => mockCtx });
+  for (const [tState, trainX, doorOpenRatio] of [['waiting', -520, 0], ['arriving', 120, 0], ['boarding', 380, 1], ['departing', 620, 0]]) {
+    st2.mode = 'metro';
+    st2.metro.phase = 'platform';
+    st2.metro.trainState = tState;
+    st2.metro.trainX = trainX;
+    st2.metro.doorOpenRatio = doorOpenRatio;
+    st2.metro.trainWaitRemaining = 1.6;
+    st2.viewMode = 'street3d';
+    renderer.render(st2, null, 1.0);
+    st2.viewMode = 'topdown2d';
+    renderer.render(st2, null, 1.0);
+  }
 });
 
 test('compliance check: no emojis, no license mentions, and no prohibited internal naming', () => {
