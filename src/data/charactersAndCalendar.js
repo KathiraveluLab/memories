@@ -138,8 +138,8 @@ export const LISBOA_RANDOM_NPC_CORRIDORS = [
   { patrolAxis: 'x', y: -1676, min: 580, max: 860 },
   { patrolAxis: 'x', y: 878, min: 580, max: 860 },
   { patrolAxis: 'x', y: -316, min: 3440, max: 3960 },
-  { patrolAxis: 'y', x: 3426, min: -120, max: 210 },
-  { patrolAxis: 'x', y: 542, min: 3445, max: 3980 },
+  { patrolAxis: 'y', x: 3474, min: -120, max: 210 },
+  { patrolAxis: 'x', y: 566, min: 3445, max: 3980 },
   { patrolAxis: 'x', y: -460, min: 3440, max: 3830 },
   { patrolAxis: 'x', y: 678, min: 3445, max: 3980 },
   { patrolAxis: 'x', y: 996, min: 2940, max: 4020 },
@@ -181,8 +181,8 @@ export const AMBIENT_NPCS = [
   { id: 'npc-6', name: 'Bairro Alto Stroller', x: 340, y: 676, patrolAxis: 'x', min: 245, max: 448, speed: 17, shirt: '#2c5f8a', hair: '#3b2e26', outfitId: 'lisbon-trench' },
   // Lively Parque das Nacoes (Expo '98) promenade strollers, commuters & Oceanario visitors
   { id: 'npc-7', name: 'Expo 98 Promenade Stroller', x: 3560, y: -316, patrolAxis: 'x', min: 3440, max: 3960, speed: 20, shirt: '#0284c7', hair: '#2a221e', outfitId: 'maritime-striped' },
-  { id: 'npc-8', name: 'Alameda dos Oceanos Walker', x: 3426, y: 80, patrolAxis: 'y', min: -120, max: 210, speed: 18, shirt: '#16a34a', hair: '#3b2b20', outfitId: 'tile-artisan' },
-  { id: 'npc-9', name: 'Oceanario Family Visitor', x: 3640, y: 542, patrolAxis: 'x', min: 3445, max: 3980, speed: 19, shirt: '#ea580c', hair: '#4a3222', outfitId: 'alfama-dress' },
+  { id: 'npc-8', name: 'Alameda dos Oceanos Walker', x: 3474, y: 80, patrolAxis: 'y', min: -120, max: 210, speed: 18, shirt: '#16a34a', hair: '#3b2b20', outfitId: 'tile-artisan' },
+  { id: 'npc-9', name: 'Oceanario Family Visitor', x: 3640, y: 566, patrolAxis: 'x', min: 3445, max: 3980, speed: 19, shirt: '#ea580c', hair: '#4a3222', outfitId: 'alfama-dress' },
   { id: 'npc-10', name: 'Gare do Oriente Commuter', x: 3580, y: -460, patrolAxis: 'x', min: 3440, max: 3830, speed: 22, shirt: '#334155', hair: '#2c2521', outfitId: 'lisbon-trench' },
   { id: 'npc-11', name: 'Marina das Nacoes Local', x: 3590, y: 678, patrolAxis: 'x', min: 3445, max: 3980, speed: 18, shirt: '#7c3aed', hair: '#3d2b1f', outfitId: 'bohemian-poncho' },
   { id: 'npc-12', name: 'Passeio das Tagides Stroller', x: 3480, y: 996, patrolAxis: 'x', min: 2940, max: 4020, speed: 20, shirt: '#0ea5e9', hair: '#5a3d28', outfitId: 'fado-blazer' }

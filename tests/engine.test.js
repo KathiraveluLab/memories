@@ -3646,6 +3646,23 @@ test('Parque das Nacoes figurines (Gil & Iberian Lynx) grow monotonically as cam
     assert.ok(rFar > 0 && rMid > rFar * 1.6, `${label} should grow noticeably from 320 to 160 (far=${rFar.toFixed(1)}, mid=${rMid.toFixed(1)})`);
     assert.ok(rClose > rMid * 1.6, `${label} should grow noticeably from 160 to 80 (mid=${rMid.toFixed(1)}, close=${rClose.toFixed(1)})`);
   }
+
+  // Solid collision check: neither players nor NPCs can walk through Gil, Water Volcanoes, or As Tagides
+  assert.equal(isOverworldPositionValid(3434, 28), false, 'Gil mascot must be solid');
+  assert.equal(isOverworldPositionValid(3434, 145), false, 'Water volcano fountain must be solid');
+  assert.equal(isOverworldPositionValid(3720, 526), false, 'As Tagides pool must be solid');
+  for (const person of [...AMBIENT_NPCS, ...RIVERSIDE_JOGGERS]) {
+    for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
+      const p = person.min + (person.max - person.min) * frac;
+      const px = person.patrolAxis === 'x' ? p : person.x;
+      const py = person.patrolAxis === 'y' ? p : person.y;
+      assert.equal(
+        isOverworldPositionValid(px, py),
+        true,
+        `${person.id} (${px.toFixed(0)}, ${py.toFixed(0)}) must not cut through solid buildings or sculptures`
+      );
+    }
+  }
 });
 
 test('Smooth Greater Lisboa terrain (zero Oriente/Belem cliffs) & photo-authentic Areeiro plaza', () => {

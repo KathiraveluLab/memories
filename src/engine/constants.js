@@ -10,6 +10,8 @@ import {
   NEIGHBORHOODS,
   ALL_LISBOA_NEIGHBORHOODS,
   DECORATIVE_STRUCTURES,
+  EXPO98_PARK_STRUCTURES,
+  OUTER_LISBOA_PARK_STRUCTURES,
   FERRY_TERMINAL,
   FERRY_DESTINATIONS,
   SANTA_JUSTA_LIFT,
@@ -145,7 +147,35 @@ export const SOLID_OVERWORLD_RECTS = [
   { x: FERRY_TERMINAL.x, y: FERRY_TERMINAL.y, w: FERRY_TERMINAL.w, h: FERRY_TERMINAL.h, id: FERRY_TERMINAL.id },
   { x: SANTA_JUSTA_LIFT.x, y: SANTA_JUSTA_LIFT.y, w: SANTA_JUSTA_LIFT.w, h: SANTA_JUSTA_LIFT.h, id: SANTA_JUSTA_LIFT.id },
   // Aeroporto Humberto Delgado (LIS) Fenced Airside Runway 03/21 Perimeter (prevents walking onto active runway!)
-  { x: 2880, y: -2345, w: 1380, h: 345, id: 'aeroporto-runway-fence' }
+  { x: 2880, y: -2345, w: 1380, h: 345, id: 'aeroporto-runway-fence' },
+  // Solid outdoor sculptures, water volcanoes, fountains & plaza monuments (prevents players/NPCs walking through Gil or fountains!)
+  ...[...EXPO98_PARK_STRUCTURES, ...OUTER_LISBOA_PARK_STRUCTURES]
+    .map((s) => {
+      if (s.type === 'gil-mascot') return { x: s.x - 14, y: s.y - 9, w: 28, h: 18, id: s.id };
+      if (s.type === 'homem-sol') return { x: s.x - 18, y: s.y - 14, w: 36, h: 28, id: s.id };
+      if (s.type === 'expo-vent-tower') return { x: s.x - 8, y: s.y - 8, w: 16, h: 16, id: s.id };
+      if (s.type === 'water-volcano') {
+        const rad = (s.radius || 13) + 5;
+        return { x: s.x - rad, y: s.y - rad, w: rad * 2, h: rad * 2, id: s.id };
+      }
+      if (s.type === 'tagides-fountain') {
+        const rad = s.radius || 20;
+        return { x: s.x - rad, y: s.y - rad, w: rad * 2, h: rad * 2, id: s.id };
+      }
+      if (s.type === 'pombal-column') {
+        const rad = s.radius || 22;
+        return { x: s.x - rad, y: s.y - rad, w: rad * 2, h: rad * 2, id: s.id };
+      }
+      if (s.type === 'areeiro-rotunda') {
+        const rad = 22;
+        return { x: s.x - rad, y: s.y - rad, w: rad * 2, h: rad * 2, id: s.id };
+      }
+      if ((s.type === 'lynx-sculpture' || s.type === 'estufa-conservatory') && s.w && s.h) {
+        return { x: s.x, y: s.y, w: s.w, h: s.h, id: s.id };
+      }
+      return null;
+    })
+    .filter(Boolean)
 ];
 
 export const FERRY_PIER_ZONES = {
