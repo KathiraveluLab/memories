@@ -6,6 +6,7 @@ export * from './data/districts.js';
 export * from './data/landmarks.js';
 export * from './data/walkingNetwork.js';
 export * from './data/venues.js';
+export * from './data/residential.js';
 export * from './data/transit.js';
 export * from './data/charactersAndCalendar.js';
 

@@ -50,6 +50,7 @@ import {
   getStationLineIds,
   getDirectStationsOnLine,
   VENUES,
+  LISBOA_RESIDENTIAL_BUILDINGS,
   REST_SPOTS,
   TRANSIT_LINES,
   AMBIENT_NPCS,
@@ -2244,8 +2245,8 @@ test('Unified seamless open-world Lisboa: ZERO portals, continuous foot walking,
   assert.equal(getNeighborhoodAt(1151, 546).id, 'chiado');
 
   // 8. All non-residential landmarks (including Aeroporto Terminal 1, Estadio da Luz, Torre Vasco da Gama, Centro Comercial Vasco da Gama, Colombo, IST Alameda & Hard Rock Cafe Restauradores) are enterable; private residences are excluded; energy & fullness drain gently!
-  assert.equal(LISBOA_CORRIDOR_LANDMARKS.length, 102);
-  assert.equal(ENTERABLE_LANDMARK_VENUES.length, 131);
+  assert.equal(LISBOA_CORRIDOR_LANDMARKS.length, 129);
+  assert.equal(ENTERABLE_LANDMARK_VENUES.length, 158);
   assert.equal(ALL_ENTERABLE_VENUES.length, VENUES.length + ENTERABLE_LANDMARK_VENUES.length);
   assert.ok(ALL_ENTERABLE_VENUES.every((v) => !v.isPrivateResidence), 'Private residential buildings must not be enterable');
 
@@ -4040,4 +4041,115 @@ test('True-Lisboa geographic integrity check', () => {
   // 7) Mislabeled Cais do Sodre / Gulbenkian spots no longer claim Belem / Zoo Teleferico
   assert.equal(/Belem/i.test(spotById('belem-confeitaria').name), false, 'Cais do Sodre confeitaria should not claim Belem');
   assert.equal(/Teleferico|Zoo/i.test(spotById('gulbenkian-zoo-teleferico').name), false, 'Gulbenkian spot should not claim Zoo Teleferico');
+});
+
+test('Dense Lisbon urban infill: 27 real missing landmarks + city-wide residential blocks have zero overlaps and stay solid/non-enterable', () => {
+  // 1) All 5 authentic architectural eras populated across Greater Lisboa
+  assert.ok(
+    LISBOA_RESIDENTIAL_BUILDINGS.length >= 140,
+    `Expected >= 140 residential infill blocks, got ${LISBOA_RESIDENTIAL_BUILDINGS.length}`
+  );
+  const eras = new Set(LISBOA_RESIDENTIAL_BUILDINGS.map((b) => b.archEra));
+  for (const era of [
+    'pombaline-azulejo',
+    'avenidas-novas',
+    'alvalade-modernist',
+    'olivais-suburban',
+    'expo98-contemporary'
+  ]) {
+    assert.ok(eras.has(era), `Missing residential architectural era: ${era}`);
+  }
+
+  // 2) Zero overlaps between residential blocks and enterable venues, Metro stations, or each other
+  const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const enterables = ALL_ENTERABLE_VENUES.filter((v) => Number.isFinite(v.x));
+  const metros = ALL_METRO_STATIONS.filter((m) => Number.isFinite(m.x));
+  for (let i = 0; i < LISBOA_RESIDENTIAL_BUILDINGS.length; i += 1) {
+    const r = LISBOA_RESIDENTIAL_BUILDINGS[i];
+    assert.equal(r.isPrivateResidence, true);
+    assert.equal(findEnterableVenueById(r.id), null, `Residential block ${r.id} must not be enterable`);
+    assert.equal(
+      isOverworldPositionValid(r.x + r.w * 0.5, r.y + r.h * 0.5),
+      false,
+      `Residential block ${r.id} center must be solid`
+    );
+    for (let j = i + 1; j < LISBOA_RESIDENTIAL_BUILDINGS.length; j += 1) {
+      assert.equal(overlap(r, LISBOA_RESIDENTIAL_BUILDINGS[j]), false, `Residential overlap: ${r.id} / ${LISBOA_RESIDENTIAL_BUILDINGS[j].id}`);
+    }
+    for (const v of enterables) {
+      assert.equal(overlap(r, v), false, `Residential/venue overlap: ${r.id} / ${v.id}`);
+    }
+    for (const m of metros) {
+      assert.equal(overlap(r, m), false, `Residential/metro overlap: ${r.id} / ${m.id}`);
+    }
+  }
+
+  // 3) Key newly added real-world Lisbon landmarks are enterable and render cleanly in 3D street view
+  const engine = new MemoriesGameEngine();
+  const state = engine.getState();
+  const mustExist = [
+    'site-maat-belem',
+    'site-central-tejo-eletricidade',
+    'site-lx-factory-alcantara',
+    'site-museu-arte-antiga',
+    'site-palacio-ajuda',
+    'site-basilica-da-estrela',
+    'site-assembleia-sao-bento',
+    'site-santos-design-district',
+    'site-torres-amoreiras',
+    'site-mercado-campo-ourique',
+    'site-panoramico-monsanto',
+    'site-estacao-rossio-1890',
+    'site-teatro-dona-maria-ii',
+    'site-coliseu-recreios',
+    'site-mesquita-central-lisboa',
+    'site-el-corte-ingles-lisboa',
+    'site-torreoes-campolide',
+    'site-cinemateca-portuguesa',
+    'site-iscte-iul-entrecampos',
+    'site-universidade-catolica-palma',
+    'site-panteao-nacional',
+    'site-museu-nacional-azulejo',
+    'site-miradouro-graca-convento',
+    'site-marvila-fabrica-braco-prata',
+    'site-fil-parque-nacoes',
+    'site-olaias-plaza-parque',
+    'site-parque-oeste-alta-lisboa'
+  ];
+  for (const id of mustExist) {
+    const v = findEnterableVenueById(id);
+    assert.ok(v, `Missing new landmark ${id}`);
+    assert.equal(isOverworldPositionValid(v.spawnOutside.x, v.spawnOutside.y), true, `Bad spawnOutside for ${id}`);
+  }
+
+  // Smoke render 3D street view around each bespoke new facade + surrounding residential blocks
+  const noop = () => {};
+  const mockCtx = {
+    fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, font: '12px sans-serif',
+    textAlign: 'left', textBaseline: 'alphabetic', globalAlpha: 1, globalCompositeOperation: 'source-over',
+    save: noop, restore: noop, translate: noop, scale: noop, rotate: noop, setLineDash: noop,
+    beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop, arc: noop, arcTo: noop,
+    ellipse: noop, quadraticCurveTo: noop, bezierCurveTo: noop, rect: noop,
+    fillRect: noop, strokeRect: noop, clearRect: noop, fill: noop, stroke: noop, clip: noop,
+    fillText: noop, strokeText: noop, putImageData: noop, drawImage: noop,
+    measureText: (t) => ({ width: String(t || '').length * 6.5 }),
+    createLinearGradient: () => ({ addColorStop: noop }),
+    createRadialGradient: () => ({ addColorStop: noop }),
+    createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) })
+  };
+  const r3d = new LisboaStreetView3DRenderer(920, 560);
+  const shots = [
+    { x: -880, y: 310, yaw: Math.PI * 0.5 },
+    { x: -1280, y: 920, yaw: -Math.PI * 0.5 },
+    { x: -1020, y: -1080, yaw: Math.PI * 0.5 },
+    { x: -1295, y: -420, yaw: -Math.PI * 0.5 },
+    { x: 700, y: -410, yaw: Math.PI * 0.5 },
+    { x: 2690, y: 920, yaw: -Math.PI * 0.5 }
+  ];
+  for (const s of shots) {
+    state.player.x = s.x;
+    state.player.y = s.y;
+    state.cameraYaw = s.yaw;
+    assert.doesNotThrow(() => r3d.render(mockCtx, state, null, 1.2));
+  }
 });

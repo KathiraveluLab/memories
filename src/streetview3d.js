@@ -276,6 +276,8 @@ export class LisboaStreetView3DRenderer {
         this.drawSantaJustaTower3D(ctx, cam, item.highlighted, isEvening, animTime);
       } else if (item.kind === 'city-district-spot') {
         this.drawCityDistrictSpot3D(ctx, cam, item.spot, item.highlighted, isEvening, animTime, state);
+      } else if (item.kind === 'residential') {
+        this.drawResidentialBuilding3D(ctx, cam, item.bldg, isEvening, isGolden);
       } else if (item.kind === 'monument') {
         this.drawCamoesMonument3D(ctx, cam, item.struct, isEvening, animTime, item.highlighted);
       } else if (item.kind === 'expo98-structure') {

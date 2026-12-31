@@ -28,6 +28,7 @@ import {
   LISBOA_CORRIDOR_LANDMARKS,
   TRANSIT_LINES,
   VENUES,
+  LISBOA_RESIDENTIAL_BUILDINGS,
   REST_SPOTS,
   RIVERSIDE_BENCHES,
   CASTANHA_VENDORS,
@@ -1978,6 +1979,19 @@ class _Mixin {
         highlighted:
           (nearbyInteraction?.type === 'city-district-spot' && nearbyInteraction.spotId === spot.id) ||
           state.activeCityDistrictSpotId === spot.id
+      });
+    }
+
+    // Solid non-enterable Lisbon residential apartment blocks across Greater Lisboa avenues
+    for (const bldg of LISBOA_RESIDENTIAL_BUILDINGS) {
+      if (!inRange(bldg.x, bldg.y, bldg.x + bldg.w, bldg.y + bldg.h)) continue;
+      list.push({
+        kind: 'residential',
+        x0: bldg.x,
+        y0: bldg.y,
+        x1: bldg.x + bldg.w,
+        y1: bldg.y + bldg.h,
+        bldg
       });
     }
 

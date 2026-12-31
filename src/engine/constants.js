@@ -37,6 +37,7 @@ import {
   getDirectStationsOnLine,
   computeMetroNetworkRoute,
   VENUES,
+  LISBOA_RESIDENTIAL_BUILDINGS,
   REST_SPOTS,
   TRANSIT_LINES,
   FUNICULAR_LINES,
@@ -193,6 +194,7 @@ export const ALL_MEMORIES = getAllMemoryCatalog();
 
 export const SOLID_OVERWORLD_RECTS = [
   ...VENUES.map((v) => ({ x: v.x, y: v.y, w: v.w, h: v.h, id: v.id })),
+  ...LISBOA_RESIDENTIAL_BUILDINGS.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, id: b.id })),
   ...DECORATIVE_STRUCTURES.map((d) => ({ x: d.x, y: d.y, w: d.w, h: d.h, id: d.id })),
   ...ALL_METRO_STATIONS.filter((m) => Number.isFinite(m.x)).map((m) => ({ x: m.x, y: m.y, w: m.w, h: m.h, id: m.id })),
   ...CITY_DISTRICT_SPOTS.map((s) => ({ x: s.worldX, y: s.worldY, w: s.w, h: s.h, id: s.id })),
@@ -641,12 +643,43 @@ export function isPointOnSidewalk(px, py) {
   return true;
 }
 
+// Coarse 2D spatial hash over SOLID_OVERWORLD_RECTS for fast collision checks across dense city blocks
+const SOLID_GRID_CELL = 400;
+const SOLID_RECT_GRID = new Map();
+for (const rect of SOLID_OVERWORLD_RECTS) {
+  const gx0 = Math.floor(rect.x / SOLID_GRID_CELL);
+  const gx1 = Math.floor((rect.x + rect.w) / SOLID_GRID_CELL);
+  const gy0 = Math.floor(rect.y / SOLID_GRID_CELL);
+  const gy1 = Math.floor((rect.y + rect.h) / SOLID_GRID_CELL);
+  for (let gx = gx0; gx <= gx1; gx += 1) {
+    for (let gy = gy0; gy <= gy1; gy += 1) {
+      const key = `${gx},${gy}`;
+      let bucket = SOLID_RECT_GRID.get(key);
+      if (!bucket) {
+        bucket = [];
+        SOLID_RECT_GRID.set(key, bucket);
+      }
+      bucket.push(rect);
+    }
+  }
+}
+
 export function isOverworldPositionValid(x, y, radius = PLAYER_RADIUS) {
   if (x < WORLD_MIN_X + 40 + radius || x > WORLD_MAX_X - 40 - radius) return false;
   if (y < WORLD_MIN_Y + 6 + radius || y > WATERFRONT_Y - 12 - radius) return false;
-  for (const rect of SOLID_OVERWORLD_RECTS) {
-    if (circleIntersectsRect(x, y, radius, rect)) {
-      return false;
+  const gx0 = Math.floor((x - radius) / SOLID_GRID_CELL);
+  const gx1 = Math.floor((x + radius) / SOLID_GRID_CELL);
+  const gy0 = Math.floor((y - radius) / SOLID_GRID_CELL);
+  const gy1 = Math.floor((y + radius) / SOLID_GRID_CELL);
+  for (let gx = gx0; gx <= gx1; gx += 1) {
+    for (let gy = gy0; gy <= gy1; gy += 1) {
+      const bucket = SOLID_RECT_GRID.get(`${gx},${gy}`);
+      if (!bucket) continue;
+      for (const rect of bucket) {
+        if (circleIntersectsRect(x, y, radius, rect)) {
+          return false;
+        }
+      }
     }
   }
   return true;

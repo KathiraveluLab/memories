@@ -89,5 +89,18 @@ export const LISBOA_LANDMARK_GEO_PINS = [
   { id: 'site-pavilhao-de-portugal', name: 'Pavilhao de Portugal', kind: 'landmark', lat: 38.7662, lon: -9.0956, color: '#0284c7' },
   { id: 'site-cc-vasco-da-gama', name: 'Centro Comercial Vasco da Gama', kind: 'shop', lat: 38.7676, lon: -9.0972, color: '#0284c7' },
   { id: 'site-torre-vasco-da-gama', name: 'Torre Vasco da Gama', kind: 'landmark', lat: 38.7746, lon: -9.0913, color: '#0284c7' },
-  { id: 'aeroporto-terminal1-landmark', name: 'Aeroporto Humberto Delgado (T1)', kind: 'landmark', lat: 38.7742, lon: -9.1342, color: '#dc2626' }
+  { id: 'aeroporto-terminal1-landmark', name: 'Aeroporto Humberto Delgado (T1)', kind: 'landmark', lat: 38.7742, lon: -9.1342, color: '#dc2626' },
+  { id: 'site-maat-belem', name: 'MAAT (Belem)', kind: 'landmark', lat: 38.6959, lon: -9.1942, color: '#0284c7' },
+  { id: 'site-lx-factory-alcantara', name: 'LX Factory (Alcantara)', kind: 'shop', lat: 38.7035, lon: -9.1788, color: '#b84a32' },
+  { id: 'site-museu-arte-antiga', name: 'Museu Nacional de Arte Antiga', kind: 'landmark', lat: 38.7058, lon: -9.1618, color: '#1b4d89' },
+  { id: 'site-palacio-ajuda', name: 'Palacio Nacional da Ajuda', kind: 'landmark', lat: 38.7076, lon: -9.1977, color: '#ca8a04' },
+  { id: 'site-basilica-da-estrela', name: 'Basilica da Estrela', kind: 'landmark', lat: 38.7133, lon: -9.1605, color: '#ca8a04' },
+  { id: 'site-assembleia-sao-bento', name: 'Palacio de Sao Bento (Assembleia)', kind: 'landmark', lat: 38.7124, lon: -9.1536, color: '#1b4d89' },
+  { id: 'site-torres-amoreiras', name: 'Torres das Amoreiras', kind: 'shop', lat: 38.7235, lon: -9.1619, color: '#d97706' },
+  { id: 'site-estacao-rossio-1890', name: 'Estacao do Rossio (1890)', kind: 'landmark', lat: 38.7145, lon: -9.1407, color: '#ca8a04' },
+  { id: 'site-teatro-dona-maria-ii', name: 'Teatro Nacional D. Maria II', kind: 'landmark', lat: 38.7148, lon: -9.1394, color: '#b45309' },
+  { id: 'site-mesquita-central-lisboa', name: 'Mesquita Central de Lisboa', kind: 'landmark', lat: 38.7366, lon: -9.1592, color: '#0284c7' },
+  { id: 'site-iscte-iul-entrecampos', name: 'ISCTE-IUL (Entre Campos)', kind: 'landmark', lat: 38.7487, lon: -9.1535, color: '#1d4ed8' },
+  { id: 'site-panteao-nacional', name: 'Panteao Nacional', kind: 'landmark', lat: 38.7150, lon: -9.1247, color: '#ca8a04' },
+  { id: 'site-museu-nacional-azulejo', name: 'Museu Nacional do Azulejo', kind: 'landmark', lat: 38.7248, lon: -9.1136, color: '#1d4ed8' }
 ];

@@ -2897,6 +2897,95 @@ class _Mixin {
         }
         this.drawPoly3D(ctx, cam, [[cx - 38, y0 + 46, gz + 114], [cx + 38, y0 + 46, gz + 114], [cx + 22, y0 + 34, gz + 150], [cx, y0 + 28, gz + 162], [cx - 22, y0 + 34, gz + 150]], '#f8fafc', '#94a3b8', 1.2);
         drawRectBox(cx - 8, y0 + 22, cx + 8, y0 + 36, gz + 160, gz + 178, '#f8fafc', '#e2e8f0', '#cbd5e1', '#64748b');
+      } else if (style === 'maat-wave') {
+        // MAAT (2016) undulating white ceramic wave roof & Tagus glass gallery entrance
+        drawRectBox(x0 + 8, y0 + 18, x1 - 8, y1 - 8, gz, gz + 26, '#e2e8f0', '#cbd5e1', '#0284c7', highlighted ? '#facc15' : '#475569');
+        const segs = 7;
+        for (let i = 0; i < segs; i += 1) {
+          const u0 = i / segs;
+          const u1 = (i + 1) / segs;
+          const sx0 = x0 + (x1 - x0) * u0;
+          const sx1 = x0 + (x1 - x0) * u1;
+          const h0 = gz + 16 + Math.sin(u0 * Math.PI) * 52;
+          const h1 = gz + 16 + Math.sin(u1 * Math.PI) * 52;
+          this.drawPoly3D(ctx, cam, [[sx0, y0 + 6, h0], [sx1, y0 + 6, h1], [sx1, y1, gz + 14], [sx0, y1, gz + 14]], shadeColor('#f8fafc', 0.94 + u0 * 0.06, isEvening), '#cbd5e1', 0.9);
+          this.drawPoly3D(ctx, cam, [[sx0, y1, gz + 14], [sx1, y1, gz + 14], [sx1, y1, gz + 10], [sx0, y1, gz + 10]], '#e2e8f0', '#94a3b8', 0.7);
+        }
+        if (cam.camY > y1 - 6) {
+          this.drawPoly3D(ctx, cam, [[cx - 46, y1 - 7.4, gz + 4], [cx + 46, y1 - 7.4, gz + 4], [cx + 46, y1 - 7.4, gz + 34], [cx - 46, y1 - 7.4, gz + 34]], isEvening ? '#fde68a' : '#0c4a6e', '#94a3b8', 1.2);
+        }
+      } else if (style === 'basilica-dome') {
+        // Basilica da Estrela (1790) & Panteao Nacional (1682): Lioz limestone neoclassical pediment, twin bell towers, ribbed drum & white cupola dome
+        drawRectBox(x0 + 6, y0 + 12, x1 - 6, y1, gz, gz + 76, '#f4efe4', '#dfd6c5', '#e8e2d5', highlighted ? '#facc15' : '#645c50');
+        // Neoclassical entrance pediment
+        this.drawPoly3D(ctx, cam, [[cx - 48, y1 + 1, gz + 76], [cx + 48, y1 + 1, gz + 76], [cx, y1 + 1, gz + 104]], '#faf6ee', '#645c50', 1.2);
+        // Twin corner bell towers
+        for (const [tx0, tx1] of [[x0 + 8, x0 + 44], [x1 - 44, x1 - 8]]) {
+          drawRectBox(tx0, y1 - 36, tx1, y1 - 2, gz + 76, gz + 128, '#f5f0e6', '#dcd3c2', '#e8e2d5', '#645c50');
+          this.drawPoly3D(ctx, cam, [[tx0 + 2, y1 - 34, gz + 128], [tx1 - 2, y1 - 34, gz + 128], [(tx0 + tx1) * 0.5, y1 - 19, gz + 150]], '#d6cbb5', '#645c50', 1.0);
+        }
+        // Grand white ribbed drum & Baroque dome + lantern
+        drawRectBox(cx - 38, y0 + 20, cx + 38, y0 + 92, gz + 76, gz + 122, '#faf8f3', '#e2dcd0', '#f1ede4', '#78716c');
+        this.drawPoly3D(ctx, cam, [[cx - 36, y0 + 88, gz + 122], [cx + 36, y0 + 88, gz + 122], [cx + 22, y0 + 70, gz + 158], [cx, y0 + 56, gz + 172], [cx - 22, y0 + 70, gz + 158]], '#ffffff', '#94a3b8', 1.3);
+        this.drawPoly3D(ctx, cam, [[cx - 36, y0 + 24, gz + 122], [cx + 36, y0 + 24, gz + 122], [cx + 22, y0 + 42, gz + 158], [cx, y0 + 56, gz + 172], [cx - 22, y0 + 42, gz + 158]], '#e2e8f0', '#94a3b8', 1.1);
+        drawRectBox(cx - 8, y0 + 48, cx + 8, y0 + 64, gz + 170, gz + 190, '#f8fafc', '#e2e8f0', '#cbd5e1', '#64748b');
+        if (cam.camY > y1 - 4) {
+          for (const ox of [-44, 0, 44]) {
+            this.drawPoly3D(ctx, cam, [[cx + ox - 12, y1 + 0.5, gz + 6], [cx + ox + 12, y1 + 0.5, gz + 6], [cx + ox + 12, y1 + 0.5, gz + 54], [cx + ox - 12, y1 + 0.5, gz + 54]], isEvening ? '#fde68a' : '#2c4159', '#645c50', 1.2);
+          }
+        }
+      } else if (style === 'amoreiras-towers') {
+        // Postmodern Tomas Taveira (1985) Torres das Amoreiras: terracotta-pink, ochre & cobalt triple towers above galleria podium
+        drawRectBox(x0 + 4, y0 + 12, x1 - 4, y1, gz, gz + 48, '#e8d8cc', '#cdb8a8', '#1d4ed8', highlighted ? '#facc15' : '#475569');
+        const towers = [
+          { tx0: x0 + 6, tx1: x0 + 54, h: 162, wall: '#d98a7c', side: '#b8685c', crown: '#1d4ed8' },
+          { tx0: cx - 24, tx1: cx + 24, h: 192, wall: '#e2b15d', side: '#c2903c', crown: '#b91c1c' },
+          { tx0: x1 - 54, tx1: x1 - 6, h: 152, wall: '#5c82b8', side: '#3b6296', crown: '#f59e0b' }
+        ];
+        for (const t of towers) {
+          drawRectBox(t.tx0, y0 + 18, t.tx1, y1 - 12, gz + 48, gz + t.h, t.wall, t.side, t.crown, '#334155');
+          const tmx = (t.tx0 + t.tx1) * 0.5;
+          this.drawPoly3D(ctx, cam, [[t.tx0, y1 - 12, gz + t.h], [t.tx1, y1 - 12, gz + t.h], [tmx, y0 + 48, gz + t.h + 26]], t.crown, '#1e293b', 1.1);
+          if (cam.camY > y1 - 12) {
+            for (let fz = 66; fz < t.h - 10; fz += 22) {
+              this.drawLine3D(ctx, cam, [t.tx0 + 6, y1 - 11.4, gz + fz], [t.tx1 - 6, y1 - 11.4, gz + fz], isEvening ? '#fef08a' : '#1e293b', 2.4);
+            }
+          }
+        }
+      } else if (style === 'rossio-station') {
+        // 1890 Neo-Manueline Estacao do Rossio: ornate cream limestone, twin horseshoe portals & corner clock turret
+        drawRectBox(x0 + 6, y0 + 12, x1 - 6, y1, gz, gz + 94, '#f2ebdd', '#dad0be', '#ca8a04', highlighted ? '#facc15' : '#57534e');
+        // Corner ornate Neo-Manueline clock turret
+        drawRectBox(x1 - 44, y0 + 8, x1 - 8, y0 + 46, gz + 94, gz + 144, '#efe5d2', '#d4c8b2', '#ca8a04', '#57534e');
+        this.drawPoly3D(ctx, cam, [[x1 - 42, y0 + 10, gz + 144], [x1 - 10, y0 + 10, gz + 144], [x1 - 26, y0 + 27, gz + 170]], '#94a3b8', '#475569', 1.0);
+        // Twin dramatic horseshoe portals (visible from north street or south side)
+        const portalFaceY = spot.doorSide === 'north' ? y0 + 11.4 : y1 + 0.6;
+        for (const ox of [-42, 42]) {
+          this.drawPoly3D(ctx, cam, [
+            [cx + ox - 20, portalFaceY, gz + 4],
+            [cx + ox + 20, portalFaceY, gz + 4],
+            [cx + ox + 24, portalFaceY, gz + 38],
+            [cx + ox + 12, portalFaceY, gz + 58],
+            [cx + ox, portalFaceY, gz + 64],
+            [cx + ox - 12, portalFaceY, gz + 58],
+            [cx + ox - 24, portalFaceY, gz + 38]
+          ], isEvening ? '#fde68a' : '#1e293b', '#ca8a04', 2.0);
+        }
+      } else if (style === 'mesquita-lisboa') {
+        // Mesquita Central de Lisboa (1985): luminous white marble volume, domed prayer hall, pointed-arch portico & slender minaret
+        drawRectBox(x0 + 8, y0 + 14, x1 - 8, y1, gz, gz + 72, '#f8fafc', '#e2e8f0', '#0284c7', highlighted ? '#facc15' : '#64748b');
+        // Central white prayer dome with cobalt trim collar
+        drawRectBox(cx - 34, y0 + 28, cx + 34, y0 + 96, gz + 72, gz + 94, '#ffffff', '#e2e8f0', '#0284c7', '#64748b');
+        this.drawPoly3D(ctx, cam, [[cx - 32, y0 + 92, gz + 94], [cx + 32, y0 + 92, gz + 94], [cx + 18, y0 + 74, gz + 128], [cx, y0 + 62, gz + 140], [cx - 18, y0 + 74, gz + 128]], '#ffffff', '#0284c7', 1.2);
+        this.drawPoly3D(ctx, cam, [[cx - 32, y0 + 32, gz + 94], [cx + 32, y0 + 32, gz + 94], [cx + 18, y0 + 50, gz + 128], [cx, y0 + 62, gz + 140], [cx - 18, y0 + 50, gz + 128]], '#e2e8f0', '#0284c7', 1.0);
+        // Slender white minaret tower rising on eastern flank
+        drawRectBox(x1 - 36, y0 + 18, x1 - 12, y0 + 42, gz, gz + 162, '#ffffff', '#cbd5e1', '#0284c7', '#475569');
+        this.drawPoly3D(ctx, cam, [[x1 - 34, y0 + 40, gz + 162], [x1 - 14, y0 + 40, gz + 162], [x1 - 24, y0 + 30, gz + 186]], '#0284c7', '#0f172a', 1.0);
+        // Pointed-arch entrance portico
+        const archY = spot.doorSide === 'north' ? y0 + 13.4 : y1 + 0.6;
+        for (const ox of [-48, 0, 48]) {
+          this.drawPoly3D(ctx, cam, [[cx + ox - 12, archY, gz + 4], [cx + ox + 12, archY, gz + 4], [cx + ox + 12, archY, gz + 38], [cx + ox, archY, gz + 50], [cx + ox - 12, archY, gz + 38]], isEvening ? '#fde68a' : '#0c4a6e', '#0284c7', 1.3);
+        }
       } else {
         // Classical Lisbon limestone landmark (Rossio, Mae d'Agua Aqueduct, Gulbenkian, Reitoria, Monasteries & Historic Manors)
         const wallC = style === 'historic-manor' ? '#f5e4c8' : style === 'monastery-gothic' ? '#e7dfd0' : '#efe8da';
@@ -3406,6 +3495,166 @@ class _Mixin {
       ctx.textAlign = 'center';
       ctx.fillText(txt, labelPt.x, labelPt.y + 3);
       ctx.restore();
+    }
+  }
+
+  drawResidentialBuilding3D(ctx, cam, bldg, isEvening, isGolden) {
+    const x0 = bldg.x;
+    const x1 = bldg.x + bldg.w;
+    const y0 = bldg.y;
+    const y1 = bldg.y + bldg.h;
+    const cx = (x0 + x1) * 0.5;
+    const cy = (y0 + y1) * 0.5;
+    const dist = Math.hypot(clamp(cam.camX, x0, x1) - cam.camX, clamp(cam.camY, y0, y1) - cam.camY);
+
+    // Anchor cleanly to sloped Lisbon terrain
+    const zSW = getTerrainElevation(x0, y1);
+    const zSE = getTerrainElevation(x1, y1);
+    const zNW = getTerrainElevation(x0, y0);
+    const zNE = getTerrainElevation(x1, y0);
+    const minCornerZ = Math.min(zSW, zSE, zNW, zNE);
+    const maxCornerZ = Math.max(zSW, zSE, zNW, zNE);
+    const baseZ = Math.max((zSW + zSE + zNW + zNE) * 0.25, maxCornerZ - 5);
+    const skirtZ = Math.min(minCornerZ - 6, baseZ - 4);
+    const storyH = bldg.archEra === 'expo98-contemporary' || bldg.archEra === 'olivais-suburban' ? 19 : 18;
+    const wallH = 26 + bldg.stories * storyH;
+    const topZ = baseZ + wallH;
+
+    // Subtle ground cast shadow (skip for distant blocks)
+    if (dist < 780) {
+      const sunVec = getSunShadowVector(isEvening, isGolden);
+      const sLen = Math.min(wallH * 0.42, 60);
+      const sx = sunVec.dx * sLen;
+      const sy = sunVec.dy * sLen;
+      this.drawPoly3D(
+        ctx,
+        cam,
+        [
+          [x0 + sx, y1 + sy, getTerrainElevation(x0 + sx, y1 + sy) + 0.3],
+          [x1 + sx, y1 + sy, getTerrainElevation(x1 + sx, y1 + sy) + 0.3],
+          [x1 + sx, y0 + sy, getTerrainElevation(x1 + sx, y0 + sy) + 0.3],
+          [x0 + sx, y0 + sy, getTerrainElevation(x0 + sx, y0 + sy) + 0.3]
+        ],
+        sunVec.tint
+      );
+    }
+
+    const fogHex = (hex, shade) => {
+      const shaded = shadeColor(hex, shade, isEvening);
+      return blendHexWithFog(shaded, dist, isEvening, isGolden);
+    };
+    const strokeCol = dist > 860 ? null : 'rgba(30, 41, 59, 0.36)';
+    const wallFront = fogHex(bldg.wallColor, 1.0);
+    const wallBack = fogHex(bldg.wallColor, 0.92);
+    const wallWest = fogHex(bldg.wallColor, 0.86);
+    const wallEast = fogHex(bldg.wallColor, 0.78);
+    const trimCol = fogHex(bldg.trimColor, 0.95);
+    const isFlatRoof = bldg.archEra === 'olivais-suburban' || bldg.archEra === 'expo98-contemporary';
+
+    const drawFacade = (p0, p1, fill, isPrimarySide) => {
+      const wallPts = [
+        [p0[0], p0[1], skirtZ],
+        [p1[0], p1[1], skirtZ],
+        [p1[0], p1[1], topZ],
+        [p0[0], p0[1], topZ]
+      ];
+      this.drawPoly3D(ctx, cam, wallPts, fill, strokeCol, 0.9);
+      if (dist > 680) return;
+
+      const fx = p1[0] - p0[0];
+      const fy = p1[1] - p0[1];
+      const fLen = Math.hypot(fx, fy);
+      if (fLen < 20) return;
+      // Normal pointing outward slightly to avoid z-fighting
+      const nx = -fy / fLen;
+      const ny = fx / fLen;
+      const eps = 0.45;
+      const lerpw = (u, z) => [p0[0] + fx * u + nx * eps, p0[1] + fy * u + ny * eps, z];
+
+      // Azulejo ceramic tile accent band or full facade tint grid
+      if (bldg.hasAzulejo && isPrimarySide) {
+        const tileFill = isEvening ? shadeColor(bldg.tileAccent, 0.52, true) : bldg.tileAccent;
+        this.drawPoly3D(ctx, cam, [lerpw(0.02, baseZ + 22), lerpw(0.98, baseZ + 22), lerpw(0.98, topZ - 5), lerpw(0.02, topZ - 5)], tileFill, null);
+        if (dist < 460) {
+          ctx.globalAlpha = 0.24;
+          for (let g = 1; g < 6; g += 1) {
+            this.drawLine3D(ctx, cam, lerpw(g / 6, baseZ + 22), lerpw(g / 6, topZ - 5), '#f8fafc', 0.9);
+          }
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // Ground-floor stone plinth & optional neighborhood shopfront awning
+      this.drawPoly3D(ctx, cam, [lerpw(0, skirtZ), lerpw(1, skirtZ), lerpw(1, baseZ + 22), lerpw(0, baseZ + 22)], fogHex(bldg.hasGroundShop ? '#d6cbb8' : '#b8afa0', 0.88), strokeCol, 0.7);
+      if (bldg.hasGroundShop && isPrimarySide) {
+        this.drawPoly3D(ctx, cam, [lerpw(0.14, baseZ + 20), lerpw(0.86, baseZ + 20), lerpw(0.86, baseZ + 24), lerpw(0.14, baseZ + 24)], trimCol, '#1e293b', 0.7);
+        if (dist < 380 && bldg.shopSign) {
+          const sp = this.projectWorldPt(cam, (p0[0] + p1[0]) * 0.5 + nx * 1.2, (p0[1] + p1[1]) * 0.5 + ny * 1.2, baseZ + 22);
+          if (sp && sp.cz > 24) {
+            const ss = clamp(this.focal / sp.cz, 0.4, 1.0);
+            ctx.save();
+            ctx.font = `700 ${Math.max(6, Math.round(7.5 * ss))}px "Segoe UI", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillText(bldg.shopSign.toUpperCase(), sp.x, sp.y + 2 * ss);
+            ctx.restore();
+          }
+        }
+      }
+
+      // Multi-story recessed window rows + wrought-iron balconies
+      const cols = Math.max(2, Math.floor(fLen / 30));
+      const padU = 0.08;
+      const colStep = (1 - padU * 2) / cols;
+      for (let st = 0; st < bldg.stories; st += 1) {
+        const wz0 = baseZ + 28 + st * storyH;
+        const wz1 = wz0 + storyH * 0.58;
+        if (wz1 > topZ - 3) break;
+        for (let ci = 0; ci < cols; ci += 1) {
+          const u0 = padU + ci * colStep + colStep * 0.22;
+          const u1 = padU + (ci + 1) * colStep - colStep * 0.22;
+          const litHash = ((bldg.windowSeed + st * 31 + ci * 17) % 100);
+          const isLit = isEvening && litHash < 45;
+          const winFill = isLit
+            ? (litHash < 22 ? '#fde68a' : '#fcd34d')
+            : (bldg.archEra === 'expo98-contemporary' ? '#1e3a5f' : '#26384d');
+          this.drawPoly3D(ctx, cam, [lerpw(u0, wz0), lerpw(u1, wz0), lerpw(u1, wz1), lerpw(u0, wz1)], winFill, '#f8fafc', dist < 380 ? 0.8 : 0.45);
+        }
+        if (isPrimarySide && dist < 500 && st < bldg.stories - 1 && (bldg.archEra === 'pombaline-azulejo' || bldg.archEra === 'avenidas-novas' || bldg.archEra === 'expo98-contemporary')) {
+          this.drawLine3D(ctx, cam, lerpw(0.08, wz0 + 3), lerpw(0.92, wz0 + 3), bldg.balconyColor, 1.3);
+        }
+      }
+
+      // Cornice band along top parapet
+      this.drawLine3D(ctx, cam, lerpw(0, topZ - 1), lerpw(1, topZ - 1), trimCol, 1.6);
+    };
+
+    // Emit visible exterior walls in proper back-to-front visibility
+    if (cam.camY < y0) drawFacade([x1, y0], [x0, y0], wallBack, bldg.facing === 'north');
+    if (cam.camX < x0) drawFacade([x0, y0], [x0, y1], wallWest, false);
+    if (cam.camX > x1) drawFacade([x1, y1], [x1, y0], wallEast, false);
+    if (cam.camY > y1) drawFacade([x0, y1], [x1, y1], wallFront, bldg.facing === 'south');
+
+    // Roof: pitched terracotta hip roof (historic/Alvalade) OR flat parapet + elevator penthouse (Olivais/Expo '98)
+    if (isFlatRoof) {
+      const rf = fogHex(bldg.roofColor, 0.94);
+      this.drawPoly3D(ctx, cam, [[x0, y0, topZ], [x1, y0, topZ], [x1, y1, topZ], [x0, y1, topZ]], rf, strokeCol, 0.9);
+      const pw = Math.min(28, bldg.w * 0.24);
+      const ph = Math.min(24, bldg.h * 0.22);
+      const pentZ = topZ + 12;
+      this.drawPoly3D(ctx, cam, [[cx - pw, cy + ph, topZ], [cx + pw, cy + ph, topZ], [cx + pw, cy + ph, pentZ], [cx - pw, cy + ph, pentZ]], wallFront, strokeCol, 0.7);
+      this.drawPoly3D(ctx, cam, [[cx - pw, cy - ph, pentZ], [cx + pw, cy - ph, pentZ], [cx + pw, cy + ph, pentZ], [cx - pw, cy + ph, pentZ]], rf, strokeCol, 0.7);
+    } else {
+      const eave = 4;
+      const ridgeZ = topZ + 22;
+      const rx0 = x0 + Math.min(28, bldg.w * 0.2);
+      const rx1 = x1 - Math.min(28, bldg.w * 0.2);
+      const rc = fogHex(bldg.roofColor, 1.0);
+      const rcShade = fogHex(bldg.roofColor, 0.84);
+      this.drawPoly3D(ctx, cam, [[x0 - eave, y1 + eave, topZ], [x1 + eave, y1 + eave, topZ], [rx1, cy, ridgeZ], [rx0, cy, ridgeZ]], rc, strokeCol, 0.9);
+      this.drawPoly3D(ctx, cam, [[x1 + eave, y0 - eave, topZ], [x0 - eave, y0 - eave, topZ], [rx0, cy, ridgeZ], [rx1, cy, ridgeZ]], rcShade, strokeCol, 0.8);
+      this.drawPoly3D(ctx, cam, [[x0 - eave, y0 - eave, topZ], [x0 - eave, y1 + eave, topZ], [rx0, cy, ridgeZ]], rcShade, strokeCol, 0.7);
+      this.drawPoly3D(ctx, cam, [[x1 + eave, y1 + eave, topZ], [x1 + eave, y0 - eave, topZ], [rx1, cy, ridgeZ]], rcShade, strokeCol, 0.7);
     }
   }
 

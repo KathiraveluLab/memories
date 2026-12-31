@@ -32,6 +32,7 @@ import {
   OVERWORLD_CITY_GATEWAYS,
   getWalkingAvenuesFrom,
   VENUES,
+  LISBOA_RESIDENTIAL_BUILDINGS,
   findEnterableVenueById,
   REST_SPOTS,
   RIVERSIDE_BENCHES,
@@ -309,6 +310,11 @@ class _Mixin {
         (nearbyInteraction?.type === 'city-district-spot' && nearbyInteraction.spotId === spot.id) ||
         state.activeCityDistrictSpotId === spot.id;
       this.drawCityDistrictSpotOverworld(ctx, spot, isHi, isEvening);
+    }
+
+    // 8C. Solid Greater Lisboa Residential Apartment Blocks (5 architectural eras)
+    for (const bldg of LISBOA_RESIDENTIAL_BUILDINGS) {
+      this.drawResidentialBuildingOverworld(ctx, bldg, isEvening);
     }
 
     // 9. Bespoke Enterable Shops, Cafes & Restaurants
@@ -1355,6 +1361,38 @@ class _Mixin {
       ctx.fillText(p.sub, p.x, py + 22);
     }
     ctx.textAlign = 'left';
+  }
+
+  drawResidentialBuildingOverworld(ctx, bldg, isEvening) {
+    const { x, y, w, h } = bldg;
+    const isFlatRoof = bldg.archEra === 'olivais-suburban' || bldg.archEra === 'expo98-contemporary';
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 25, 36, 0.16)';
+    ctx.fillRect(x + 4, y + 6, w, h);
+
+    if (isFlatRoof) {
+      ctx.fillStyle = isEvening ? '#475569' : bldg.roofColor;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = bldg.trimColor;
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(x, y, w, h);
+      // Subtle rooftop penthouse/skylight
+      ctx.fillStyle = isEvening ? '#334155' : bldg.wallColor;
+      ctx.fillRect(x + w * 0.34, y + h * 0.34, w * 0.32, h * 0.32);
+    } else {
+      const roofH = Math.round(h * 0.72);
+      ctx.fillStyle = isEvening ? '#9c8f7e' : bldg.wallColor;
+      ctx.fillRect(x, y + roofH, w, h - roofH);
+      this.drawTerracottaRoof(ctx, x, y, w, roofH, bldg.roofColor, false);
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(x, y, w, h);
+      if (bldg.hasAzulejo) {
+        ctx.fillStyle = bldg.tileAccent;
+        ctx.fillRect(x + 6, y + roofH + 4, w - 12, 8);
+      }
+    }
+    ctx.restore();
   }
 
   drawCityDistrictSpotOverworld(ctx, spot, isHighlighted, isEvening) {
