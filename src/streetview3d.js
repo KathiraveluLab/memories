@@ -286,6 +286,10 @@ export class LisboaStreetView3DRenderer {
         this.drawOuterParkStructure3D(ctx, cam, item.struct, isEvening, animTime);
       } else if (item.kind === 'vehicle') {
         this.drawTransitVehicle3D(ctx, cam, item.vehicle, isEvening);
+      } else if (item.kind === 'street-prop') {
+        this.drawStreetProp3D(ctx, cam, item.prop, isEvening);
+      } else if (item.kind === 'local-car') {
+        this.drawLocalCar3D(ctx, cam, item.car, isEvening);
       } else if (item.kind === 'funicular-car') {
         this.drawFunicularCar3D(ctx, cam, item.funicular, item.carIndex, item.pose, isEvening);
       } else if (item.kind === 'funicular-station') {

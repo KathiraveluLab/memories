@@ -49,6 +49,7 @@ export class MemoriesGameEngine {
     this.lastLocalPostcardAt = 0;
     this.dialogueSeq = 0;
     this.wasNearInteriorCounter = false;
+    this.syncLocalNeighborhoodLife(true);
   }
 
   queueSpokenDialogue(turns = [], { speaker = '', venueId = null } = {}) {
@@ -84,6 +85,9 @@ export class MemoriesGameEngine {
     this.updateCableCars(dt);
     this.updateNpcs(dt);
     this.updateJoggers(dt);
+    this.syncLocalNeighborhoodLife(false);
+    this.updateLocalWalkers(dt);
+    this.updateLocalTraffic(dt);
     this.updateRemotePlayers(dt);
 
     // Gentle real-time Lisbon clock progression (1 game minute per ~2.4s)

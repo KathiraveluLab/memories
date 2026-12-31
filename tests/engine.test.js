@@ -66,6 +66,14 @@ import {
   getTerrainElevation,
   getTerrainSlope,
   OSM_ROADS,
+  OSM_STREET_TREES,
+  OSM_STREET_LAMPS,
+  OSM_STREET_PROPS,
+  queryNearbyResidentialBuildings,
+  queryNearbyOsmStreetTrees,
+  queryNearbyOsmStreetLamps,
+  queryNearbyOsmStreetProps,
+  isBuildingRectFree,
   TAGUS_COASTLINE,
   latLonToWorld,
   worldToLatLon,
@@ -994,10 +1002,26 @@ test('AC-07: pedestrian & vehicle collision safety (no walking into vehicles, ve
 
   // Case 3: Player and ambient Lisbon pedestrians cannot overlap / walk through each other
   const npc = state.npcs[0];
-  state.player.x = npc.x;
-  state.player.y = npc.y + PERSON_SEPARATION_DIST + 4;
+  const approachDirs = [
+    [0, 1],
+    [0, -1],
+    [1, 0],
+    [-1, 0]
+  ];
+  const clearDir =
+    approachDirs.find(([dx, dy]) =>
+      isBuildingRectFree(
+        npc.x + dx * (PERSON_SEPARATION_DIST + 4) - PLAYER_RADIUS,
+        npc.y + dy * (PERSON_SEPARATION_DIST + 4) - PLAYER_RADIUS,
+        PLAYER_RADIUS * 2,
+        PLAYER_RADIUS * 2,
+        2
+      )
+    ) || [0, 1];
+  state.player.x = npc.x + clearDir[0] * (PERSON_SEPARATION_DIST + 4);
+  state.player.y = npc.y + clearDir[1] * (PERSON_SEPARATION_DIST + 4);
   for (let i = 0; i < 20; i += 1) {
-    engine.tick(0.05, { x: 0, y: -1 });
+    engine.tick(0.05, { x: -clearDir[0], y: -clearDir[1] });
   }
   const sep = Math.hypot(state.player.x - npc.x, state.player.y - npc.y);
   assert.ok(sep >= PERSON_SEPARATION_DIST - 0.5, `Expected person separation >= ${PERSON_SEPARATION_DIST}, got ${sep}`);
@@ -4136,10 +4160,33 @@ test('Dense Lisbon urban infill: 27 real missing landmarks + city-wide residenti
     assert.ok(eras.has(era), `Missing residential architectural era: ${era}`);
   }
 
-  // 2) Zero overlaps between residential blocks and enterable venues, Metro stations, or each other
+  // 2) Zero overlaps between residential blocks and enterable venues, Metro stations, or each other (400u spatial hash)
   const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const CELL = 400;
+  const bucketOf = (map, list) => {
+    for (const item of list) {
+      const gx0 = Math.floor(item.x / CELL);
+      const gx1 = Math.floor((item.x + item.w) / CELL);
+      const gy0 = Math.floor(item.y / CELL);
+      const gy1 = Math.floor((item.y + item.h) / CELL);
+      for (let gx = gx0; gx <= gx1; gx += 1) {
+        for (let gy = gy0; gy <= gy1; gy += 1) {
+          const key = `${gx},${gy}`;
+          let b = map.get(key);
+          if (!b) { b = []; map.set(key, b); }
+          b.push(item);
+        }
+      }
+    }
+  };
   const enterables = ALL_ENTERABLE_VENUES.filter((v) => Number.isFinite(v.x));
   const metros = ALL_METRO_STATIONS.filter((m) => Number.isFinite(m.x));
+  const resGrid = new Map();
+  const venueGrid = new Map();
+  const metroGrid = new Map();
+  bucketOf(resGrid, LISBOA_RESIDENTIAL_BUILDINGS);
+  bucketOf(venueGrid, enterables);
+  bucketOf(metroGrid, metros);
   for (let i = 0; i < LISBOA_RESIDENTIAL_BUILDINGS.length; i += 1) {
     const r = LISBOA_RESIDENTIAL_BUILDINGS[i];
     assert.equal(r.isPrivateResidence, true);
@@ -4149,14 +4196,24 @@ test('Dense Lisbon urban infill: 27 real missing landmarks + city-wide residenti
       false,
       `Residential block ${r.id} center must be solid`
     );
-    for (let j = i + 1; j < LISBOA_RESIDENTIAL_BUILDINGS.length; j += 1) {
-      assert.equal(overlap(r, LISBOA_RESIDENTIAL_BUILDINGS[j]), false, `Residential overlap: ${r.id} / ${LISBOA_RESIDENTIAL_BUILDINGS[j].id}`);
-    }
-    for (const v of enterables) {
-      assert.equal(overlap(r, v), false, `Residential/venue overlap: ${r.id} / ${v.id}`);
-    }
-    for (const m of metros) {
-      assert.equal(overlap(r, m), false, `Residential/metro overlap: ${r.id} / ${m.id}`);
+    const gx0 = Math.floor(r.x / CELL);
+    const gx1 = Math.floor((r.x + r.w) / CELL);
+    const gy0 = Math.floor(r.y / CELL);
+    const gy1 = Math.floor((r.y + r.h) / CELL);
+    for (let gx = gx0; gx <= gx1; gx += 1) {
+      for (let gy = gy0; gy <= gy1; gy += 1) {
+        const key = `${gx},${gy}`;
+        for (const other of resGrid.get(key) || []) {
+          if (other.id <= r.id) continue;
+          assert.equal(overlap(r, other), false, `Residential overlap: ${r.id} / ${other.id}`);
+        }
+        for (const v of venueGrid.get(key) || []) {
+          assert.equal(overlap(r, v), false, `Residential/venue overlap: ${r.id} / ${v.id}`);
+        }
+        for (const m of metroGrid.get(key) || []) {
+          assert.equal(overlap(r, m), false, `Residential/metro overlap: ${r.id} / ${m.id}`);
+        }
+      }
     }
   }
 
@@ -4364,4 +4421,56 @@ test('1-to-1 OpenStreetMap street fidelity: bijective GPS projection, real Lisbo
   for (const b of LISBOA_RESIDENTIAL_BUILDINGS) {
     assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y) && Number.isFinite(b.w) && Number.isFinite(b.h), `Non-finite residential block ${b.id}`);
   }
+});
+
+test('Truthful dense Lisboa urban fabric & living neighborhoods (Telheiras, Benfica, Alvalade, Chiado, Oriente)', () => {
+  // 1) City-wide realistic building, commercial ground-floor, tree, lamp, and street-prop density
+  assert.ok(LISBOA_RESIDENTIAL_BUILDINGS.length >= 2500, `Expected >= 2500 dense Lisbon blocks, got ${LISBOA_RESIDENTIAL_BUILDINGS.length}`);
+  const shopRatio = LISBOA_RESIDENTIAL_BUILDINGS.filter((b) => b.hasGroundShop).length / LISBOA_RESIDENTIAL_BUILDINGS.length;
+  assert.ok(shopRatio >= 0.4, `Expected >= 40% mixed-use ground-floor commercial storefronts, got ${(shopRatio * 100).toFixed(1)}%`);
+  assert.ok(OSM_STREET_TREES.length >= 2000, `Expected >= 2000 roadside trees, got ${OSM_STREET_TREES.length}`);
+  assert.ok(OSM_STREET_LAMPS.length >= 1500, `Expected >= 1500 cast-iron streetlamps, got ${OSM_STREET_LAMPS.length}`);
+  assert.ok(OSM_STREET_PROPS.length >= 800, `Expected >= 800 street props (esplanadas/quiosques/cars), got ${OSM_STREET_PROPS.length}`);
+
+  // 2) Jump directly to Telheiras and verify dense urban buildings, shops, streetscape, living walkers & local traffic!
+  const tel = ALL_METRO_STATIONS.find((s) => s.id === 'metro-telheiras');
+  assert.ok(tel, 'Missing Metro Telheiras');
+  const nearRes = queryNearbyResidentialBuildings(tel.x, tel.y, 1200);
+  const nearShops = nearRes.filter((b) => b.hasGroundShop);
+  const nearTrees = queryNearbyOsmStreetTrees(tel.x, tel.y, 1200);
+  const nearLamps = queryNearbyOsmStreetLamps(tel.x, tel.y, 1200);
+  const nearProps = queryNearbyOsmStreetProps(tel.x, tel.y, 1200);
+  assert.ok(nearRes.length >= 35, `Telheiras must be densely built (>= 35 blocks within 1200u), got ${nearRes.length}`);
+  assert.ok(nearShops.length >= 15, `Telheiras must have vibrant ground-floor commercial shops, got ${nearShops.length}`);
+  assert.ok(nearTrees.length >= 25, `Telheiras must have >= 25 roadside trees, got ${nearTrees.length}`);
+  assert.ok(nearLamps.length >= 20, `Telheiras must have >= 20 streetlamps, got ${nearLamps.length}`);
+  assert.ok(nearProps.length >= 15, `Telheiras must have >= 15 street props, got ${nearProps.length}`);
+
+  const engine = new MemoriesGameEngine();
+  const state = engine.getState();
+  engine.teleportToLocation(tel.spawnOutside.x, tel.spawnOutside.y, { label: 'Telheiras' });
+  engine.tick(0.1, { x: 0, y: 0 });
+  assert.ok(state.localWalkers.length >= 8, `Expected >= 8 local walkers strolling in Telheiras, got ${state.localWalkers.length}`);
+  for (const w of state.localWalkers) {
+    assert.equal(isOverworldPositionValid(w.x, w.y), true, `Local walker ${w.id} in Telheiras must stand on valid sidewalk`);
+  }
+  assert.ok(state.localTraffic.length >= 1, `Expected >= 1 local car/taxi cruising Telheiras streets, got ${state.localTraffic.length}`);
+
+  // 3) Both 3D Street View and 2D Overhead View render dense Telheiras cleanly without throwing
+  const noop = () => {};
+  const grad = { addColorStop: noop };
+  const mockCtx = new Proxy(
+    {
+      measureText: (txt) => ({ width: String(txt).length * 7 }),
+      createLinearGradient: () => grad,
+      createRadialGradient: () => grad,
+      createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
+    },
+    { get: (t, k) => (k in t ? t[k] : noop), set: () => true }
+  );
+  const fullRenderer = new LisboaCanvasRenderer({ width: 960, height: 540, getContext: () => mockCtx });
+  state.viewMode = 'street3d';
+  assert.doesNotThrow(() => fullRenderer.render(state, null, 1.2));
+  state.viewMode = 'overhead';
+  assert.doesNotThrow(() => fullRenderer.render(state, null, 1.2));
 });

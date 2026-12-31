@@ -50,6 +50,8 @@ import {
   LISBOA_MONTHS,
   getMonthInfo,
   getTerrainElevation,
+  queryNearbyOsmRoads,
+  isPointInTagusRiver,
   PLAYER_OUTFITS,
   getAllTransitStops,
   getAllMemoryCatalog,
@@ -57,7 +59,7 @@ import {
   getNeighborhoodForX
 } from '../data.js';
 import {
-  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, getLanePoint, getWaypointLaneTarget, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, vehiclesOverlapOBB, shouldYieldToOtherVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, nudgeToValidInteriorPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
+  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, getLanePoint, getWaypointLaneTarget, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, vehiclesOverlapOBB, shouldYieldToOtherVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, nudgeToValidInteriorPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, generateRandomPedestrianWardrobe, recordLog, recordPhrase, unlockMemory, createInitialState
 } from './constants.js';
 
 class _Mixin {
@@ -1370,6 +1372,273 @@ class _Mixin {
       this.openSantaJusta();
     } else if (action.type === 'walkCityAvenue' && action.targetZoneId) {
       this.walkCityAvenue(action.targetZoneId);
+    }
+  }
+
+  syncLocalNeighborhoodLife(force = false) {
+    if (this.state.mode !== 'overworld') return;
+    const player = this.state.player;
+    const anchor = this.state.localLifeAnchor;
+    if (
+      !force &&
+      anchor &&
+      distance(player.x, player.y, anchor.x, anchor.y) < 460 &&
+      (this.state.localWalkers?.length || 0) >= 6
+    ) {
+      return;
+    }
+
+    this.state.localLifeAnchor = { x: player.x, y: player.y };
+    const month = this.state.month || DEFAULT_MONTH;
+    const walkers = [];
+    const traffic = [];
+    const nearbyRoads = queryNearbyOsmRoads(player.x, player.y, 880);
+
+    // 1) Spawn 12 lively local Lisboetas walking parallel to real nearby OSM sidewalks
+    const TARGET_WALKERS = 12;
+    const isFarFromOthers = (x, y, list, minSep = 36) => {
+      if (Math.hypot(x - player.x, y - player.y) < 48) return false;
+      for (let i = 0; i < list.length; i += 1) {
+        if (Math.hypot(x - list[i].x, y - list[i].y) < minSep) return false;
+      }
+      return true;
+    };
+
+    for (let ri = 0; ri < nearbyRoads.length && walkers.length < TARGET_WALKERS; ri += 1) {
+      const seg = nearbyRoads[ri];
+      const dx = seg.x1 - seg.x0;
+      const dy = seg.y1 - seg.y0;
+      const len = Math.hypot(dx, dy);
+      if (len < 65) continue;
+      const ux = dx / len;
+      const uy = dy / len;
+      const nx = -uy;
+      const ny = ux;
+      const offset = (seg.halfW || 20) + 13;
+
+      for (const side of [1, -1]) {
+        if (walkers.length >= TARGET_WALKERS) break;
+        const midX = (seg.x0 + seg.x1) * 0.5 + nx * side * offset;
+        const midY = (seg.y0 + seg.y1) * 0.5 + ny * side * offset;
+        const dPlayer = Math.hypot(midX - player.x, midY - player.y);
+        if (dPlayer < 85 || dPlayer > 740) continue;
+        const halfSpan = Math.min(44, Math.max(16, len * 0.32));
+        const x0 = Math.round(midX - ux * halfSpan);
+        const y0 = Math.round(midY - uy * halfSpan);
+        const x1 = Math.round(midX + ux * halfSpan);
+        const y1 = Math.round(midY + uy * halfSpan);
+        if (
+          isPointInTagusRiver(x0, y0, 14) ||
+          isPointInTagusRiver(x1, y1, 14) ||
+          !isPointOnSidewalk(x0, y0) ||
+          !isPointOnSidewalk(midX, midY) ||
+          !isPointOnSidewalk(x1, y1)
+        ) {
+          continue;
+        }
+        const t = Math.random();
+        const wx = x0 + (x1 - x0) * t;
+        const wy = y0 + (y1 - y0) * t;
+        if (!isFarFromOthers(wx, wy, walkers, 38)) continue;
+        const wardrobe = generateRandomPedestrianWardrobe({ isJogger: false, month });
+        walkers.push({
+          id: `local-w-${walkers.length + 1}`,
+          name: 'Lisboa Local',
+          ...wardrobe,
+          x: wx,
+          y: wy,
+          x0,
+          y0,
+          x1,
+          y1,
+          t,
+          dir: Math.random() < 0.5 ? 1 : -1,
+          speed: 15 + Math.random() * 10,
+          walkPhase: Math.random() * Math.PI * 2,
+          isMoving: true,
+          patrolAxis: Math.abs(ux) >= Math.abs(uy) ? 'x' : 'y'
+        });
+      }
+    }
+
+    // Fallback ring sampling if a pocket has sparse curb sidewalks
+    for (let ring = 120; ring <= 600 && walkers.length < TARGET_WALKERS; ring += 95) {
+      for (let k = 0; k < 12 && walkers.length < TARGET_WALKERS; k += 1) {
+        const ang = (k / 12) * Math.PI * 2 + ring * 0.01;
+        const cx = Math.round(player.x + Math.cos(ang) * ring);
+        const cy = Math.round(player.y + Math.sin(ang) * ring);
+        if (isPointInTagusRiver(cx, cy, 16) || !isPointOnSidewalk(cx, cy)) continue;
+        if (!isFarFromOthers(cx, cy, walkers, 55)) continue;
+        const x0 = cx - 22;
+        const x1 = cx + 22;
+        const canX = isPointOnSidewalk(x0, cy) && isPointOnSidewalk(x1, cy);
+        const wardrobe = generateRandomPedestrianWardrobe({ isJogger: false, month });
+        walkers.push({
+          id: `local-w-${walkers.length + 1}`,
+          name: 'Lisboa Local',
+          ...wardrobe,
+          x: cx,
+          y: cy,
+          x0: canX ? x0 : cx,
+          y0: cy,
+          x1: canX ? x1 : cx,
+          y1: cy,
+          t: 0.5,
+          dir: Math.random() < 0.5 ? 1 : -1,
+          speed: 14 + Math.random() * 9,
+          walkPhase: Math.random() * Math.PI * 2,
+          isMoving: canX,
+          patrolAxis: 'x'
+        });
+      }
+    }
+
+    // 2) Spawn up to 5 calm local Lisbon compact cars & iconic black-and-green / cream Taxis on real OSM streets
+    const TARGET_CARS = 5;
+    const carColors = ['#e2e8f0', '#475569', '#1e3a8a', '#991b1b', '#0f766e', '#cbd5e1', '#f8fafc', '#1e293b'];
+    for (let ri = 0; ri < nearbyRoads.length && traffic.length < TARGET_CARS; ri += 1) {
+      const seg = nearbyRoads[ri];
+      if (seg.hw === 'pedestrian' || (seg.w || 42) < 34) continue;
+      const dx = seg.x1 - seg.x0;
+      const dy = seg.y1 - seg.y0;
+      const len = Math.hypot(dx, dy);
+      if (len < 120) continue;
+      const ux = dx / len;
+      const uy = dy / len;
+      const nx = -uy;
+      const ny = ux;
+      const midX = (seg.x0 + seg.x1) * 0.5;
+      const midY = (seg.y0 + seg.y1) * 0.5;
+      const dPlayer = Math.hypot(midX - player.x, midY - player.y);
+      if (dPlayer < 140 || dPlayer > 860) continue;
+      if (traffic.some((c) => Math.hypot(c.x - midX, c.y - midY) < 150)) continue;
+      const laneOff = Math.min(11, (seg.halfW || 21) * 0.45);
+      const t = 0.2 + Math.random() * 0.6;
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const isTaxi = Math.random() < 0.4;
+      const taxiLivery = isTaxi ? (Math.random() < 0.65 ? 'black-green' : 'cream') : null;
+      const heading = Math.atan2(dy * dir, dx * dir);
+      traffic.push({
+        id: `local-car-${traffic.length + 1}`,
+        x: seg.x0 + dx * t + nx * dir * laneOff,
+        y: seg.y0 + dy * t + ny * dir * laneOff,
+        x0: seg.x0,
+        y0: seg.y0,
+        x1: seg.x1,
+        y1: seg.y1,
+        ux,
+        uy,
+        nx,
+        ny,
+        len,
+        laneOff,
+        t,
+        dir,
+        heading,
+        speed: 52 + Math.random() * 30,
+        isTaxi,
+        taxiLivery,
+        color: isTaxi ? (taxiLivery === 'black-green' ? '#111827' : '#f3ebd8') : carColors[Math.floor(Math.random() * carColors.length)],
+        yielding: false
+      });
+    }
+
+    this.state.localWalkers = walkers;
+    this.state.localTraffic = traffic;
+  }
+
+  updateLocalWalkers(dt) {
+    const walkers = this.state.localWalkers;
+    if (!walkers || walkers.length === 0 || this.state.mode !== 'overworld') return;
+    const player = this.state.player;
+    for (let i = 0; i < walkers.length; i += 1) {
+      const w = walkers[i];
+      const segLen = Math.hypot(w.x1 - w.x0, w.y1 - w.y0);
+      if (segLen < 8) {
+        w.isMoving = false;
+        continue;
+      }
+      if (Math.hypot(w.x - player.x, w.y - player.y) < 28) {
+        w.isMoving = false;
+        continue;
+      }
+      const dtFrac = (w.speed * dt) / segLen;
+      let nextT = w.t + dtFrac * w.dir;
+      let nextDir = w.dir;
+      if (nextT >= 1) {
+        nextT = 1;
+        nextDir = -1;
+      } else if (nextT <= 0) {
+        nextT = 0;
+        nextDir = 1;
+      }
+      const nx = w.x0 + (w.x1 - w.x0) * nextT;
+      const ny = w.y0 + (w.y1 - w.y0) * nextT;
+      if (this.state.vehicles?.some((v) => Math.hypot(v.x - nx, v.y - ny) < 36)) {
+        w.isMoving = false;
+        continue;
+      }
+      w.t = nextT;
+      w.dir = nextDir;
+      w.x = nx;
+      w.y = ny;
+      w.isMoving = true;
+      w.walkPhase = (w.walkPhase + dt * 4.8) % (Math.PI * 2);
+    }
+  }
+
+  updateLocalTraffic(dt) {
+    const traffic = this.state.localTraffic;
+    if (!traffic || traffic.length === 0 || this.state.mode !== 'overworld') return;
+    const player = this.state.player;
+    for (let i = 0; i < traffic.length; i += 1) {
+      const c = traffic[i];
+      const fx = c.ux * c.dir;
+      const fy = c.uy * c.dir;
+      let yieldNow = false;
+      const pdx = player.x - c.x;
+      const pdy = player.y - c.y;
+      const pAhead = pdx * fx + pdy * fy;
+      const pSide = Math.abs(-pdx * fy + pdy * fx);
+      if (pAhead > 0 && pAhead < 75 && pSide < 24) yieldNow = true;
+      if (!yieldNow && this.state.vehicles) {
+        for (let v = 0; v < this.state.vehicles.length; v += 1) {
+          const veh = this.state.vehicles[v];
+          const vdx = veh.x - c.x;
+          const vdy = veh.y - c.y;
+          const vAhead = vdx * fx + vdy * fy;
+          const vSide = Math.abs(-vdx * fy + vdy * fx);
+          if (vAhead > -20 && vAhead < 92 && vSide < 26) { yieldNow = true; break; }
+        }
+      }
+      if (!yieldNow) {
+        for (let j = 0; j < traffic.length; j += 1) {
+          if (i === j) continue;
+          const o = traffic[j];
+          const odx = o.x - c.x;
+          const ody = o.y - c.y;
+          const oAhead = odx * fx + ody * fy;
+          const oSide = Math.abs(-odx * fy + ody * fx);
+          if (oAhead > 0 && oAhead < 68 && oSide < 22) { yieldNow = true; break; }
+        }
+      }
+      if (yieldNow) {
+        c.yielding = true;
+        continue;
+      }
+      c.yielding = false;
+      let nextT = c.t + ((c.speed * dt) / Math.max(1, c.len)) * c.dir;
+      if (nextT >= 0.96) {
+        nextT = 0.96;
+        c.dir = -1;
+      } else if (nextT <= 0.04) {
+        nextT = 0.04;
+        c.dir = 1;
+      }
+      c.t = nextT;
+      c.x = c.x0 + (c.x1 - c.x0) * c.t + c.nx * c.dir * c.laneOff;
+      c.y = c.y0 + (c.y1 - c.y0) * c.t + c.ny * c.dir * c.laneOff;
+      c.heading = Math.atan2(c.uy * c.dir, c.ux * c.dir);
     }
   }
 

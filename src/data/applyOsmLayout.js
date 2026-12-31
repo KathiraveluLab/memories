@@ -18,7 +18,14 @@ import {
   isBuildingRectFree,
   isPointClearOfTransit,
   isRectClearOfTransit,
-  snapBuildingBesideOsmRoad
+  snapBuildingBesideOsmRoad,
+  OSM_STREET_TREES,
+  OSM_STREET_LAMPS,
+  OSM_STREET_PROPS,
+  indexResidentialBuildings,
+  indexOsmStreetTrees,
+  indexOsmStreetLamps,
+  indexOsmStreetProps
 } from './lisboaProjection.js';
 import {
   DECORATIVE_STRUCTURES,
@@ -255,34 +262,72 @@ function findWalkableSidewalkNear(x, y, maxR = 420, transitSegments = [], extraP
 }
 
 function buildClearPatrolSegment(anchorX, anchorY, halfSpan = 48, transitSegments = [], axis = 'x') {
-  const pt = findWalkableSidewalkNear(anchorX, anchorY, 520, transitSegments, 36);
   const isClear = (px, py) =>
     !isPointInTagusRiver(px, py, 18) &&
     isBuildingRectFree(px - 15, py - 15, 30, 30, 2) &&
     isPointClearOfTransit(px, py, transitSegments, 36);
 
-  for (let span = halfSpan; span >= 12; span -= 8) {
-    let ok = true;
-    for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
-      const offset = -span + frac * (span * 2);
-      const px = axis === 'x' ? pt.x + offset : pt.x;
-      const py = axis === 'y' ? pt.y + offset : pt.y;
-      if (!isClear(px, py)) {
-        ok = false;
-        break;
+  const tryPoint = (cx, cy, targetAxis) => {
+    if (!isClear(cx, cy)) return null;
+    let neg = 0;
+    for (let d = 6; d <= halfSpan; d += 6) {
+      const px = targetAxis === 'x' ? cx - d : cx;
+      const py = targetAxis === 'y' ? cy - d : cy;
+      if (isClear(px, py)) neg = d;
+      else break;
+    }
+    let pos = 0;
+    for (let d = 6; d <= halfSpan; d += 6) {
+      const px = targetAxis === 'x' ? cx + d : cx;
+      const py = targetAxis === 'y' ? cy + d : cy;
+      if (isClear(px, py)) pos = d;
+      else break;
+    }
+    if (neg + pos < 28) return null;
+    const center = targetAxis === 'x' ? cx : cy;
+    const minVal = Math.round(center - neg);
+    const maxVal = Math.round(center + pos);
+    const midVal = Math.round((minVal + maxVal) * 0.5);
+    return {
+      patrolAxis: targetAxis,
+      x: targetAxis === 'x' ? midVal : cx,
+      y: targetAxis === 'y' ? midVal : cy,
+      min: minVal,
+      max: maxVal
+    };
+  };
+
+  let best = null;
+  for (let r = 0; r <= 560; r += 22) {
+    const steps = r === 0 ? 1 : 12;
+    for (let k = 0; k < steps; k += 1) {
+      const ang = (k / steps) * Math.PI * 2;
+      const cx = Math.round(anchorX + Math.cos(ang) * r);
+      const cy = Math.round(anchorY + Math.sin(ang) * r);
+      const seg = tryPoint(cx, cy, axis);
+      if (seg) {
+        const span = seg.max - seg.min;
+        if (span >= Math.min(halfSpan * 1.4, 60)) return seg;
+        if (!best || span > best.max - best.min) best = seg;
       }
     }
-    if (ok) {
-      const center = axis === 'x' ? pt.x : pt.y;
-      return {
-        patrolAxis: axis,
-        x: pt.x,
-        y: pt.y,
-        min: Math.round(center - span),
-        max: Math.round(center + span)
-      };
+    if (best && best.max - best.min >= 36) return best;
+  }
+  if (best) return best;
+
+  const altAxis = axis === 'x' ? 'y' : 'x';
+  for (let r = 0; r <= 560; r += 22) {
+    const steps = r === 0 ? 1 : 12;
+    for (let k = 0; k < steps; k += 1) {
+      const ang = (k / steps) * Math.PI * 2;
+      const cx = Math.round(anchorX + Math.cos(ang) * r);
+      const cy = Math.round(anchorY + Math.sin(ang) * r);
+      const seg = tryPoint(cx, cy, altAxis);
+      if (seg) return seg;
     }
   }
+
+  const pt = findWalkableSidewalkNear(anchorX, anchorY, 520, transitSegments, 36);
   const center = axis === 'x' ? pt.x : pt.y;
   return { patrolAxis: axis, x: pt.x, y: pt.y, min: center, max: center };
 }
@@ -303,15 +348,22 @@ function rebuildResidentialAlongOsmRoads(transitSegments = []) {
   const runwayBox = { ...latLonToWorld(38.782, -9.146), w: 2800, h: 2400 };
   const out = [];
   let seq = 1;
+  const MAX_BUILDINGS = 4400;
 
   const palettes = {
-    'pombaline-azulejo': { walls: ['#f4e4c3', '#edd2cb', '#f2e8d5', '#e4eff5', '#e8efe4'], trims: ['#1b4d89', '#1e3a8a', '#0f766e', '#9a3412'], roofs: ['#b84a32', '#a8422c', '#c25738'], tiles: ['#1d4ed8', '#0284c7', '#0f766e', '#b45309'], minS: 3, maxS: 5 },
-    'avenidas-novas': { walls: ['#f3ede0', '#ece3d2', '#f0e7d8', '#e8dfd0'], trims: ['#57534e', '#15803d', '#1e3a8a', '#92400e'], roofs: ['#a3432c', '#8c3c29', '#b45339'], tiles: ['#15803d', '#1e40af', '#ca8a04'], minS: 4, maxS: 6 },
-    'alvalade-modernist': { walls: ['#f5ece0', '#f0dcd3', '#e2ede6', '#f2ead9'], trims: ['#475569', '#0f766e', '#b45309'], roofs: ['#b84a32', '#a84c35', '#9e4730'], tiles: ['#0284c7', '#ca8a04', '#16a34a'], minS: 4, maxS: 6 },
-    'olivais-suburban': { walls: ['#f1f3f5', '#eae6de', '#e8eef2', '#efece4'], trims: ['#475569', '#334155', '#64748b'], roofs: ['#64748b', '#94a3b8', '#78716c'], tiles: ['#dc2626', '#2563eb', '#eab308'], minS: 5, maxS: 7 },
-    'expo98-contemporary': { walls: ['#e8eef4', '#dfe7ef', '#f1f5f9', '#dbe4ed'], trims: ['#0284c7', '#334155', '#0f172a'], roofs: ['#475569', '#64748b', '#334155'], tiles: ['#0284c7', '#38bdf8', '#0e7490'], minS: 5, maxS: 7 }
+    'pombaline-azulejo': { walls: ['#f4e4c3', '#ebd48a', '#d9a85e', '#edd2cb', '#f2e8d5', '#e4eff5', '#d8e4ed'], trims: ['#1b4d89', '#1e3a8a', '#0f766e', '#9a3412', '#b45309'], roofs: ['#b84a32', '#a8422c', '#c25738'], tiles: ['#1d4ed8', '#0284c7', '#0f766e', '#b45309'], minS: 3, maxS: 5 },
+    'avenidas-novas': { walls: ['#f3ede0', '#ebd48a', '#ece3d2', '#f0e7d8', '#e8dfd0', '#f4dcd2', '#d8e4ed'], trims: ['#57534e', '#15803d', '#1e3a8a', '#92400e', '#0f766e'], roofs: ['#a3432c', '#8c3c29', '#b45339'], tiles: ['#15803d', '#1e40af', '#ca8a04'], minS: 5, maxS: 7 },
+    'alvalade-modernist': { walls: ['#f5ece0', '#ebd48a', '#d9a85e', '#f0dcd3', '#e2ede6', '#d8e4ed', '#f6e4bc'], trims: ['#475569', '#0f766e', '#b45309', '#1d4ed8', '#9a3412'], roofs: ['#b84a32', '#a84c35', '#9e4730', '#7c4a38'], tiles: ['#0284c7', '#ca8a04', '#16a34a', '#ea580c'], minS: 4, maxS: 8 },
+    'olivais-suburban': { walls: ['#f1f3f5', '#eae6de', '#e8eef2', '#efece4', '#edd8c9', '#e2ece5', '#ebd48a'], trims: ['#475569', '#334155', '#64748b', '#0f766e', '#b45309'], roofs: ['#64748b', '#94a3b8', '#78716c', '#a8422c'], tiles: ['#dc2626', '#2563eb', '#eab308', '#0d9488'], minS: 5, maxS: 8 },
+    'expo98-contemporary': { walls: ['#e8eef4', '#dfe7ef', '#f1f5f9', '#dbe4ed', '#e4eff6'], trims: ['#0284c7', '#334155', '#0f172a', '#0369a1'], roofs: ['#475569', '#64748b', '#334155'], tiles: ['#0284c7', '#38bdf8', '#0e7490'], minS: 6, maxS: 9 }
   };
-  const signs = ['Pastelaria', 'Mercearia', 'Farmacia', 'Cafetaria', 'Padaria', 'Florista', 'Tabacaria'];
+  const signs = [
+    'Pastelaria', 'Padaria', 'Cafetaria', 'Restaurante', 'Tasca', 'Cervejaria',
+    'Churrasqueira', 'Farmacia', 'Mercearia', 'Frutaria', 'Mini-Mercado', 'Talho',
+    'Peixaria', 'Papelaria', 'Livraria', 'Cabeleireiro', 'Barbearia', 'Tabacaria',
+    'Florista', 'Lavandaria', 'Optica', 'Sapataria', 'Banco', 'Clinica'
+  ];
+  const awningPalette = ['#1b4d89', '#0f766e', '#b91c1c', '#15803d', '#b45309', '#1e40af', '#7c2d12', '#0369a1'];
   const pick = (arr) => arr[Math.floor(rng() * arr.length)];
 
   const eraForGeo = (lat, lon) => {
@@ -322,44 +374,62 @@ function rebuildResidentialAlongOsmRoads(transitSegments = []) {
     return 'pombaline-azulejo';
   };
 
-  // Sample residential lots along real OpenStreetMap roads across Lisbon (target ~260 solid, non-overlapping blocks!)
-  const placed = [];
-  const stepRoad = Math.max(1, Math.floor(OSM_ROADS.length / 2400));
-  for (let ri = 0; ri < OSM_ROADS.length && out.length < 280; ri += stepRoad) {
-    const road = OSM_ROADS[ri];
-    if (road.hw === 'pedestrian' || road.pts.length < 2) continue;
-    const p0 = road.pts[0];
-    const p1 = road.pts[road.pts.length - 1];
-    const dx = p1[0] - p0[0];
-    const dy = p1[1] - p0[1];
-    const len = Math.hypot(dx, dy);
-    if (len < 100) continue;
-    const nx = -dy / len;
-    const ny = dx / len;
-    const side = ri % 2 === 0 ? 1 : -1;
-    const w = 118 + Math.round(rng() * 44);
-    const h = 98 + Math.round(rng() * 30);
-    const offset = (road.w || 42) * 0.5 + Math.max(w, h) * 0.5 + 34;
-    const cx = Math.round((p0[0] + p1[0]) * 0.5 + nx * side * offset);
-    const cy = Math.round((p0[1] + p1[1]) * 0.5 + ny * side * offset);
+  // Spatial bucket of Metro stations (cell = 1500u) to prioritize dense urban cores around all 50 stations!
+  const STATION_CELL = 1500;
+  const stationBuckets = new Map();
+  for (const st of ALL_METRO_STATIONS) {
+    if (!Number.isFinite(st.x) || !Number.isFinite(st.y)) continue;
+    const key = `${Math.floor(st.x / STATION_CELL)},${Math.floor(st.y / STATION_CELL)}`;
+    let b = stationBuckets.get(key);
+    if (!b) { b = []; stationBuckets.set(key, b); }
+    b.push(st);
+  }
+  const isNearAnyStation = (wx, wy, rad = 1450) => {
+    const gx0 = Math.floor((wx - rad) / STATION_CELL);
+    const gx1 = Math.floor((wx + rad) / STATION_CELL);
+    const gy0 = Math.floor((wy - rad) / STATION_CELL);
+    const gy1 = Math.floor((wy + rad) / STATION_CELL);
+    const rSq = rad * rad;
+    for (let gx = gx0; gx <= gx1; gx += 1) {
+      for (let gy = gy0; gy <= gy1; gy += 1) {
+        const b = stationBuckets.get(`${gx},${gy}`);
+        if (!b) continue;
+        for (let i = 0; i < b.length; i += 1) {
+          const dx = b[i].x - wx;
+          const dy = b[i].y - wy;
+          if (dx * dx + dy * dy <= rSq) return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  const tryPlaceLot = (cx, cy, nx, ny, side, road) => {
+    if (out.length >= MAX_BUILDINGS) return false;
+    const w = 104 + Math.round(rng() * 52);
+    const h = 88 + Math.round(rng() * 38);
     const bx = Math.round(cx - w * 0.5);
     const by = Math.round(cy - h * 0.5);
 
-    if (isPointInTagusRiver(bx, by + h, 18) || isPointInTagusRiver(bx + w, by + h, 18)) continue;
-    if (isPointInTagusRiver(bx, by, 18) || isPointInTagusRiver(bx + w, by, 18)) continue;
-    if (isPointOnOsmRoad(cx, cy, 12)) continue;
-    if (!isRectClearOfTransit(bx, by, w, h, transitSegments, 24)) continue;
-    if (bx < runwayBox.x + runwayBox.w && runwayBox.x < bx + w && by < runwayBox.y + runwayBox.h && runwayBox.y < by + h) continue;
-    if (parkBoxes.some((pb) => bx < pb.x + pb.w && pb.x < bx + w && by < pb.y + pb.h && pb.y < by + h)) continue;
-    if (!isBuildingRectFree(bx, by, w, h, 20, OCCUPIED_BUILDING_RECTS)) continue;
-    if (!isBuildingRectFree(bx, by, w, h, 28, placed)) continue;
+    // Dry land on all 4 corners
+    if (isPointInTagusRiver(bx, by, 16) || isPointInTagusRiver(bx + w, by, 16)) return false;
+    if (isPointInTagusRiver(bx, by + h, 16) || isPointInTagusRiver(bx + w, by + h, 16)) return false;
+    // Center & all 4 corners strictly off OSM roadways so buildings never block streets
+    if (isPointOnOsmRoad(cx, cy, 8)) return false;
+    if (isPointOnOsmRoad(bx + 6, by + 6, 4) || isPointOnOsmRoad(bx + w - 6, by + 6, 4)) return false;
+    if (isPointOnOsmRoad(bx + 6, by + h - 6, 4) || isPointOnOsmRoad(bx + w - 6, by + h - 6, 4)) return false;
+    if (!isRectClearOfTransit(bx, by, w, h, transitSegments, 22)) return false;
+    if (bx < runwayBox.x + runwayBox.w && runwayBox.x < bx + w && by < runwayBox.y + runwayBox.h && runwayBox.y < by + h) return false;
+    if (parkBoxes.some((pb) => bx < pb.x + pb.w && pb.x < bx + w && by < pb.y + pb.h && pb.y < by + h)) return false;
+    // O(1) spatial hash check against ALL Metro stations, venues, doorway aprons, landmarks & earlier residential blocks
+    if (!isBuildingRectFree(bx, by, w, h, 10)) return false;
 
     const geo = worldToLatLon(cx, cy);
     const archEra = eraForGeo(geo.lat, geo.lon);
     const pal = palettes[archEra];
-    const hasAzulejo = archEra === 'pombaline-azulejo' ? rng() < 0.55 : archEra === 'avenidas-novas' ? rng() < 0.35 : false;
-    const hasGroundShop = rng() < 0.35;
-    placed.push({ x: bx, y: by, w, h });
+    const hasAzulejo = archEra === 'pombaline-azulejo' ? rng() < 0.55 : archEra === 'avenidas-novas' ? rng() < 0.35 : archEra === 'alvalade-modernist' ? rng() < 0.2 : false;
+    const hasGroundShop = rng() < 0.62;
+    const shopSign = hasGroundShop ? pick(signs) : null;
     registerOccupiedRect(bx, by, w, h, `res-lisboa-${seq}`);
     out.push({
       id: `res-lisboa-${seq}`,
@@ -376,14 +446,63 @@ function rebuildResidentialAlongOsmRoads(transitSegments = []) {
       trimColor: pick(pal.trims),
       roofColor: pick(pal.roofs),
       tileAccent: pick(pal.tiles),
+      awningColor: pick(awningPalette),
       hasAzulejo,
+      hasBalconies: true,
       hasGroundShop,
-      shopSign: hasGroundShop ? pick(signs) : null,
+      shopSign,
       balconyColor: '#1f2937',
-      windowSeed: Math.floor(rng() * 10000)
+      windowSeed: Math.floor(rng() * 10000),
+      _roadW: road.w || 42,
+      _nx: nx * side,
+      _ny: ny * side
     });
     seq += 1;
+    return true;
+  };
+
+  // Partition real OSM roads into Pass 1 (near any of the 50 Metro stations!) and Pass 2 (outer avenues infill)
+  const coreRoads = [];
+  const otherRoads = [];
+  for (let ri = 0; ri < OSM_ROADS.length; ri += 1) {
+    const road = OSM_ROADS[ri];
+    if (road.hw === 'pedestrian' || !road.pts || road.pts.length < 2) continue;
+    const mid = road.pts[road.pts.length >> 1];
+    if (isNearAnyStation(mid[0], mid[1], 1450)) coreRoads.push(road);
+    else otherRoads.push(road);
   }
+
+  const populateRoadPass = (roads, sampleStep) => {
+    for (let ri = 0; ri < roads.length && out.length < MAX_BUILDINGS; ri += 1) {
+      const road = roads[ri];
+      const halfRoad = (road.w || 42) * 0.5;
+      for (let pi = 0; pi < road.pts.length - 1 && out.length < MAX_BUILDINGS; pi += 1) {
+        const p0 = road.pts[pi];
+        const p1 = road.pts[pi + 1];
+        const dx = p1[0] - p0[0];
+        const dy = p1[1] - p0[1];
+        const len = Math.hypot(dx, dy);
+        if (len < 90) continue;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const numSlots = Math.max(1, Math.floor(len / sampleStep));
+        for (let si = 0; si < numSlots && out.length < MAX_BUILDINGS; si += 1) {
+          const t = (si + 0.5) / numSlots;
+          const sx = p0[0] + dx * t;
+          const sy = p0[1] + dy * t;
+          for (const side of [1, -1]) {
+            const offset = halfRoad + 74 + Math.round(rng() * 14);
+            tryPlaceLot(Math.round(sx + nx * side * offset), Math.round(sy + ny * side * offset), nx, ny, side, road);
+          }
+        }
+      }
+    }
+  };
+
+  // Pass 1: Dense authentic Lisbon blocks around every Metro station (Telheiras, Lumiar, Carnide, Benfica, Alvalade, Olivais, etc.)
+  populateRoadPass(coreRoads, 155);
+  // Pass 2: City-wide continuous infill across remaining Lisbon avenues
+  populateRoadPass(otherRoads, 220);
 
   // Ensure all 5 eras are represented even if sampling skips a pocket
   for (const [era, lat, lon] of [
@@ -396,14 +515,11 @@ function rebuildResidentialAlongOsmRoads(transitSegments = []) {
     if (out.some((b) => b.archEra === era)) continue;
     const p = latLonToWorld(lat, lon);
     const snap = snapBuildingBesideOsmRoad(p.x, p.y, 130, 108, {
-      occupied: [...OCCUPIED_BUILDING_RECTS, ...placed],
-      register: false,
-      pad: 22,
-      transitSegments
+      pad: 14,
+      transitSegments,
+      reserveDoorApron: false
     });
     const pal = palettes[era];
-    placed.push({ x: snap.x, y: snap.y, w: snap.w, h: snap.h });
-    registerOccupiedRect(snap.x, snap.y, snap.w, snap.h, `res-lisboa-${seq}`);
     out.push({
       id: `res-lisboa-${seq}`,
       name: `Predio de Lisboa #${seq}`,
@@ -419,9 +535,11 @@ function rebuildResidentialAlongOsmRoads(transitSegments = []) {
       trimColor: pal.trims[0],
       roofColor: pal.roofs[0],
       tileAccent: pal.tiles[0],
+      awningColor: awningPalette[0],
       hasAzulejo: era === 'pombaline-azulejo',
-      hasGroundShop: false,
-      shopSign: null,
+      hasBalconies: true,
+      hasGroundShop: true,
+      shopSign: signs[0],
       balconyColor: '#1f2937',
       windowSeed: seq * 17
     });
@@ -430,6 +548,206 @@ function rebuildResidentialAlongOsmRoads(transitSegments = []) {
 
   LISBOA_RESIDENTIAL_BUILDINGS.length = 0;
   for (const b of out) LISBOA_RESIDENTIAL_BUILDINGS.push(b);
+  indexResidentialBuildings(LISBOA_RESIDENTIAL_BUILDINGS);
+}
+
+// Generate city-wide roadside trees, glowing cast-iron streetlamps, cafe esplanadas, quiosques & parked Lisbon cars/taxis
+function rebuildOsmStreetscape(transitSegments = []) {
+  const rng = mulberry32(20260719);
+  OSM_STREET_TREES.length = 0;
+  OSM_STREET_LAMPS.length = 0;
+  OSM_STREET_PROPS.length = 0;
+
+  const parkBoxes = OUTER_LISBOA_PARK_ZONES.map((p) => ({ x: p.x - 10, y: p.y - 10, w: p.w + 20, h: p.h + 20 }));
+  const runwayBox = { ...latLonToWorld(38.782, -9.146), w: 2800, h: 2400 };
+  const inRunway = (x, y) => x >= runwayBox.x && x <= runwayBox.x + runwayBox.w && y >= runwayBox.y && y <= runwayBox.y + runwayBox.h;
+
+  // Lightweight spacing hashes so trees/lamps/props pack neatly without clumping
+  const makeSpacer = (cell) => {
+    const map = new Map();
+    return {
+      isFree(x, y, minDist) {
+        const gx0 = Math.floor((x - minDist) / cell);
+        const gx1 = Math.floor((x + minDist) / cell);
+        const gy0 = Math.floor((y - minDist) / cell);
+        const gy1 = Math.floor((y + minDist) / cell);
+        const dSq = minDist * minDist;
+        for (let gx = gx0; gx <= gx1; gx += 1) {
+          for (let gy = gy0; gy <= gy1; gy += 1) {
+            const b = map.get(`${gx},${gy}`);
+            if (!b) continue;
+            for (let i = 0; i < b.length; i += 1) {
+              const dx = b[i][0] - x;
+              const dy = b[i][1] - y;
+              if (dx * dx + dy * dy < dSq) return false;
+            }
+          }
+        }
+        return true;
+      },
+      add(x, y) {
+        const key = `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
+        let b = map.get(key);
+        if (!b) { b = []; map.set(key, b); }
+        b.push([x, y]);
+      }
+    };
+  };
+
+  const treeSpace = makeSpacer(110);
+  const lampSpace = makeSpacer(170);
+  const propSpace = makeSpacer(120);
+  const treePalette = [
+    { c: '#3f7d52', highlight: '#65a676', jacaranda: false },
+    { c: '#2f6f44', highlight: '#5d9f70', jacaranda: false },
+    { c: '#487f57', highlight: '#73ad82', jacaranda: false },
+    { c: '#7a58ab', highlight: '#b093dc', jacaranda: true }
+  ];
+  const carColors = ['#e2e8f0', '#334155', '#1d4ed8', '#b91c1c', '#0f766e', '#64748b', '#d97706', '#f8fafc', '#1e293b'];
+  const parasolColors = ['#1b4d89', '#b91c1c', '#0f766e', '#eab308', '#ea580c', '#15803d', '#f8fafc'];
+
+  // 1) Sidewalk cafe esplanadas right outside ground-floor commercial Pastelarias / Cafetarias / Restaurantes
+  const cafeRx = /Pastelaria|Cafetaria|Restaurante|Cervejaria|Tasca|Churrasqueira/i;
+  for (let i = 0; i < LISBOA_RESIDENTIAL_BUILDINGS.length && OSM_STREET_PROPS.length < 700; i += 1) {
+    const b = LISBOA_RESIDENTIAL_BUILDINGS[i];
+    if (!b.hasGroundShop || !cafeRx.test(b.shopSign || '')) continue;
+    const nx = b._nx || 0;
+    const ny = b._ny || 1;
+    const cx = b.x + b.w * 0.5;
+    const cy = b.y + b.h * 0.5;
+    // Step slightly out toward the street curb in front of the shop facade
+    const px = Math.round(cx - nx * (Math.max(b.w, b.h) * 0.5 + 16));
+    const py = Math.round(cy - ny * (Math.max(b.w, b.h) * 0.5 + 16));
+    if (isPointInTagusRiver(px, py, 18) || inRunway(px, py)) continue;
+    if (!isBuildingRectFree(px - 10, py - 10, 20, 20, 2)) continue;
+    if (!isPointClearOfTransit(px, py, transitSegments, 24)) continue;
+    if (!propSpace.isFree(px, py, 92)) continue;
+    propSpace.add(px, py);
+    OSM_STREET_PROPS.push({
+      id: `prop-esp-${OSM_STREET_PROPS.length + 1}`,
+      type: 'esplanada',
+      x: px,
+      y: py,
+      color: parasolColors[Math.floor(rng() * parasolColors.length)]
+    });
+  }
+
+  // 2) Iconic Lisbon green refreshment quiosques near Metro station plazas
+  for (let i = 0; i < ALL_METRO_STATIONS.length; i += 1) {
+    const st = ALL_METRO_STATIONS[i];
+    if (!Number.isFinite(st.spawnOutside?.x)) continue;
+    for (const [ox, oy] of [[78, -56], [-82, -52], [86, 54], [-84, 58]]) {
+      const qx = Math.round(st.spawnOutside.x + ox);
+      const qy = Math.round(st.spawnOutside.y + oy);
+      if (isPointInTagusRiver(qx, qy, 20) || inRunway(qx, qy)) continue;
+      if (isPointOnOsmRoad(qx, qy, 6)) continue;
+      if (!isBuildingRectFree(qx - 18, qy - 18, 36, 36, 6)) continue;
+      if (!isPointClearOfTransit(qx, qy, transitSegments, 28)) continue;
+      if (!propSpace.isFree(qx, qy, 140)) continue;
+      propSpace.add(qx, qy);
+      OSM_STREET_PROPS.push({
+        id: `prop-quiosque-${i}`,
+        type: 'quiosque',
+        x: qx,
+        y: qy,
+        color: i % 3 === 0 ? '#166534' : '#0f766e'
+      });
+      break;
+    }
+  }
+
+  // 3) Roadside trees, classic wrought-iron lamps & parked Lisbon compact cars / taxis along real OSM curbs
+  const roadStride = Math.max(1, Math.floor(OSM_ROADS.length / 4500));
+  for (let ri = 0; ri < OSM_ROADS.length; ri += roadStride) {
+    const road = OSM_ROADS[ri];
+    if (!road.pts || road.pts.length < 2) continue;
+    const halfW = (road.w || 42) * 0.5;
+    const isPed = road.hw === 'pedestrian';
+    for (let pi = 0; pi < road.pts.length - 1; pi += 1) {
+      const p0 = road.pts[pi];
+      const p1 = road.pts[pi + 1];
+      const dx = p1[0] - p0[0];
+      const dy = p1[1] - p0[1];
+      const len = Math.hypot(dx, dy);
+      if (len < 75) continue;
+      const nx = -dy / len;
+      const ny = dx / len;
+      const heading = Math.atan2(dy, dx);
+      const count = Math.max(1, Math.floor(len / 120));
+
+      for (let k = 0; k < count; k += 1) {
+        const t = (k + 0.45) / count;
+        const bx = p0[0] + dx * t;
+        const by = p0[1] + dy * t;
+        const side = (ri + k) % 2 === 0 ? 1 : -1;
+
+        // Tree along sidewalk edge
+        if (OSM_STREET_TREES.length < 4000) {
+          const tx = Math.round(bx + nx * side * (halfW + 14));
+          const ty = Math.round(by + ny * side * (halfW + 14));
+          if (
+            !isPointInTagusRiver(tx, ty, 16) &&
+            !inRunway(tx, ty) &&
+            !isPointOnOsmRoad(tx, ty, 4) &&
+            isBuildingRectFree(tx - 10, ty - 10, 20, 20, 4) &&
+            isPointClearOfTransit(tx, ty, transitSegments, 24) &&
+            treeSpace.isFree(tx, ty, 102)
+          ) {
+            const pickT = rng() < 0.22 ? treePalette[3] : treePalette[Math.floor(rng() * 3)];
+            treeSpace.add(tx, ty);
+            OSM_STREET_TREES.push({ x: tx, y: ty, c: pickT.c, highlight: pickT.highlight, jacaranda: pickT.jacaranda });
+          }
+        }
+
+        // Classic cast-iron Lisbon streetlamp
+        if (OSM_STREET_LAMPS.length < 3200) {
+          const lx = Math.round(bx - nx * side * (halfW + 11));
+          const ly = Math.round(by - ny * side * (halfW + 11));
+          if (
+            !isPointInTagusRiver(lx, ly, 14) &&
+            !inRunway(lx, ly) &&
+            isBuildingRectFree(lx - 5, ly - 5, 10, 10, 2) &&
+            isPointClearOfTransit(lx, ly, transitSegments, 20) &&
+            lampSpace.isFree(lx, ly, 165)
+          ) {
+            lampSpace.add(lx, ly);
+            OSM_STREET_LAMPS.push({ x: lx, y: ly });
+          }
+        }
+
+        // Parked compact European city car or cream-and-green Lisbon taxi along non-pedestrian curbs
+        if (!isPed && OSM_STREET_PROPS.length < 2200 && rng() < 0.42 && !parkBoxes.some((pb) => bx >= pb.x && bx <= pb.x + pb.w && by >= pb.y && by <= pb.y + pb.h)) {
+          const cx = Math.round(bx + nx * side * Math.max(10, halfW - 9));
+          const cy = Math.round(by + ny * side * Math.max(10, halfW - 9));
+          if (
+            !isPointInTagusRiver(cx, cy, 18) &&
+            !inRunway(cx, cy) &&
+            isBuildingRectFree(cx - 12, cy - 12, 24, 24, 2) &&
+            isPointClearOfTransit(cx, cy, transitSegments, 26) &&
+            propSpace.isFree(cx, cy, 98)
+          ) {
+            const isTaxi = rng() < 0.16;
+            const taxiLivery = isTaxi ? (rng() < 0.65 ? 'black-green' : 'cream') : null;
+            propSpace.add(cx, cy);
+            OSM_STREET_PROPS.push({
+              id: `prop-car-${OSM_STREET_PROPS.length + 1}`,
+              type: 'parked-car',
+              x: cx,
+              y: cy,
+              heading: side > 0 ? heading : heading + Math.PI,
+              isTaxi,
+              taxiLivery,
+              color: isTaxi ? (taxiLivery === 'black-green' ? '#111827' : '#f3ebd8') : carColors[Math.floor(rng() * carColors.length)]
+            });
+          }
+        }
+      }
+    }
+  }
+
+  indexOsmStreetTrees();
+  indexOsmStreetLamps();
+  indexOsmStreetProps();
 }
 
 let applied = false;
@@ -701,8 +1019,9 @@ export function applyTrueOsmLisboaLayout() {
       : st.type === 'water-garden'
         ? latLonToWorld(38.7622, -9.0968)
         : latLonToWorld(38.7615 + idx * 0.00055, -9.0948);
-    const sw = st.w || (st.radius ? st.radius * 2 : 28);
-    const sh = st.h || (st.radius ? st.radius * 2 : 28);
+    const rad = st.type === 'water-volcano' ? (st.radius || 13) + 5 : st.radius || 14;
+    const sw = st.w || (st.radius ? rad * 2 : 28);
+    const sh = st.h || (st.radius ? rad * 2 : 28);
     const pt = findWalkableSidewalkNear(p.x, p.y, 520, transitSegments, 40);
     st.x = st.w ? Math.round(pt.x - st.w * 0.5) : pt.x;
     st.y = st.h ? Math.round(pt.y - st.h * 0.5) : pt.y;
@@ -725,10 +1044,15 @@ export function applyTrueOsmLisboaLayout() {
       const pt = findWalkableSidewalkNear(pombal.x, pombal.y, 420, transitSegments);
       s.x = pt.x;
       s.y = pt.y;
+      const rad = s.radius || 22;
+      registerOccupiedRect(s.x - rad, s.y - rad, rad * 2, rad * 2, s.id);
     } else if (s.type === 'areeiro-rotunda' || s.type === 'areeiro-oculus') {
       const pt = findWalkableSidewalkNear(areeiro.x + (s.type === 'areeiro-oculus' ? 84 : 0), areeiro.y, 480, transitSegments, 44);
       s.x = pt.x;
       s.y = pt.y;
+      if (s.type === 'areeiro-rotunda') {
+        registerOccupiedRect(s.x - 22, s.y - 22, 44, 44, s.id);
+      }
     } else if (s.type === 'rosa-dos-ventos') {
       s.x = belem.x;
       s.y = belem.y + 42;
@@ -736,6 +1060,7 @@ export function applyTrueOsmLisboaLayout() {
       const st = latLonToWorld(38.6960, -9.2040);
       s.x = st.x;
       s.y = st.y;
+      registerOccupiedRect(s.x - 32, s.y - 24, 64, 48, s.id);
     } else if (s.type.startsWith('zoo-')) {
       s.x = zoo.x + ((s.x % 260) - 130);
       s.y = zoo.y + ((s.y % 200) - 100);
@@ -744,6 +1069,9 @@ export function applyTrueOsmLisboaLayout() {
       const pe = latLonToWorld(38.7284, -9.1536);
       s.x = pe.x + ((s.x % 280) - 140);
       s.y = pe.y + ((s.y % 260) - 130);
+    }
+    if ((s.type === 'lynx-sculpture' || s.type === 'estufa-conservatory') && s.w && s.h) {
+      registerOccupiedRect(s.x, s.y, s.w, s.h, s.id);
     }
   }
 
@@ -876,8 +1204,32 @@ export function applyTrueOsmLisboaLayout() {
     if (STREETS.length >= 80) break;
   }
 
-  // 10) Rebuild solid, non-overlapping Lisbon residential apartment blocks directly along real OSM streets!
+  // 9B) Reserve clear aprons around every funicular, cable car, and bus/tram platform before placing dense residential blocks
+  for (const fun of FUNICULAR_LINES) {
+    for (const st of [fun.lowerStation, fun.upperStation]) {
+      if (st && Number.isFinite(st.platformX)) {
+        registerOccupiedRect(st.platformX - 20, st.platformY - 20, 40, 40, `${fun.id}:plat`);
+      }
+    }
+  }
+  for (const cc of CABLE_CAR_LINES) {
+    for (const st of [cc.startStation, cc.endStation]) {
+      if (st && Number.isFinite(st.platformX)) {
+        registerOccupiedRect(st.platformX - 20, st.platformY - 20, 40, 40, `${cc.id}:plat`);
+      }
+    }
+  }
+  for (const line of TRANSIT_LINES) {
+    for (const wp of line.waypoints || []) {
+      if (wp.stopId && Number.isFinite(wp.platformX)) {
+        registerOccupiedRect(wp.platformX - 18, wp.platformY - 18, 36, 36, `${wp.stopId}:plat`);
+      }
+    }
+  }
+
+  // 10) Rebuild dense, non-overlapping Lisbon residential & mixed-use commercial blocks + roadside trees, lamps & urban props!
   rebuildResidentialAlongOsmRoads(transitSegments);
+  rebuildOsmStreetscape(transitSegments);
 
   // 11) Anchor NPCs, Seasonal Crowds, Joggers, Bairro Alto Party Revelers, Random Corridors, Spawns & City Map Nodes
   const coreNpcPts = [

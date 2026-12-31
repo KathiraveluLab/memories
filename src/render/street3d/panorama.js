@@ -29,6 +29,10 @@ import {
   TRANSIT_LINES,
   VENUES,
   LISBOA_RESIDENTIAL_BUILDINGS,
+  queryNearbyResidentialBuildings,
+  queryNearbyOsmStreetTrees,
+  queryNearbyOsmStreetLamps,
+  queryNearbyOsmStreetProps,
   REST_SPOTS,
   RIVERSIDE_BENCHES,
   CASTANHA_VENDORS,
@@ -2042,8 +2046,9 @@ class _Mixin {
       });
     }
 
-    // Solid non-enterable Lisbon residential apartment blocks across Greater Lisboa avenues
-    for (const bldg of LISBOA_RESIDENTIAL_BUILDINGS) {
+    // Solid non-enterable Lisbon residential & mixed-use commercial blocks (O(1) spatial hash!)
+    const nearRes = queryNearbyResidentialBuildings(cam.camX, cam.camY, (cam.isCableCar ? MAX_VIEW_DIST * 1.38 : MAX_VIEW_DIST) + 180);
+    for (const bldg of nearRes) {
       if (!inRange(bldg.x, bldg.y, bldg.x + bldg.w, bldg.y + bldg.h)) continue;
       list.push({
         kind: 'residential',
@@ -2225,6 +2230,18 @@ class _Mixin {
       });
     }
 
+    for (const tree of queryNearbyOsmStreetTrees(cam.camX, cam.camY, MAX_VIEW_DIST + 80)) {
+      if (!inRange(tree.x - 16, tree.y - 16, tree.x + 16, tree.y + 16)) continue;
+      list.push({
+        kind: 'tree',
+        x0: tree.x - 10,
+        y0: tree.y - 10,
+        x1: tree.x + 10,
+        y1: tree.y + 10,
+        tree
+      });
+    }
+
     for (const lamp of STREET_LAMPS) {
       if (!inRange(lamp.x - 10, lamp.y - 10, lamp.x + 10, lamp.y + 10)) continue;
       list.push({
@@ -2234,6 +2251,45 @@ class _Mixin {
         x1: lamp.x + 4,
         y1: lamp.y + 4,
         lamp
+      });
+    }
+
+    for (const lamp of queryNearbyOsmStreetLamps(cam.camX, cam.camY, MAX_VIEW_DIST + 80)) {
+      if (!inRange(lamp.x - 10, lamp.y - 10, lamp.x + 10, lamp.y + 10)) continue;
+      list.push({
+        kind: 'lamp',
+        x0: lamp.x - 4,
+        y0: lamp.y - 4,
+        x1: lamp.x + 4,
+        y1: lamp.y + 4,
+        lamp
+      });
+    }
+
+    // Urban street props: sidewalk esplanadas, green quiosques & parked European cars / Lisbon taxis
+    for (const prop of queryNearbyOsmStreetProps(cam.camX, cam.camY, MAX_VIEW_DIST)) {
+      const pr = prop.type === 'parked-car' ? 18 : 16;
+      if (!inRange(prop.x - pr, prop.y - pr, prop.x + pr, prop.y + pr)) continue;
+      list.push({
+        kind: 'street-prop',
+        x0: prop.x - pr,
+        y0: prop.y - pr,
+        x1: prop.x + pr,
+        y1: prop.y + pr,
+        prop
+      });
+    }
+
+    // Calm local Lisbon street traffic (compact cars & iconic black-and-green / cream taxis)
+    for (const car of state.localTraffic || []) {
+      if (!inRange(car.x - 20, car.y - 20, car.x + 20, car.y + 20)) continue;
+      list.push({
+        kind: 'local-car',
+        x0: car.x - 16,
+        y0: car.y - 12,
+        x1: car.x + 16,
+        y1: car.y + 12,
+        car
       });
     }
 
@@ -2459,7 +2515,7 @@ class _Mixin {
       }
     }
 
-    for (const npc of state.npcs) {
+    for (const npc of [...(state.npcs || []), ...(state.localWalkers || [])]) {
       if (!inRange(npc.x - 12, npc.y - 12, npc.x + 12, npc.y + 12)) continue;
       list.push({
         kind: 'person',

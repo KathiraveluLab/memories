@@ -3035,6 +3035,179 @@ class _Mixin {
     }
   }
 
+  drawLocalCar3D(ctx, cam, car, isEvening) {
+    const gz = getTerrainElevation(car.x, car.y);
+    const dist = Math.hypot(car.x - cam.camX, car.y - cam.camY);
+    if (dist > 950) return;
+
+    const fx = Math.cos(car.heading || 0);
+    const fy = Math.sin(car.heading || 0);
+    const rx = -fy;
+    const ry = fx;
+    const halfL = 17;
+    const halfW = 7.6;
+    const pt = (l, w, z) => [car.x + fx * l + rx * w, car.y + fy * l + ry * w, gz + z];
+
+    const isBlackGreenTaxi = car.isTaxi && car.taxiLivery === 'black-green';
+    const bodyCol = shadeColor(car.color || (car.isTaxi ? '#111827' : '#cbd5e1'), 1.0, isEvening);
+    const roofCol = isBlackGreenTaxi
+      ? shadeColor('#5eead4', 1.0, isEvening)
+      : shadeColor(car.color || '#f3ebd8', 1.05, isEvening);
+    const winCol = isEvening ? '#1e293b' : '#334155';
+
+    // Ground shadow
+    this.drawPoly3D(ctx, cam, [pt(halfL + 1, -halfW - 1, 0.25), pt(halfL + 1, halfW + 1, 0.25), pt(-halfL - 1, halfW + 1, 0.25), pt(-halfL - 1, -halfW - 1, 0.25)], 'rgba(15, 23, 42, 0.32)');
+
+    // Lower body box (z: 2.5 -> 10.5)
+    const fl0 = pt(halfL, -halfW, 2.5);
+    const fr0 = pt(halfL, halfW, 2.5);
+    const br0 = pt(-halfL, halfW, 2.5);
+    const bl0 = pt(-halfL, -halfW, 2.5);
+    const fl1 = pt(halfL, -halfW, 10.5);
+    const fr1 = pt(halfL, halfW, 10.5);
+    const br1 = pt(-halfL, halfW, 10.5);
+    const bl1 = pt(-halfL, -halfW, 10.5);
+    const faces = [
+      { pts: [fl0, fr0, fr1, fl1], mid: pt(halfL, 0, 6), isFront: true },
+      { pts: [br0, bl0, bl1, br1], mid: pt(-halfL, 0, 6), isBack: true },
+      { pts: [fr0, br0, br1, fr1], mid: pt(0, halfW, 6) },
+      { pts: [bl0, fl0, fl1, bl1], mid: pt(0, -halfW, 6) },
+      { pts: [fl1, fr1, br1, bl1], mid: pt(0, 0, 10.5) }
+    ];
+    faces.sort((a, b) => Math.hypot(b.mid[0] - cam.camX, b.mid[1] - cam.camY) - Math.hypot(a.mid[0] - cam.camX, a.mid[1] - cam.camY));
+    for (const f of faces) {
+      this.drawPoly3D(ctx, cam, f.pts, bodyCol, 'rgba(15,23,42,0.55)', 0.7);
+      if (f.isFront && dist < 480) {
+        const lh = this.projectWorldPt(cam, ...pt(halfL + 0.3, -halfW + 2.2, 7.2));
+        const rh = this.projectWorldPt(cam, ...pt(halfL + 0.3, halfW - 2.2, 7.2));
+        for (const hp of [lh, rh]) {
+          if (hp && hp.cz > 12) {
+            ctx.fillStyle = isEvening ? '#fef08a' : '#f8fafc';
+            ctx.beginPath();
+            ctx.arc(hp.x, hp.y, clamp((1.6 * this.focal) / hp.cz, 1, 3.8), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      if (f.isBack && dist < 480) {
+        const lt = this.projectWorldPt(cam, ...pt(-halfL - 0.3, -halfW + 2.2, 7.2));
+        const rt = this.projectWorldPt(cam, ...pt(-halfL - 0.3, halfW - 2.2, 7.2));
+        for (const tp of [lt, rt]) {
+          if (tp && tp.cz > 12) {
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(tp.x, tp.y, clamp((1.5 * this.focal) / tp.cz, 1, 3.4), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    }
+
+    // Cabin greenhouse (distinct seafoam-green roof for classic Lisbon black-and-green taxis, DSCF0585/DSCF0620!)
+    const clF = 7.5;
+    const clB = -9.5;
+    const cw = 6.2;
+    this.drawPoly3D(ctx, cam, [pt(clF, -cw, 10.5), pt(clF, cw, 10.5), pt(clF - 2.5, cw, 16.5), pt(clF - 2.5, -cw, 16.5)], winCol, roofCol, 0.7);
+    this.drawPoly3D(ctx, cam, [pt(clB, cw, 10.5), pt(clB, -cw, 10.5), pt(clB + 2.2, -cw, 16.5), pt(clB + 2.2, cw, 16.5)], winCol, roofCol, 0.7);
+    this.drawPoly3D(ctx, cam, [pt(clF, cw, 10.5), pt(clB, cw, 10.5), pt(clB + 2.2, cw, 16.5), pt(clF - 2.5, cw, 16.5)], winCol, roofCol, 0.7);
+    this.drawPoly3D(ctx, cam, [pt(clB, -cw, 10.5), pt(clF, -cw, 10.5), pt(clF - 2.5, -cw, 16.5), pt(clB + 2.2, -cw, 16.5)], winCol, roofCol, 0.7);
+    this.drawPoly3D(ctx, cam, [pt(clF - 2.5, -cw, 16.5), pt(clF - 2.5, cw, 16.5), pt(clB + 2.2, cw, 16.5), pt(clB + 2.2, -cw, 16.5)], roofCol, 'rgba(15,23,42,0.5)', 0.8);
+
+    // Glowing roof TAXI beacon
+    if (car.isTaxi && dist < 560) {
+      const bp = this.projectWorldPt(cam, ...pt(-1, 0, 18.2));
+      if (bp && bp.cz > 14) {
+        const bw = clamp((5.2 * this.focal) / bp.cz, 3, 14);
+        const bh = clamp((2.4 * this.focal) / bp.cz, 1.8, 7);
+        ctx.fillStyle = isEvening ? '#fde047' : '#facc15';
+        ctx.fillRect(bp.x - bw * 0.5, bp.y - bh * 0.5, bw, bh);
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(bp.x - bw * 0.5, bp.y - bh * 0.5, bw, bh);
+      }
+    }
+  }
+
+  drawStreetProp3D(ctx, cam, prop, isEvening) {
+    if (prop.type === 'parked-car') {
+      this.drawLocalCar3D(ctx, cam, prop, isEvening);
+      return;
+    }
+    const gz = getTerrainElevation(prop.x, prop.y);
+    const dist = Math.hypot(prop.x - cam.camX, prop.y - cam.camY);
+    if (dist > 820) return;
+
+    if (prop.type === 'esplanada') {
+      // Sidewalk cafe table, two wooden chairs & bright Lisbon parasol (DSCF0935)
+      const pTop = this.projectWorldPt(cam, prop.x, prop.y, gz + 25);
+      const pBase = this.projectWorldPt(cam, prop.x, prop.y, gz);
+      if (!pTop || !pBase) return;
+      const sc = clamp(this.focal / Math.max(20, pBase.cz), 0.25, 2.2);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
+      ctx.beginPath();
+      ctx.ellipse(pBase.x, pBase.y, 13 * sc, 5 * sc, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Table pedestal & round cafe tabletop
+      ctx.strokeStyle = '#3f2e21';
+      ctx.lineWidth = Math.max(1.2, 2.2 * sc);
+      ctx.beginPath();
+      ctx.moveTo(pBase.x, pBase.y);
+      ctx.lineTo(pTop.x, pTop.y);
+      ctx.stroke();
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.ellipse(pBase.x, pBase.y - 9 * sc, 9 * sc, 3.2 * sc, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Chairs flanking table
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(pBase.x - 11 * sc, pBase.y - 7 * sc, 4 * sc, 7 * sc);
+      ctx.fillRect(pBase.x + 7 * sc, pBase.y - 7 * sc, 4 * sc, 7 * sc);
+      // Striped Lisbon parasol canopy
+      ctx.fillStyle = shadeColor(prop.color || '#1b4d89', 1.0, isEvening);
+      ctx.beginPath();
+      ctx.moveTo(pTop.x, pTop.y - 6 * sc);
+      ctx.lineTo(pTop.x - 17 * sc, pTop.y + 3 * sc);
+      ctx.lineTo(pTop.x + 17 * sc, pTop.y + 3 * sc);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = Math.max(0.7, 1.0 * sc);
+      ctx.stroke();
+      return;
+    }
+
+    if (prop.type === 'quiosque') {
+      // Classic octagonal dark-green & cream Lisbon refreshment kiosk
+      const r = 16;
+      const topZ = gz + 34;
+      const col = shadeColor(prop.color || '#166534', 1.0, isEvening);
+      const ptsBot = [];
+      const ptsTop = [];
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * Math.PI * 2;
+        ptsBot.push([prop.x + Math.cos(a) * r, prop.y + Math.sin(a) * r, gz]);
+        ptsTop.push([prop.x + Math.cos(a) * r, prop.y + Math.sin(a) * r, topZ]);
+      }
+      for (let i = 0; i < 6; i += 1) {
+        const ni = (i + 1) % 6;
+        this.drawPoly3D(ctx, cam, [ptsBot[i], ptsBot[ni], ptsTop[ni], ptsTop[i]], col, '#052e16', 0.9);
+      }
+      // Cream window band
+      this.drawPoly3D(ctx, cam, [
+        [prop.x - r, prop.y + r * 0.4, gz + 12],
+        [prop.x + r, prop.y + r * 0.4, gz + 12],
+        [prop.x + r, prop.y + r * 0.4, gz + 26],
+        [prop.x - r, prop.y + r * 0.4, gz + 26]
+      ], isEvening ? '#fde68a' : '#fef9c3', '#1e293b', 0.7);
+      // Pagoda green dome roof
+      const apex = [prop.x, prop.y, topZ + 18];
+      for (let i = 0; i < 6; i += 1) {
+        const ni = (i + 1) % 6;
+        this.drawPoly3D(ctx, cam, [ptsTop[i], ptsTop[ni], apex], shadeColor('#14532d', i % 2 === 0 ? 1.08 : 0.9, isEvening), '#052e16', 0.7);
+      }
+    }
+  }
+
 }
 
 export const street3dPropMethods = {};

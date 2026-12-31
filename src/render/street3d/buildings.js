@@ -3675,28 +3675,49 @@ class _Mixin {
         }
       }
 
-      // Ground-floor stone plinth & optional neighborhood shopfront awning
-      this.drawPoly3D(ctx, cam, [lerpw(0, skirtZ), lerpw(1, skirtZ), lerpw(1, baseZ + 22), lerpw(0, baseZ + 22)], fogHex(bldg.hasGroundShop ? '#d6cbb8' : '#b8afa0', 0.88), strokeCol, 0.7);
+      // Ground-floor stone plinth & Olisipo commercial shopfront (striped awning, warm glass display, doorway & sign)
+      this.drawPoly3D(ctx, cam, [lerpw(0, skirtZ), lerpw(1, skirtZ), lerpw(1, baseZ + 23), lerpw(0, baseZ + 23)], fogHex(bldg.hasGroundShop ? '#ddd3c2' : '#b8afa0', 0.9), strokeCol, 0.7);
       if (bldg.hasGroundShop && isPrimarySide) {
-        this.drawPoly3D(ctx, cam, [lerpw(0.14, baseZ + 20), lerpw(0.86, baseZ + 20), lerpw(0.86, baseZ + 24), lerpw(0.14, baseZ + 24)], trimCol, '#1e293b', 0.7);
-        if (dist < 380 && bldg.shopSign) {
-          const sp = this.projectWorldPt(cam, (p0[0] + p1[0]) * 0.5 + nx * 1.2, (p0[1] + p1[1]) * 0.5 + ny * 1.2, baseZ + 22);
+        const awBase = bldg.awningColor || bldg.trimColor || '#1b4d89';
+        const awCol = fogHex(awBase, 0.96);
+        // Warm backlit shopfront display windows flanking a recessed dark-wood entrance door
+        const glassCol = isEvening ? '#fde68a' : (isGolden ? '#f6d49c' : '#32485f');
+        if (dist < 540) {
+          this.drawPoly3D(ctx, cam, [lerpw(0.10, baseZ + 3), lerpw(0.36, baseZ + 3), lerpw(0.36, baseZ + 17), lerpw(0.10, baseZ + 17)], glassCol, '#e7e1d4', 0.9);
+          this.drawPoly3D(ctx, cam, [lerpw(0.42, baseZ + 1), lerpw(0.58, baseZ + 1), lerpw(0.58, baseZ + 17), lerpw(0.42, baseZ + 17)], '#3f2e21', '#e7e1d4', 0.8);
+          this.drawPoly3D(ctx, cam, [lerpw(0.64, baseZ + 3), lerpw(0.90, baseZ + 3), lerpw(0.90, baseZ + 17), lerpw(0.64, baseZ + 17)], glassCol, '#e7e1d4', 0.9);
+        }
+        // Colorful striped Portuguese shopfront awning projecting slightly over the sidewalk
+        const projAw = (u, z, out) => [p0[0] + fx * u + nx * out, p0[1] + fy * u + ny * out, z];
+        this.drawPoly3D(ctx, cam, [projAw(0.08, baseZ + 20, 0.8), projAw(0.92, baseZ + 20, 0.8), projAw(0.92, baseZ + 16.5, 4.5), projAw(0.08, baseZ + 16.5, 4.5)], awCol, '#1e293b', 0.7);
+        if (dist < 420) {
+          for (let sIdx = 0; sIdx < 7; sIdx += 2) {
+            const su0 = 0.08 + (sIdx / 7) * 0.84;
+            const su1 = 0.08 + ((sIdx + 1) / 7) * 0.84;
+            this.drawPoly3D(ctx, cam, [projAw(su0, baseZ + 20.1, 0.95), projAw(su1, baseZ + 20.1, 0.95), projAw(su1, baseZ + 16.6, 4.6), projAw(su0, baseZ + 16.6, 4.6)], isEvening ? '#e2d9c8' : '#faf6ee');
+          }
+        }
+        // Commercial fascia board + crisp Portuguese sign
+        this.drawPoly3D(ctx, cam, [lerpw(0.10, baseZ + 20.2), lerpw(0.90, baseZ + 20.2), lerpw(0.90, baseZ + 25.0), lerpw(0.10, baseZ + 25.0)], awCol, '#1e293b', 0.7);
+        if (dist < 420 && bldg.shopSign) {
+          const sp = this.projectWorldPt(cam, (p0[0] + p1[0]) * 0.5 + nx * 1.4, (p0[1] + p1[1]) * 0.5 + ny * 1.4, baseZ + 22.6);
           if (sp && sp.cz > 24) {
-            const ss = clamp(this.focal / sp.cz, 0.4, 1.0);
+            const ss = clamp(this.focal / sp.cz, 0.42, 1.05);
             ctx.save();
-            ctx.font = `700 ${Math.max(6, Math.round(7.5 * ss))}px "Segoe UI", sans-serif`;
+            ctx.font = `800 ${Math.max(6, Math.round(7.6 * ss))}px "Segoe UI", sans-serif`;
             ctx.textAlign = 'center';
-            ctx.fillStyle = '#f8fafc';
+            ctx.fillStyle = '#fefce8';
             ctx.fillText(bldg.shopSign.toUpperCase(), sp.x, sp.y + 2 * ss);
             ctx.restore();
           }
         }
       }
 
-      // Multi-story recessed window rows + wrought-iron balconies
+      // Multi-story recessed window rows with pale Lioz limestone surrounds & black wrought-iron balconies (DSCF0601 / DSCF0615)
       const cols = Math.max(2, Math.floor(fLen / 30));
       const padU = 0.08;
       const colStep = (1 - padU * 2) / cols;
+      const frameCol = fogHex('#e7e1d4', 0.98);
       for (let st = 0; st < bldg.stories; st += 1) {
         const wz0 = baseZ + 28 + st * storyH;
         const wz1 = wz0 + storyH * 0.58;
@@ -3705,19 +3726,24 @@ class _Mixin {
           const u0 = padU + ci * colStep + colStep * 0.22;
           const u1 = padU + (ci + 1) * colStep - colStep * 0.22;
           const litHash = ((bldg.windowSeed + st * 31 + ci * 17) % 100);
-          const isLit = isEvening && litHash < 45;
+          const isLit = isEvening && litHash < 48;
           const winFill = isLit
-            ? (litHash < 22 ? '#fde68a' : '#fcd34d')
+            ? (litHash < 24 ? '#fde68a' : '#fcd34d')
             : (bldg.archEra === 'expo98-contemporary' ? '#1e3a5f' : '#26384d');
-          this.drawPoly3D(ctx, cam, [lerpw(u0, wz0), lerpw(u1, wz0), lerpw(u1, wz1), lerpw(u0, wz1)], winFill, '#f8fafc', dist < 380 ? 0.8 : 0.45);
+          // Pale Lioz stone window frame surround
+          if (dist < 420) {
+            this.drawPoly3D(ctx, cam, [lerpw(u0 - 0.012, wz0 - 0.8), lerpw(u1 + 0.012, wz0 - 0.8), lerpw(u1 + 0.012, wz1 + 0.8), lerpw(u0 - 0.012, wz1 + 0.8)], frameCol, null);
+          }
+          this.drawPoly3D(ctx, cam, [lerpw(u0, wz0), lerpw(u1, wz0), lerpw(u1, wz1), lerpw(u0, wz1)], winFill, '#f8fafc', dist < 380 ? 0.75 : 0.4);
         }
-        if (isPrimarySide && dist < 500 && st < bldg.stories - 1 && (bldg.archEra === 'pombaline-azulejo' || bldg.archEra === 'avenidas-novas' || bldg.archEra === 'expo98-contemporary')) {
-          this.drawLine3D(ctx, cam, lerpw(0.08, wz0 + 3), lerpw(0.92, wz0 + 3), bldg.balconyColor, 1.3);
+        if (isPrimarySide && dist < 500 && st < bldg.stories - 1) {
+          this.drawLine3D(ctx, cam, lerpw(0.08, wz0 + 3.6), lerpw(0.92, wz0 + 3.6), bldg.balconyColor || '#111827', 1.4);
+          this.drawLine3D(ctx, cam, lerpw(0.08, wz0 + 0.4), lerpw(0.92, wz0 + 0.4), bldg.balconyColor || '#111827', 1.0);
         }
       }
 
-      // Cornice band along top parapet
-      this.drawLine3D(ctx, cam, lerpw(0, topZ - 1), lerpw(1, topZ - 1), trimCol, 1.6);
+      // Cornice band & terracotta eaves trim along top parapet
+      this.drawLine3D(ctx, cam, lerpw(0, topZ - 1.2), lerpw(1, topZ - 1.2), isFlatRoof ? trimCol : fogHex('#b45309', 0.9), 2.0);
     };
 
     // Emit visible exterior walls in proper back-to-front visibility

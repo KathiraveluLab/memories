@@ -21,7 +21,18 @@ import {
   registerOccupiedRect,
   resetOccupiedRects,
   isBuildingRectFree,
-  snapBuildingBesideOsmRoad
+  snapBuildingBesideOsmRoad,
+  OSM_STREET_TREES,
+  OSM_STREET_LAMPS,
+  OSM_STREET_PROPS,
+  indexResidentialBuildings,
+  queryNearbyResidentialBuildings,
+  indexOsmStreetTrees,
+  queryNearbyOsmStreetTrees,
+  indexOsmStreetLamps,
+  queryNearbyOsmStreetLamps,
+  indexOsmStreetProps,
+  queryNearbyOsmStreetProps
 } from './lisboaProjection.js';
 import { OSM_ROADS } from './osmRoads.js';
 
@@ -45,7 +56,18 @@ export {
   registerOccupiedRect,
   resetOccupiedRects,
   isBuildingRectFree,
-  snapBuildingBesideOsmRoad
+  snapBuildingBesideOsmRoad,
+  OSM_STREET_TREES,
+  OSM_STREET_LAMPS,
+  OSM_STREET_PROPS,
+  indexResidentialBuildings,
+  queryNearbyResidentialBuildings,
+  indexOsmStreetTrees,
+  queryNearbyOsmStreetTrees,
+  indexOsmStreetLamps,
+  queryNearbyOsmStreetLamps,
+  indexOsmStreetProps,
+  queryNearbyOsmStreetProps
 };
 
 export const WORLD_MIN_X = OSM_WORLD_MIN_X;

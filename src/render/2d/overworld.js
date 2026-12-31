@@ -33,6 +33,10 @@ import {
   getWalkingAvenuesFrom,
   VENUES,
   LISBOA_RESIDENTIAL_BUILDINGS,
+  queryNearbyResidentialBuildings,
+  queryNearbyOsmStreetTrees,
+  queryNearbyOsmStreetLamps,
+  queryNearbyOsmStreetProps,
   findEnterableVenueById,
   REST_SPOTS,
   RIVERSIDE_BENCHES,
@@ -315,9 +319,56 @@ class _Mixin {
       this.drawCityDistrictSpotOverworld(ctx, spot, isHi, isEvening);
     }
 
-    // 8C. Solid Greater Lisboa Residential Apartment Blocks (5 architectural eras)
-    for (const bldg of LISBOA_RESIDENTIAL_BUILDINGS) {
+    // 8C. Solid Greater Lisboa Residential & Mixed-Use Commercial Blocks (O(1) spatial hash!)
+    const vCx = this.camera.x + this.viewWidth * 0.5;
+    const vCy = this.camera.y + this.viewHeight * 0.5;
+    const vRad = Math.hypot(this.viewWidth, this.viewHeight) * 0.65 + 220;
+    for (const bldg of queryNearbyResidentialBuildings(vCx, vCy, vRad)) {
       this.drawResidentialBuildingOverworld(ctx, bldg, isEvening);
+    }
+
+    // 8D. Urban Street Props: sidewalk esplanadas, green Lisbon quiosques & parked European cars / taxis
+    for (const prop of queryNearbyOsmStreetProps(vCx, vCy, vRad)) {
+      if (prop.type === 'esplanada') {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+        ctx.beginPath();
+        ctx.arc(prop.x + 2, prop.y + 3, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = prop.color || '#1b4d89';
+        ctx.beginPath();
+        ctx.arc(prop.x, prop.y, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      } else if (prop.type === 'quiosque') {
+        ctx.fillStyle = prop.color || '#166534';
+        ctx.beginPath();
+        ctx.arc(prop.x, prop.y, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fef3c7';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#052e16';
+        ctx.beginPath();
+        ctx.arc(prop.x, prop.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (prop.type === 'parked-car') {
+        ctx.save();
+        ctx.translate(prop.x, prop.y);
+        ctx.rotate(prop.heading || 0);
+        ctx.fillStyle = 'rgba(15,23,42,0.28)';
+        ctx.fillRect(-13, -5, 28, 14);
+        ctx.fillStyle = prop.color || '#cbd5e1';
+        ctx.fillRect(-14, -6.5, 28, 13);
+        ctx.fillStyle = prop.isTaxi && prop.taxiLivery === 'black-green' ? '#5eead4' : '#334155';
+        ctx.fillRect(-6, -5.2, 11, 10.4);
+        if (prop.isTaxi) {
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(-2, -3, 4, 6);
+        }
+        ctx.restore();
+      }
     }
 
     // 9. Bespoke Enterable Shops, Cafes & Restaurants
@@ -348,8 +399,8 @@ class _Mixin {
       ctx.stroke();
     }
 
-    // 13. Ambient Lisbon Locals, Seasonal Crowds, Warm-Month Joggers & Bairro Alto Evening Party Revelers
-    for (const npc of state.npcs) {
+    // 13. Ambient Lisbon Locals, Dynamic Neighborhood Walkers, Seasonal Crowds, Warm-Month Joggers & Bairro Alto Party Revelers
+    for (const npc of [...(state.npcs || []), ...(state.localWalkers || [])]) {
       this.drawCharacterSprite(ctx, npc.x, npc.y, {
         facing: npc.patrolAxis === 'x' ? (npc.dir > 0 ? 'right' : 'left') : (npc.dir > 0 ? 'down' : 'up'),
         walkPhase: npc.walkPhase,
@@ -411,6 +462,27 @@ class _Mixin {
       const playerAboard = state.ridingVehicleId === vehicle.id;
       const remoteAboard = remoteList.filter((rp) => rp.ridingVehicleId === vehicle.id);
       this.drawTransitVehicle(ctx, vehicle, playerAboard, isEvening, remoteAboard);
+    }
+    // 14B. Calm Local Lisbon Cars & Iconic Black-and-Green / Cream Taxis on real OSM streets
+    for (const car of state.localTraffic || []) {
+      if (
+        car.x < this.camera.x - 40 || car.x > this.camera.x + this.viewWidth + 40 ||
+        car.y < this.camera.y - 40 || car.y > this.camera.y + this.viewHeight + 40
+      ) continue;
+      ctx.save();
+      ctx.translate(car.x, car.y);
+      ctx.rotate(car.heading || 0);
+      ctx.fillStyle = 'rgba(15,23,42,0.32)';
+      ctx.fillRect(-14, -5.5, 30, 15);
+      ctx.fillStyle = car.color || '#cbd5e1';
+      ctx.fillRect(-15, -7, 30, 14);
+      ctx.fillStyle = car.isTaxi && car.taxiLivery === 'black-green' ? '#5eead4' : '#1e293b';
+      ctx.fillRect(-7, -5.5, 12, 11);
+      if (car.isTaxi) {
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-2, -3, 4, 6);
+      }
+      ctx.restore();
     }
     this.drawFunicularCars(ctx, state, isEvening);
     this.drawCableCarLines2D(ctx, state, nearbyInteraction, isEvening);
@@ -1504,6 +1576,10 @@ class _Mixin {
         ctx.fillRect(x + 6, y + roofH + 4, w - 12, 8);
       }
     }
+    if (bldg.hasGroundShop) {
+      ctx.fillStyle = bldg.awningColor || bldg.trimColor || '#1b4d89';
+      ctx.fillRect(x + 8, y + h - 8, w - 16, 7);
+    }
     ctx.restore();
   }
 
@@ -1746,8 +1822,21 @@ class _Mixin {
         t.y > this.camera.y - 40 &&
         t.y < this.camera.y + this.viewHeight + 40
     );
+    const osmTrees = queryNearbyOsmStreetTrees(
+      this.camera.x + this.viewWidth * 0.5,
+      this.camera.y + this.viewHeight * 0.5,
+      Math.hypot(this.viewWidth, this.viewHeight) * 0.65 + 60
+    );
     const trees = [
       ...corridorJacarandas,
+      ...osmTrees.map((t) => ({
+        x: t.x,
+        y: t.y,
+        c: t.c,
+        shadow: t.jacaranda ? '#54387d' : '#295738',
+        highlight: t.highlight,
+        jacaranda: t.jacaranda
+      })),
       { x: 482, y: 125, c: '#7a58ab', shadow: '#54387d', highlight: '#b79ae0', jacaranda: true },
       { x: 545, y: 125, c: '#7a58ab', shadow: '#54387d', highlight: '#b79ae0', jacaranda: true },
       { x: 890, y: 492, c: '#3f7d52', shadow: '#295738', highlight: '#74b886', jacaranda: false },
@@ -2030,6 +2119,11 @@ class _Mixin {
 
   drawLisbonStreetlamps(ctx, isEvening, isGolden) {
     const lamps = [
+      ...queryNearbyOsmStreetLamps(
+        this.camera.x + this.viewWidth * 0.5,
+        this.camera.y + this.viewHeight * 0.5,
+        Math.hypot(this.viewWidth, this.viewHeight) * 0.65 + 40
+      ),
       { x: 455, y: 220 },
       { x: 878, y: 220 },
       { x: 1028, y: 220 },

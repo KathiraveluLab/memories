@@ -194,6 +194,8 @@ export function isPointOnOsmRoad(wx, wy, margin = 0) {
 
 // Shared placement registry so Metro stations, Core Venues, District Spots, Landmarks & Supermarkets NEVER overlap!
 export const OCCUPIED_BUILDING_RECTS = [];
+const OCCUPIED_CELL = 400;
+const OCCUPIED_GRID = new Map();
 
 function rectsOverlap(a, b, pad = 0) {
   return (
@@ -205,19 +207,171 @@ function rectsOverlap(a, b, pad = 0) {
 }
 
 export function registerOccupiedRect(x, y, w, h, id = '') {
-  OCCUPIED_BUILDING_RECTS.push({ x, y, w, h, id });
+  const rect = { x, y, w, h, id };
+  OCCUPIED_BUILDING_RECTS.push(rect);
+  const gx0 = Math.floor(x / OCCUPIED_CELL);
+  const gx1 = Math.floor((x + w) / OCCUPIED_CELL);
+  const gy0 = Math.floor(y / OCCUPIED_CELL);
+  const gy1 = Math.floor((y + h) / OCCUPIED_CELL);
+  for (let gx = gx0; gx <= gx1; gx += 1) {
+    for (let gy = gy0; gy <= gy1; gy += 1) {
+      const key = `${gx},${gy}`;
+      let bucket = OCCUPIED_GRID.get(key);
+      if (!bucket) {
+        bucket = [];
+        OCCUPIED_GRID.set(key, bucket);
+      }
+      bucket.push(rect);
+    }
+  }
 }
 
 export function resetOccupiedRects() {
   OCCUPIED_BUILDING_RECTS.length = 0;
+  OCCUPIED_GRID.clear();
 }
 
 export function isBuildingRectFree(x, y, w, h, pad = 16, occupied = OCCUPIED_BUILDING_RECTS) {
   const cand = { x, y, w, h };
+  if (occupied === OCCUPIED_BUILDING_RECTS) {
+    const gx0 = Math.floor((x - pad) / OCCUPIED_CELL);
+    const gx1 = Math.floor((x + w + pad) / OCCUPIED_CELL);
+    const gy0 = Math.floor((y - pad) / OCCUPIED_CELL);
+    const gy1 = Math.floor((y + h + pad) / OCCUPIED_CELL);
+    for (let gx = gx0; gx <= gx1; gx += 1) {
+      for (let gy = gy0; gy <= gy1; gy += 1) {
+        const bucket = OCCUPIED_GRID.get(`${gx},${gy}`);
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i += 1) {
+          if (rectsOverlap(cand, bucket[i], pad)) return false;
+        }
+      }
+    }
+    return true;
+  }
   for (let i = 0; i < occupied.length; i += 1) {
     if (rectsOverlap(cand, occupied[i], pad)) return false;
   }
   return true;
+}
+
+// Fast O(1) spatial hashes for city-wide residential blocks, OSM roadside trees, lamps & urban street props
+const CITY_HASH_CELL = 500;
+const RESIDENTIAL_GRID = new Map();
+export const OSM_STREET_TREES = [];
+const TREE_GRID = new Map();
+export const OSM_STREET_LAMPS = [];
+const LAMP_GRID = new Map();
+export const OSM_STREET_PROPS = [];
+const PROP_GRID = new Map();
+
+function addRectToGrid(grid, item, x0, y0, x1, y1) {
+  const gx0 = Math.floor(x0 / CITY_HASH_CELL);
+  const gx1 = Math.floor(x1 / CITY_HASH_CELL);
+  const gy0 = Math.floor(y0 / CITY_HASH_CELL);
+  const gy1 = Math.floor(y1 / CITY_HASH_CELL);
+  for (let gx = gx0; gx <= gx1; gx += 1) {
+    for (let gy = gy0; gy <= gy1; gy += 1) {
+      const key = `${gx},${gy}`;
+      let bucket = grid.get(key);
+      if (!bucket) {
+        bucket = [];
+        grid.set(key, bucket);
+      }
+      bucket.push(item);
+    }
+  }
+}
+
+function queryPointGrid(grid, wx, wy, radius) {
+  const out = [];
+  const gx0 = Math.floor((wx - radius) / CITY_HASH_CELL);
+  const gx1 = Math.floor((wx + radius) / CITY_HASH_CELL);
+  const gy0 = Math.floor((wy - radius) / CITY_HASH_CELL);
+  const gy1 = Math.floor((wy + radius) / CITY_HASH_CELL);
+  const rSq = radius * radius;
+  for (let gx = gx0; gx <= gx1; gx += 1) {
+    for (let gy = gy0; gy <= gy1; gy += 1) {
+      const bucket = grid.get(`${gx},${gy}`);
+      if (!bucket) continue;
+      for (let i = 0; i < bucket.length; i += 1) {
+        const item = bucket[i];
+        const dx = item.x - wx;
+        const dy = item.y - wy;
+        if (dx * dx + dy * dy <= rSq) out.push(item);
+      }
+    }
+  }
+  return out;
+}
+
+export function indexResidentialBuildings(list) {
+  RESIDENTIAL_GRID.clear();
+  for (let i = 0; i < list.length; i += 1) {
+    const b = list[i];
+    addRectToGrid(RESIDENTIAL_GRID, b, b.x, b.y, b.x + b.w, b.y + b.h);
+  }
+}
+
+export function queryNearbyResidentialBuildings(wx, wy, radius = 1200) {
+  const seen = new Set();
+  const out = [];
+  const gx0 = Math.floor((wx - radius) / CITY_HASH_CELL);
+  const gx1 = Math.floor((wx + radius) / CITY_HASH_CELL);
+  const gy0 = Math.floor((wy - radius) / CITY_HASH_CELL);
+  const gy1 = Math.floor((wy + radius) / CITY_HASH_CELL);
+  for (let gx = gx0; gx <= gx1; gx += 1) {
+    for (let gy = gy0; gy <= gy1; gy += 1) {
+      const bucket = RESIDENTIAL_GRID.get(`${gx},${gy}`);
+      if (!bucket) continue;
+      for (let i = 0; i < bucket.length; i += 1) {
+        const b = bucket[i];
+        if (seen.has(b.id)) continue;
+        if (b.x + b.w < wx - radius || b.x > wx + radius || b.y + b.h < wy - radius || b.y > wy + radius) {
+          continue;
+        }
+        seen.add(b.id);
+        out.push(b);
+      }
+    }
+  }
+  return out;
+}
+
+export function indexOsmStreetTrees() {
+  TREE_GRID.clear();
+  for (let i = 0; i < OSM_STREET_TREES.length; i += 1) {
+    const t = OSM_STREET_TREES[i];
+    addRectToGrid(TREE_GRID, t, t.x, t.y, t.x, t.y);
+  }
+}
+
+export function queryNearbyOsmStreetTrees(wx, wy, radius = 1150) {
+  return queryPointGrid(TREE_GRID, wx, wy, radius);
+}
+
+export function indexOsmStreetLamps() {
+  LAMP_GRID.clear();
+  for (let i = 0; i < OSM_STREET_LAMPS.length; i += 1) {
+    const l = OSM_STREET_LAMPS[i];
+    addRectToGrid(LAMP_GRID, l, l.x, l.y, l.x, l.y);
+  }
+}
+
+export function queryNearbyOsmStreetLamps(wx, wy, radius = 1150) {
+  return queryPointGrid(LAMP_GRID, wx, wy, radius);
+}
+
+export function indexOsmStreetProps() {
+  PROP_GRID.clear();
+  for (let i = 0; i < OSM_STREET_PROPS.length; i += 1) {
+    const p = OSM_STREET_PROPS[i];
+    addRectToGrid(PROP_GRID, p, p.x, p.y, p.x, p.y);
+  }
+}
+
+export function queryNearbyOsmStreetProps(wx, wy, radius = 1150) {
+  return queryPointGrid(PROP_GRID, wx, wy, radius);
 }
 
 export function isPointClearOfTransit(px, py, transitSegments = [], pad = 34) {
