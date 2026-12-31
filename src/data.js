@@ -16,6 +16,11 @@ import { TRANSIT_LINES } from './data/transit.js';
 import { METRO_LINE } from './data/metro.js';
 import { FERRY_DESTINATIONS } from './data/ferryAndLifts.js';
 import { MILESTONE_MEMORIES } from './data/charactersAndCalendar.js';
+import { applyTrueOsmLisboaLayout } from './data/applyOsmLayout.js';
+
+// Snap all Metro stations, venues, landmarks, supermarkets, residential blocks, parks, transit,
+// funiculars, cable cars, and NPCs onto the true 1-to-1 OpenStreetMap Lisboa street network.
+applyTrueOsmLisboaLayout();
 
 export function getAllMemoryCatalog() {
   const catalog = [];

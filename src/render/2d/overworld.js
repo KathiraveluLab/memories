@@ -48,6 +48,8 @@ import {
   sampleJacarandaBlossomParticles,
   isBairroAltoPartyTime,
   getTerrainElevation,
+  TAGUS_COASTLINE,
+  queryNearbyOsmRoads,
   getAllTransitStops,
   getMetroLineById,
   getStationLineIds,
@@ -505,6 +507,76 @@ class _Mixin {
   }
 
   drawStreetsAndPlazas(ctx) {
+    // True 1-to-1 OpenStreetMap Lisboa road network rendered with curbs, asphalt/basalt lanes, dashed centerlines & real street names!
+    const viewCx = this.camera.x + this.viewWidth * 0.5;
+    const viewCy = this.camera.y + this.viewHeight * 0.5;
+    const radius = Math.hypot(this.viewWidth, this.viewHeight) * 0.65 + 160;
+    const segs = queryNearbyOsmRoads(viewCx, viewCy, radius);
+
+    // Pass 1: Sidewalk/curb borders
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < segs.length; i += 1) {
+      const s = segs[i];
+      ctx.strokeStyle = '#dfd7c8';
+      ctx.lineWidth = s.w + 14;
+      ctx.beginPath();
+      ctx.moveTo(s.x0, s.y0);
+      ctx.lineTo(s.x1, s.y1);
+      ctx.stroke();
+    }
+    // Pass 2: Real roadway surface (basalt/asphalt for vehicles, warm calcada for pedestrian streets)
+    for (let i = 0; i < segs.length; i += 1) {
+      const s = segs[i];
+      ctx.strokeStyle = s.hw === 'pedestrian' || s.hw === 'living_street' ? '#dcd4c5' : '#8b8a88';
+      ctx.lineWidth = s.w;
+      ctx.beginPath();
+      ctx.moveTo(s.x0, s.y0);
+      ctx.lineTo(s.x1, s.y1);
+      ctx.stroke();
+    }
+    // Pass 3: Subtle dashed lane divider on primary/secondary/tertiary arterials
+    ctx.strokeStyle = 'rgba(248, 244, 236, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([12, 14]);
+    for (let i = 0; i < segs.length; i += 1) {
+      const s = segs[i];
+      if (s.hw !== 'primary' && s.hw !== 'secondary' && s.hw !== 'trunk') continue;
+      ctx.beginPath();
+      ctx.moveTo(s.x0, s.y0);
+      ctx.lineTo(s.x1, s.y1);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    // Pass 4: Real rotated OpenStreetMap street names on longer segments
+    const labeled = new Set();
+    ctx.font = '700 10px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < segs.length; i += 1) {
+      const s = segs[i];
+      if (!s.name || s.name === 'Rua de Lisboa' || labeled.has(s.name)) continue;
+      const len = Math.hypot(s.x1 - s.x0, s.y1 - s.y0);
+      if (len < 160) continue;
+      labeled.add(s.name);
+      const mx = (s.x0 + s.x1) * 0.5;
+      const my = (s.y0 + s.y1) * 0.5;
+      let ang = Math.atan2(s.y1 - s.y0, s.x1 - s.x0);
+      if (ang > Math.PI * 0.5 || ang < -Math.PI * 0.5) ang += Math.PI;
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(ang);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.fillText(s.name, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  _legacyDrawStreetsUnused(ctx) {
     const drawCurb = (x, y, w, h) => {
       ctx.strokeStyle = '#dfd7c8';
       ctx.lineWidth = 4;
@@ -888,6 +960,45 @@ class _Mixin {
   }
 
   drawTagusWaterfront(ctx, state = null, nearbyInteraction = null) {
+    // True curved Lisbon Tagus River north-bank coastline polygon (Belem -> Cais do Sodre -> Santa Apolonia -> Parque das Nacoes -> Moscavide)
+    const coast = TAGUS_COASTLINE;
+    if (coast && coast.length >= 2) {
+      ctx.save();
+      const grad = ctx.createLinearGradient(0, coast[0].y - 12000, 0, WATERFRONT_Y);
+      grad.addColorStop(0, '#1f6494');
+      grad.addColorStop(0.55, '#1e5b82');
+      grad.addColorStop(1, '#123d5a');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(WORLD_MIN_X - 400, coast[0].y);
+      for (let i = 0; i < coast.length; i += 1) {
+        ctx.lineTo(coast[i].x, coast[i].y);
+      }
+      ctx.lineTo(WORLD_MAX_X + 600, coast[coast.length - 1].y);
+      ctx.lineTo(WORLD_MAX_X + 600, WATERFRONT_Y + 600);
+      ctx.lineTo(WORLD_MIN_X - 400, WATERFRONT_Y + 600);
+      ctx.closePath();
+      ctx.fill();
+
+      // Limestone Tagus seawall border tracing the exact OpenStreetMap waterfront!
+      ctx.strokeStyle = '#d5ccbc';
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.moveTo(WORLD_MIN_X - 400, coast[0].y);
+      for (let i = 0; i < coast.length; i += 1) {
+        ctx.lineTo(coast[i].x, coast[i].y);
+      }
+      ctx.lineTo(WORLD_MAX_X + 600, coast[coast.length - 1].y);
+      ctx.stroke();
+      ctx.strokeStyle = '#1b4d89';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  _legacyDrawTagusWaterfront(ctx, state = null, nearbyInteraction = null) {
     const fullW = WORLD_MAX_X - WORLD_MIN_X;
     // Authentic Mar Largo black-and-white Calcada Portuguesa wave promenade along Ribeira das Naus (Belem to Oriente)
     if (this.patterns.plaza) {

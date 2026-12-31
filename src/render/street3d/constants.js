@@ -25,6 +25,10 @@ import {
   BAIRRO_ALTO_PARTY_REVELERS,
   AV_LIBERDADE_PARQUE_JACARANDAS,
   isBairroAltoPartyTime,
+  getNeighborhoodAt,
+  findNearestOsmRoad,
+  worldToLatLon,
+  getTagusCoastYAtX,
   getTerrainElevation as getRawTerrainElevation,
   getAllTransitStops,
   getOutfitById,
@@ -43,9 +47,11 @@ export function getTerrainElevation(wx, wy) {
  * across inland Lisbon neighborhoods (e.g., Campo Grande, Roma, Benfica, Odivelas, Aeroporto).
  */
 export function computeRiverBridgeVisibility(camX, camY, rawElev = getRawTerrainElevation(camX, camY)) {
+  const { lat, lon } = worldToLatLon(camX, camY);
   const elevM = rawElev * 0.65;
-  const canSeeWestRiver = camX < 2850 && (camY >= 360 || (camY >= -160 && elevM >= 48));
-  const canSeeEastRiver = camX >= 2850 && camY >= -680;
+  const distToCoast = getTagusCoastYAtX(camX) - camY;
+  const canSeeEastRiver = lon >= -9.108 && lat >= 38.745 && lat <= 38.790;
+  const canSeeWestRiver = !canSeeEastRiver && lon <= -9.115 && (distToCoast <= 480 || (lat <= 38.718 && elevM >= 38));
   return {
     canSeeWestRiver,
     canSeeEastRiver,
@@ -501,57 +507,13 @@ export function pointInPolygon2D(px, py, poly) {
 }
 
 export function findNearestStreetName(px, py) {
-  for (const st of STREETS) {
-    if (px >= st.x - 16 && px <= st.x + st.w + 16 && py >= st.y - 16 && py <= st.y + st.h + 16) {
-      if (st.id === 'ave-north') {
-        if (px < 0) return 'Rua da Junqueira / Mosteiro dos Jeronimos (Belem)';
-        if (px < 840) return 'Rua de Sao Pedro de Alcantara (Bairro Alto)';
-        if (px < 1680) return 'Rua Garrett (Chiado)';
-        if (px < 2920) return 'Praca Martim Moniz / Mouraria';
-        return 'Alameda dos Oceanos / Esplanada D. Carlos I (Parque das Nacoes)';
-      }
-      if (st.id === 'ave-rossio-alameda') {
-        if (px < -420) return 'Largo do Rato / Principe Real';
-        if (px < 860) return 'Avenida da Liberdade / Restauradores';
-        if (px < 1680) return 'Praca do Rossio (Baixa)';
-        if (px < 2880) return 'Avenida Almirante Reis (Intendente & Anjos)';
-        if (px < 4300) return 'Cabo Ruivo / Gare do Oriente (Parque das Nacoes)';
-        return 'Avenida de Moscavide';
-      }
-      if (st.id === 'ave-marques-saldanha') {
-        if (px < -2100) return 'Sete Rios / Jardim Zoologico';
-        if (px < 120) return 'Praca de Espanha / Sao Sebastiao & Gulbenkian';
-        if (px < 1380) return 'Marques de Pombal / Parque Eduardo VII';
-        if (px < 2260) return 'Picoas / Saldanha (Avenidas Novas)';
-        if (px < 3308) return 'Praca do Chile / Alameda & Olaias';
-        if (px < 4300) return 'Parque da Bela Vista';
-        return 'Chelas / Vale de Chelas';
-      }
-      if (st.id === 'ave-campo-grande') {
-        if (px < -1500) return 'Alto dos Moinhos / Laranjeiras';
-        if (px < 180) return 'Cidade Universitaria';
-        if (px < 660) return 'Entre Campos (Av. da Republica)';
-        if (px < 1360) return 'Campo Grande / Estadio Jose Alvalade';
-        if (px < 1760) return 'Campo Pequeno (Av. da Republica)';
-        if (px < 2240) return 'Alvalade (Av. da Igreja)';
-        if (px < 2760) return 'Avenida de Roma';
-        if (px < 3308) return 'Praca Francisco Sa Carneiro (Areeiro)';
-        if (px < 4300) return 'Aeroporto Humberto Delgado (T1)';
-        return 'Olivais Sul';
-      }
-      if (st.id === 'ave-south') {
-        if (px < -1400) return 'Avenida da India (Belem)';
-        if (px < 0) return 'Avenida 24 de Julho (Cais do Sodre)';
-        if (px < 1680) return 'Ribeira das Naus / Praca do Comercio';
-        if (px < 2920) return 'Av. Infante Dom Henrique (Santa Apolonia)';
-        return 'Passeio das Tagides (Parque das Nacoes)';
-      }
-      return st.name;
-    }
+  const hit = findNearestOsmRoad(px, py, 280, { preferNamed: true });
+  const hood = getNeighborhoodAt(px, py);
+  const rawName = hit && hit.seg && hit.seg.name ? hit.seg.name : hood ? hood.name : 'Lisboa';
+  if (hood?.id === 'oriente-parque-nacoes' && !rawName.includes('Parque das Nacoes')) {
+    return `${rawName} (Parque das Nacoes)`;
   }
-  if (px >= 2920 && py >= -740) return 'Alameda dos Oceanos / Passeio das Tagides (Parque das Nacoes)';
-  if (py >= WATERFRONT_Y - 60) return 'Cais do Sodre - Tagus Promenade';
-  return 'Lisboa Historic Quarter';
+  return rawName;
 }
 
 export const CALCADA_TEX_SIZE = 128;

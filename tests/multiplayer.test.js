@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createMultiplayerServer } from '../server.js';
 import { MemoriesGameEngine } from '../src/engine.js';
+import { REST_SPOTS } from '../src/data.js';
 
 function openSseStream(port, playerId) {
   return new Promise((resolve, reject) => {
@@ -423,7 +424,8 @@ test('LAN multiplayer server: independent movement, distinct outfits, global ser
           )
       );
       brunoEngine.exitFerryTerminal({ immediate: true });
-      brunoEngine.setPlayerPosition(956, 512);
+      const chiadoBench = REST_SPOTS.find((r) => r.id === 'bench-chiado');
+      brunoEngine.setPlayerPosition(chiadoBench.x, chiadoBench.y);
       brunoEngine.syncGlobalTransit(encoreOnB.transit);
       assert.ok(brunoEngine.getState().miradouroEncore);
       assert.equal(brunoEngine.getState().miradouroEncore.musicianName, 'Beatriz');

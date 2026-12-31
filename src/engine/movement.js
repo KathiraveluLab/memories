@@ -1155,10 +1155,43 @@ class _Mixin {
           this.executeArriveAction(arriveAction);
           return;
         }
+        if (player.walkTarget) {
+          const sideDist = Math.max(Math.hypot(stepX, stepY), 4);
+          for (const sign of [1, -1]) {
+            const sx = player.x - vy * sign * sideDist;
+            const sy = player.y + vx * sign * sideDist;
+            if (this.canPlayerStepTo(sx, sy).ok) {
+              player.x = sx;
+              player.y = sy;
+              player.isMoving = true;
+              if (this.state.mode === 'overworld') {
+                player.overworldX = sx;
+                player.overworldY = sy;
+              }
+              return;
+            }
+          }
+        }
         this.state.statusMessage = `Paused politely on the sidewalk as ${lastBlocker.name} passes.`;
         return;
       }
       if (player.walkTarget) {
+        // Attempt a gentle perpendicular nudge around a building corner before cancelling an active auto-walk
+        const nudgeDist = Math.max(Math.hypot(stepX, stepY), 5);
+        for (const sign of [1, -1]) {
+          const sx = player.x - vy * sign * nudgeDist;
+          const sy = player.y + vx * sign * nudgeDist;
+          if (this.canPlayerStepTo(sx, sy).ok) {
+            player.x = sx;
+            player.y = sy;
+            player.isMoving = true;
+            if (this.state.mode === 'overworld') {
+              player.overworldX = sx;
+              player.overworldY = sy;
+            }
+            return;
+          }
+        }
         const arriveAction = player.walkTarget.onArriveAction;
         player.walkTarget = null;
         player.walkQueue = [];
@@ -1213,12 +1246,41 @@ class _Mixin {
     }
 
     for (const station of ALL_METRO_STATIONS) {
+      if (!Number.isFinite(station.doorX)) continue;
+      const side = station.doorSide || 'south';
       if (
-        Number.isFinite(station.doorX) &&
+        side === 'south' &&
         vy < -0.25 &&
         Math.abs(px - station.doorX) <= doorwayHalfW + 6 &&
         py >= station.doorY - 2 &&
         py <= station.doorY + approachReach
+      ) {
+        return { type: 'metro', id: station.id };
+      }
+      if (
+        side === 'north' &&
+        vy > 0.25 &&
+        Math.abs(px - station.doorX) <= doorwayHalfW + 6 &&
+        py <= station.doorY + 2 &&
+        py >= station.doorY - approachReach
+      ) {
+        return { type: 'metro', id: station.id };
+      }
+      if (
+        side === 'west' &&
+        vx > 0.25 &&
+        Math.abs(py - station.doorY) <= doorwayHalfW + 6 &&
+        px <= station.doorX + 2 &&
+        px >= station.doorX - approachReach
+      ) {
+        return { type: 'metro', id: station.id };
+      }
+      if (
+        side === 'east' &&
+        vx < -0.25 &&
+        Math.abs(py - station.doorY) <= doorwayHalfW + 6 &&
+        px >= station.doorX - 2 &&
+        px <= station.doorX + approachReach
       ) {
         return { type: 'metro', id: station.id };
       }

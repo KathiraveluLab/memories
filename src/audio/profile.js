@@ -1,4 +1,4 @@
-import { VENUES, findEnterableVenueById, WATERFRONT_Y, FADO_TRACKS, FERRY_TERMINAL, FERRY_DESTINATIONS, LISBOA_CITY_DISTRICTS, REST_SPOTS, TRANSIT_LINES, getMonthInfo, isBairroAltoPartyTime } from '../data.js';
+import { VENUES, findEnterableVenueById, WATERFRONT_Y, FADO_TRACKS, FERRY_TERMINAL, FERRY_DESTINATIONS, LISBOA_CITY_DISTRICTS, REST_SPOTS, TRANSIT_LINES, getMonthInfo, isBairroAltoPartyTime, getTagusCoastYAtX, latLonToWorld, worldToLatLon } from '../data.js';
 
 import { clamp } from '../shared/geometry.js';
 
@@ -244,18 +244,19 @@ export function computeSoundscapeProfile(state) {
     };
   }
 
-  const px = Number.isFinite(state.player?.x) ? state.player.x : 950;
-  const py = Number.isFinite(state.player?.y) ? state.player.y : 544;
-  const riverStartY = WATERFRONT_Y - 240; // y = 790
-  const riverPeakY = WATERFRONT_Y - 38;   // y = 992
-  const rawRiver = clamp((py - riverStartY) / (riverPeakY - riverStartY), 0, 1);
+  const px = Number.isFinite(state.player?.x) ? state.player.x : 0;
+  const py = Number.isFinite(state.player?.y) ? state.player.y : 0;
+  const distToCoast = getTagusCoastYAtX(px) - py;
+  const rawRiver = clamp((260 - distToCoast) / (260 - 38), 0, 1);
   let riverWater = Math.round(Math.pow(rawRiver, 1.35) * 1000) / 1000;
   // Eastern Tagus Estuary waterfront along Parque das Nacoes & Gare do Oriente
-  if (px >= 2700 && py >= -780) {
+  const geo = worldToLatLon(px, py);
+  if (geo.lon >= -9.108 && geo.lat >= 38.748 && geo.lat <= 38.790) {
     riverWater = Math.max(riverWater, 0.58);
   }
   // Monumental Fonte Luminosa water cascade in Alameda Dom Afonso Henriques
-  if (px >= 2460 && px <= 3020 && py >= -1380 && py <= -920) {
+  const fonte = latLonToWorld(38.7372, -9.1325);
+  if (Math.hypot(px - fonte.x, py - fonte.y) <= 280) {
     riverWater = Math.max(riverWater, 0.35);
   }
 
@@ -297,7 +298,8 @@ export function computeSoundscapeProfile(state) {
     miradouroGuitar = Math.max(miradouroGuitar, 0.78);
   }
 
-  const inBairroPartyZone = px >= 0 && px <= 840 && py >= 0 && py <= 285 && isBairroAltoPartyTime(state.minutesOfDay);
+  const bairroAnchor = latLonToWorld(38.7135, -9.1458);
+  const inBairroPartyZone = Math.hypot(px - bairroAnchor.x, py - bairroAnchor.y) <= 420 && isBairroAltoPartyTime(state.minutesOfDay);
   if (inBairroPartyZone) {
     return {
       ...EMPTY_PROFILE,

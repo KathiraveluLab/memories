@@ -7,7 +7,9 @@ import {
   METRO_NETWORK_LINES,
   SANTA_JUSTA_LIFT,
   findEnterableVenueById,
-  getNeighborhoodAt
+  getNeighborhoodAt,
+  latLonToWorld,
+  worldToLatLon
 } from '../data.js';
 import {
   LISBOA_MAP_CENTER,
@@ -37,42 +39,15 @@ function worldPxToLatLon(wx, wy, zoom) {
   return { lat, lon };
 }
 
-// Map in-game player coordinates (x, y) to approximate real Lisboa GPS via nearest Metro station anchor
+// Exact 1-to-1 bijective GPS mapping matching the real OpenStreetMap Lisbon street network
 function estimatePlayerGeo(playerX, playerY) {
-  let best = null;
-  let bestD = Infinity;
-  for (const st of ALL_METRO_STATIONS) {
-    const geo = METRO_STATION_GEO[st.id];
-    if (!geo || !Number.isFinite(st.x)) continue;
-    const d = Math.hypot(playerX - st.x, playerY - st.y);
-    if (d < bestD) {
-      bestD = d;
-      best = { st, geo };
-    }
-  }
-  if (!best) return { lat: LISBOA_MAP_CENTER.lat, lon: LISBOA_MAP_CENTER.lon };
-  const dLon = clamp((playerX - best.st.x) * 0.000018, -0.015, 0.015);
-  const dLat = clamp(-(playerY - best.st.y) * 0.000014, -0.012, 0.012);
-  return { lat: best.geo.lat + dLat, lon: best.geo.lon + dLon };
+  return worldToLatLon(playerX, playerY);
 }
 
-// Inverse-map any clicked OpenStreetMap GPS coordinate (lat, lon) onto a valid Lisboa sidewalk position
+// Exact inverse mapping from any clicked OpenStreetMap GPS coordinate (lat, lon) onto the real Lisbon world
 export function geoToLisboaWorld(lat, lon) {
-  let best = null;
-  let bestD = Infinity;
-  for (const st of ALL_METRO_STATIONS) {
-    const geo = METRO_STATION_GEO[st.id];
-    if (!geo || !Number.isFinite(st.x)) continue;
-    const d = Math.hypot((lat - geo.lat) * 1.25, lon - geo.lon);
-    if (d < bestD) {
-      bestD = d;
-      best = { st, geo };
-    }
-  }
-  if (!best) return { x: 950, y: 544 };
-  const rawX = Math.round(best.st.x + (lon - best.geo.lon) / 0.000018);
-  const rawY = Math.round(best.st.y - (lat - best.geo.lat) / 0.000014);
-  return nudgeToValidOverworldPosition(rawX, rawY);
+  const pt = latLonToWorld(lat, lon);
+  return nudgeToValidOverworldPosition(pt.x, pt.y);
 }
 
 export class LisboaOsmMapWidget {
@@ -83,6 +58,7 @@ export class LisboaOsmMapWidget {
     this.zoom = LISBOA_MAP_CENTER.zoom;
     this.tileCache = new Map();
     this.lastPlayerGeo = { lat: 38.7107, lon: -9.1400 };
+    this.lastPlayerYaw = -Math.PI * 0.5;
     this.hoveredPin = null;
     this.selectedPlace = null;
     this.screenPins = [];
@@ -215,6 +191,7 @@ export class LisboaOsmMapWidget {
     this.mountedContainer = containerEl;
     if (state?.player) {
       this.lastPlayerGeo = estimatePlayerGeo(state.player.overworldX ?? state.player.x, state.player.overworldY ?? state.player.y);
+      this.lastPlayerYaw = Number.isFinite(state.cameraYaw) ? state.cameraYaw : -Math.PI * 0.5;
     }
     const rectW = Math.max(260, Math.round(containerEl.clientWidth || 340));
     if (Math.abs(this.canvas.width - rectW) > 6) {
@@ -492,8 +469,17 @@ export class LisboaOsmMapWidget {
       ctx.fill();
     }
 
-    // 4. Live pulsing player marker on the real Lisboa map
+    // 4. Live pulsing player marker + camera yaw heading cone on the real Lisboa OpenStreetMap insert
     const pl = toScreen(this.lastPlayerGeo.lat, this.lastPlayerGeo.lon);
+    const yaw = Number.isFinite(this.lastPlayerYaw) ? this.lastPlayerYaw : -Math.PI * 0.5;
+    ctx.save();
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.34)';
+    ctx.beginPath();
+    ctx.moveTo(pl.sx, pl.sy);
+    ctx.arc(pl.sx, pl.sy, 22, yaw - 0.45, yaw + 0.45);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
     ctx.beginPath();
     ctx.arc(pl.sx, pl.sy, 8.5, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';

@@ -56,6 +56,9 @@ import {
   LISBOA_MONTHS,
   getMonthInfo,
   getTerrainElevation,
+  latLonToWorld,
+  isPointInTagusRiver,
+  pointToSegmentProjection,
   PLAYER_OUTFITS,
   getAllTransitStops,
   getAllMemoryCatalog,
@@ -201,8 +204,11 @@ export const SOLID_OVERWORLD_RECTS = [
   ...LISBOA_CORRIDOR_LANDMARKS.map((s) => ({ x: s.worldX, y: s.worldY, w: s.w, h: s.h, id: s.id })),
   { x: FERRY_TERMINAL.x, y: FERRY_TERMINAL.y, w: FERRY_TERMINAL.w, h: FERRY_TERMINAL.h, id: FERRY_TERMINAL.id },
   { x: SANTA_JUSTA_LIFT.x, y: SANTA_JUSTA_LIFT.y, w: SANTA_JUSTA_LIFT.w, h: SANTA_JUSTA_LIFT.h, id: SANTA_JUSTA_LIFT.id },
-  // Aeroporto Humberto Delgado (LIS) Fenced Airside Runway 03/21 Perimeter (prevents walking onto active runway!)
-  { x: 2880, y: -2345, w: 1380, h: 345, id: 'aeroporto-runway-fence' },
+  // Aeroporto Humberto Delgado (LIS) Fenced Airside Runway 03/21 Perimeter (real GPS)
+  (() => {
+    const rw = latLonToWorld(38.782, -9.146);
+    return { x: rw.x, y: rw.y, w: 2800, h: 1200, id: 'aeroporto-runway-fence' };
+  })(),
   // Solid outdoor sculptures, water volcanoes, fountains & plaza monuments (prevents players/NPCs walking through Gil or fountains!)
   ...[...EXPO98_PARK_STRUCTURES, ...OUTER_LISBOA_PARK_STRUCTURES]
     .map((s) => {
@@ -604,52 +610,31 @@ export function circleIntersectsRect(cx, cy, radius, rect) {
   return dx * dx + dy * dy < radius * radius;
 }
 
-export function isPointInVehicleLane(px, py) {
-  // Horizontal transit corridors across unified Lisboa:
-  // Row 0 Tagus Waterfront (Tram 15E, Bus 728, Bus 737, Bus 706): y 908..956
-  if (px >= -3100 && px <= 3400 && py >= 908 && py <= 956) return true;
-  // Row 1 Historic Ridge (Tram 28E): y 586..634
-  if (px >= 200 && px <= 2200 && py >= 586 && py <= 634) return true;
-  // Row 2 Historic North (Bus 737, Tram 24E, Bus 736): y 262..308
-  if (px >= -584 && px <= 2240 && py >= 262 && py <= 308) return true;
-  // Row 3 Rato / Rossio / Alameda / Oriente (Tram 24E, Bus 706, Bus 736, Bus 744, Bus 728): y -408..-360
-  if (px >= -1120 && px <= 4020 && py >= -408 && py <= -360) return true;
-  // Row 4 Sete Rios Zoo / Sao Sebastiao / Marques de Pombal / Saldanha / Olivais (Bus 746, Bus 736, Bus 744): y -1088..-1040
-  if (px >= -2960 && px <= 3400 && py >= -1088 && py <= -1040) return true;
-  // Row 5 Campo Grande / Cidade Universitaria / Aeroporto Humberto Delgado (Bus 746, Bus 736, Bus 744): y -1768..-1720
-  if (px >= -584 && px <= 3700 && py >= -1768 && py <= -1720) return true;
-  // Row 6 Northern Ring (Reboleira - Carnide - Luz - Telheiras - Lumiar - Encarnacao): y -2448..-2400
-  if (px >= -4450 && px <= 5550 && py >= -2448 && py <= -2400) return true;
-  // Row 7 Outer Suburban Ring (Amadora Este - Alfornelos - Pontinha - Odivelas - Senhor Roubado - Ameixoeira): y -3128..-3080
-  if (px >= -4450 && px <= 5550 && py >= -3128 && py <= -3080) return true;
-  // Vertical transit corridors:
-  // Col W1 Cais do Sodre - Rato - Sao Sebastiao - Forcas Armadas (Bus 706, Tram 24E, Bus 746): x -584..-536
-  if (py >= -1768 && py <= 956 && px >= -584 && px <= -536) return true;
-  // Col H-West Bus 737 West: x 138..186
-  if (py >= 262 && py <= 956 && px >= 138 && px <= 186) return true;
-  // Col C2 Avenida da Liberdade (Bus 736, Bus 746): x 911..959
-  if (py >= -1768 && py <= 308 && px >= 911 && px <= 959) return true;
-  // Col C3 Av. Almirante Reis / Av. da Republica (Bus 736, Bus 744): x 1721..1769
-  if (py >= -1768 && py <= 308 && px >= 1721 && px <= 1769) return true;
-  // Col H-East Santa Apolonia - Olaias (Bus 737, Bus 706): x 2190..2240
-  if (py >= -408 && py <= 956 && px >= 2190 && px <= 2240) return true;
-  // Col E1 Alameda dos Oceanos / Av. Berlim (Bus 728, Bus 744 to Oriente & Aeroporto): x 3336..3384
-  if (py >= -1768 && py <= 956 && px >= 3336 && px <= 3384) return true;
+// Precompute real-GPS transit polyline segments for fast vehicle-lane checks
+const VEHICLE_LANE_SEGS = [];
+for (const line of TRANSIT_LINES) {
+  const wps = line.waypoints || [];
+  for (let i = 0; i < wps.length - 1; i += 1) {
+    VEHICLE_LANE_SEGS.push([wps[i].x, wps[i].y, wps[i + 1].x, wps[i + 1].y, line.mode === 'tram' ? 14 : 18]);
+  }
+  if (line.loopType === 'cycle' && wps.length >= 2) {
+    VEHICLE_LANE_SEGS.push([wps[wps.length - 1].x, wps[wps.length - 1].y, wps[0].x, wps[0].y, line.mode === 'tram' ? 14 : 18]);
+  }
+}
+
+export function isPointInVehicleLane(px, py, extraMargin = 0) {
+  for (let i = 0; i < VEHICLE_LANE_SEGS.length; i += 1) {
+    const s = VEHICLE_LANE_SEGS[i];
+    if (pointToSegmentProjection(px, py, s[0], s[1], s[2], s[3]).dist <= s[4] + extraMargin) {
+      return true;
+    }
+  }
   return false;
 }
 
 export function isPointOnSidewalk(px, py) {
   if (isPointInVehicleLane(px, py)) return false;
   if (!isOverworldPositionValid(px, py, PLAYER_RADIUS)) return false;
-  // Exclude roadway curb-to-curb lanes of horizontal avenues while preserving full stone sidewalks
-  if (py > -3144 && py < -3066) return false;
-  if (py > -2464 && py < -2386) return false;
-  if (py > -1784 && py < -1706) return false;
-  if (py > -1104 && py < -1026) return false;
-  if (py > -424 && py < -346) return false;
-  if (py > 246 && py < 324) return false;
-  if (py > 575 && py < 645) return false;
-  if (py > 892 && py < 970) return false;
   return true;
 }
 
@@ -677,6 +662,7 @@ for (const rect of SOLID_OVERWORLD_RECTS) {
 export function isOverworldPositionValid(x, y, radius = PLAYER_RADIUS) {
   if (x < WORLD_MIN_X + 40 + radius || x > WORLD_MAX_X - 40 - radius) return false;
   if (y < WORLD_MIN_Y + 6 + radius || y > WATERFRONT_Y - 12 - radius) return false;
+  if (isPointInTagusRiver(x, y, radius * 0.5)) return false;
   const gx0 = Math.floor((x - radius) / SOLID_GRID_CELL);
   const gx1 = Math.floor((x + radius) / SOLID_GRID_CELL);
   const gy0 = Math.floor((y - radius) / SOLID_GRID_CELL);
@@ -1002,11 +988,14 @@ export function randomizePedestrianPlacement(
     }
   }
 
-  // Fallback to base corridor midpoint if jittered attempts were crowded
+  // Fallback to base corridor midpoint, nudging onto the nearest valid sidewalk if blocked by an outer structure or vehicle lane
   if (!isPointOnSidewalk(x, y)) {
     const mid = Math.round((chosenCorridor.min + chosenCorridor.max) * 0.5);
-    x = axis === 'x' ? mid : chosenCorridor.x;
-    y = axis === 'x' ? chosenCorridor.y : mid;
+    const mx = axis === 'x' ? mid : chosenCorridor.x;
+    const my = axis === 'x' ? chosenCorridor.y : mid;
+    const nudged = nudgeToValidOverworldPosition(mx, my, PLAYER_RADIUS);
+    x = nudged.x;
+    y = nudged.y;
   }
 
   const dir = Math.random() < 0.5 ? 1 : -1;
@@ -1111,9 +1100,11 @@ export function unlockMemory(state, memoryDef) {
 }
 
 export function createInitialState() {
-  const startX = 950;
-  const startY = 544;
-  const startHood = getNeighborhoodForX(startX);
+  const chiadoGps = latLonToWorld(38.7107, -9.1418);
+  const startPt = nudgeToValidOverworldPosition(chiadoGps.x, chiadoGps.y);
+  const startX = startPt.x;
+  const startY = startPt.y;
+  const startHood = getNeighborhoodAt(startX, startY);
 
   const state = {
     mode: 'overworld', // 'overworld' | 'interior' | 'metro' | 'ferry'

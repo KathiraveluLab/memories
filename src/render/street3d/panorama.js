@@ -36,6 +36,8 @@ import {
   BAIRRO_ALTO_PARTY_REVELERS,
   isBairroAltoPartyTime,
   getTerrainElevation as getRawTerrainElevation,
+  queryNearbyOsmRoads,
+  TAGUS_COASTLINE,
   getAllTransitStops,
   getOutfitById,
   getMonthInfo
@@ -908,49 +910,68 @@ class _Mixin {
       const waterDeep = isEvening ? '#0d233a' : isGolden ? '#1b4f72' : '#14527b';
       const waterMid = isEvening ? '#102b47' : isGolden ? '#226188' : '#1a6494';
       const waterNear = isEvening ? '#133354' : isGolden ? '#29729c' : '#1f73a6';
-      this.drawPoly3D(
-        ctx,
-        cam,
-        [
-          [WORLD_MIN_X - 3500, WATERFRONT_Y, 0],
-          [WORLD_MAX_X + 6000, WATERFRONT_Y, 0],
-          [WORLD_MAX_X + 6000, WATERFRONT_Y + 18000, 0],
-          [WORLD_MIN_X - 3500, WATERFRONT_Y + 18000, 0]
-        ],
-        waterDeep
-      );
-      this.drawPoly3D(
-        ctx,
-        cam,
-        [
-          [WORLD_MIN_X - 2500, WATERFRONT_Y, 0.02],
-          [WORLD_MAX_X + 4500, WATERFRONT_Y, 0.02],
-          [WORLD_MAX_X + 4500, WATERFRONT_Y + 1800, 0.02],
-          [WORLD_MIN_X - 2500, WATERFRONT_Y + 1800, 0.02]
-        ],
-        waterMid
-      );
-      this.drawPoly3D(
-        ctx,
-        cam,
-        [
-          [WORLD_MIN_X - 1200, WATERFRONT_Y, 0.04],
-          [WORLD_MAX_X + 2500, WATERFRONT_Y, 0.04],
-          [WORLD_MAX_X + 2500, WATERFRONT_Y + 420, 0.04],
-          [WORLD_MIN_X - 1200, WATERFRONT_Y + 420, 0.04]
-        ],
-        waterNear
-      );
+      // Real curved Tagus River north-bank coastline segments within sightline of the camera
+      for (let i = 0; i < TAGUS_COASTLINE.length - 1; i += 1) {
+        const a = TAGUS_COASTLINE[i];
+        const b = TAGUS_COASTLINE[i + 1];
+        const midX = (a.x + b.x) * 0.5;
+        const midY = (a.y + b.y) * 0.5;
+        if (Math.hypot(midX - cam.camX, midY - cam.camY) > 3600) continue;
+        // Outward normal pointing south/east into the Tagus estuary
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const nx = -dy / len;
+        const ny = dx / len;
+        // Ensure normal points south/east (into water)
+        const s = ny >= 0 ? 1 : -1;
+        const wx = nx * s;
+        const wy = ny * s;
+        this.drawPoly3D(
+          ctx,
+          cam,
+          [
+            [a.x, a.y, 0],
+            [b.x, b.y, 0],
+            [b.x + wx * 6000, b.y + wy * 6000, 0],
+            [a.x + wx * 6000, a.y + wy * 6000, 0]
+          ],
+          waterDeep
+        );
+        this.drawPoly3D(
+          ctx,
+          cam,
+          [
+            [a.x, a.y, 0.02],
+            [b.x, b.y, 0.02],
+            [b.x + wx * 1600, b.y + wy * 1600, 0.02],
+            [a.x + wx * 1600, a.y + wy * 1600, 0.02]
+          ],
+          waterMid
+        );
+        this.drawPoly3D(
+          ctx,
+          cam,
+          [
+            [a.x, a.y, 0.04],
+            [b.x, b.y, 0.04],
+            [b.x + wx * 420, b.y + wy * 420, 0.04],
+            [a.x + wx * 420, a.y + wy * 420, 0.04]
+          ],
+          waterNear
+        );
+      }
       // Eastern Parque das Nacoes Tagus Estuary shoreline (east of x = EAST_TAGUS_SHORE_X) so Oriente & Moscavide look directly out over the Tagus River!
+      const eastShoreX = TAGUS_COASTLINE[TAGUS_COASTLINE.length - 1].x;
       if (riverVis.canSeeEastRiver) {
         this.drawPoly3D(
           ctx,
           cam,
           [
-            [EAST_TAGUS_SHORE_X, -2800, 0.02],
-            [WORLD_MAX_X + 14000, -2800, 0.02],
-            [WORLD_MAX_X + 14000, WATERFRONT_Y + 600, 0.02],
-            [EAST_TAGUS_SHORE_X, WATERFRONT_Y + 600, 0.02]
+            [eastShoreX, -20000, 0.02],
+            [WORLD_MAX_X + 14000, -20000, 0.02],
+            [WORLD_MAX_X + 14000, WATERFRONT_Y + 2000, 0.02],
+            [eastShoreX, WATERFRONT_Y + 2000, 0.02]
           ],
           waterMid
         );
@@ -959,18 +980,19 @@ class _Mixin {
           ctx,
           cam,
           [
-            [EAST_TAGUS_SHORE_X, -1200, 0.04],
-            [EAST_TAGUS_SHORE_X + 260, -1200, 0.04],
-            [EAST_TAGUS_SHORE_X + 260, WATERFRONT_Y + 100, 0.04],
-            [EAST_TAGUS_SHORE_X, WATERFRONT_Y + 100, 0.04]
+            [eastShoreX, -20000, 0.04],
+            [eastShoreX + 260, -20000, 0.04],
+            [eastShoreX + 260, WATERFRONT_Y + 200, 0.04],
+            [eastShoreX, WATERFRONT_Y + 200, 0.04]
           ],
           waterNear
         );
         const eastWaveShift = (animTime * 22) % 90;
         const eastWaveCol = isEvening ? 'rgba(186, 230, 253, 0.22)' : 'rgba(224, 242, 254, 0.34)';
-        for (let wy = -600; wy <= 940; wy += 76) {
+        for (let wy = -16000; wy <= -8000; wy += 120) {
+          if (Math.abs(wy - cam.camY) > 1550) continue;
           for (let wxOff = 24; wxOff <= 380; wxOff += 88) {
-            const gx = EAST_TAGUS_SHORE_X + wxOff + ((wy * 17) % 28);
+            const gx = eastShoreX + wxOff + ((Math.abs(wy) * 17) % 28);
             const gy = wy + eastWaveShift * 0.35;
             if (Math.hypot(gx - cam.camX, gy - cam.camY) > 1550) continue;
             this.drawLine3D(ctx, cam, [gx, gy, 0.08], [gx + 34, gy + 8, 0.08], eastWaveCol, 1.5);
@@ -1670,8 +1692,46 @@ class _Mixin {
       }
     }
 
+    // Render real 1-to-1 OpenStreetMap Lisbon road ribbons on the 3D terrain plane!
+    const osmSegs = queryNearbyOsmRoads(cam.camX, cam.camY, Math.min(MAX_VIEW_DIST, 950));
+    const roadFill = isEvening ? '#4b5563' : '#6f7278';
+    const pedFill = isEvening ? '#646872' : '#ded6c7';
+    const curbCol = isEvening ? '#334155' : '#cfc7b8';
+    for (let i = 0; i < osmSegs.length; i += 1) {
+      const s = osmSegs[i];
+      const dx = s.x1 - s.x0;
+      const dy = s.y1 - s.y0;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) continue;
+      // Cull segments behind the camera
+      const mx = (s.x0 + s.x1) * 0.5;
+      const my = (s.y0 + s.y1) * 0.5;
+      if ((mx - cam.camX) * cam.fx + (my - cam.camY) * cam.fy < -len * 0.6 - 60) continue;
+      const nx = (-dy / len) * s.halfW;
+      const ny = (dx / len) * s.halfW;
+      const z0 = getTerrainElevation(s.x0, s.y0) + 0.16;
+      const z1 = getTerrainElevation(s.x1, s.y1) + 0.16;
+      const isPed = s.hw === 'pedestrian' || s.hw === 'living_street';
+      this.drawPoly3D(
+        ctx,
+        cam,
+        [
+          [s.x0 + nx, s.y0 + ny, z0],
+          [s.x1 + nx, s.y1 + ny, z1],
+          [s.x1 - nx, s.y1 - ny, z1],
+          [s.x0 - nx, s.y0 - ny, z0]
+        ],
+        isPed ? pedFill : roadFill,
+        curbCol,
+        0.9
+      );
+      if (!isPed && (s.hw === 'primary' || s.hw === 'secondary' || s.hw === 'trunk') && Math.hypot(mx - cam.camX, my - cam.camY) < 680) {
+        this.drawLine3D(ctx, cam, [s.x0, s.y0, z0 + 0.18], [s.x1, s.y1, z1 + 0.18], isEvening ? 'rgba(226,232,240,0.45)' : 'rgba(250,246,238,0.68)', 1.3);
+      }
+    }
+
     // Fallback flat polygons only when running inside headless mock Canvas unit tests without DOM ImageData
-    if (!renderedTexGround) {
+    if (false && !renderedTexGround) {
       for (const st of STREETS) {
         const nearX = clamp(cam.camX, st.x, st.x + st.w);
         const nearY = clamp(cam.camY, st.y, st.y + st.h);

@@ -1,9 +1,60 @@
-export const WORLD_MIN_X = -4600;
-export const WORLD_MAX_X = 6400;
-export const WORLD_MIN_Y = -3420;
-export const WORLD_WIDTH = 4400;
-export const WORLD_HEIGHT = 1200;
-export const EAST_TAGUS_SHORE_X = 5620;
+import {
+  LISBOA_ORIGIN,
+  UNITS_PER_DEG_LAT,
+  UNITS_PER_DEG_LON,
+  OSM_WORLD_MIN_X,
+  OSM_WORLD_MAX_X,
+  OSM_WORLD_MIN_Y,
+  OSM_WORLD_MAX_Y,
+  latLonToWorld,
+  worldToLatLon,
+  TAGUS_COASTLINE,
+  TAGUS_EAST_SHORE_X,
+  getTagusCoastYAtX,
+  isPointInTagusRiver,
+  OSM_ROAD_SEGMENTS,
+  queryNearbyOsmRoads,
+  findNearestOsmRoad,
+  isPointOnOsmRoad,
+  pointToSegmentProjection,
+  OCCUPIED_BUILDING_RECTS,
+  registerOccupiedRect,
+  resetOccupiedRects,
+  isBuildingRectFree,
+  snapBuildingBesideOsmRoad
+} from './lisboaProjection.js';
+import { OSM_ROADS } from './osmRoads.js';
+
+export {
+  LISBOA_ORIGIN,
+  UNITS_PER_DEG_LAT,
+  UNITS_PER_DEG_LON,
+  latLonToWorld,
+  worldToLatLon,
+  TAGUS_COASTLINE,
+  TAGUS_EAST_SHORE_X,
+  getTagusCoastYAtX,
+  isPointInTagusRiver,
+  OSM_ROADS,
+  OSM_ROAD_SEGMENTS,
+  queryNearbyOsmRoads,
+  findNearestOsmRoad,
+  isPointOnOsmRoad,
+  pointToSegmentProjection,
+  OCCUPIED_BUILDING_RECTS,
+  registerOccupiedRect,
+  resetOccupiedRects,
+  isBuildingRectFree,
+  snapBuildingBesideOsmRoad
+};
+
+export const WORLD_MIN_X = OSM_WORLD_MIN_X;
+export const WORLD_MAX_X = OSM_WORLD_MAX_X;
+export const WORLD_MIN_Y = OSM_WORLD_MIN_Y;
+export const WORLD_MAX_Y = OSM_WORLD_MAX_Y;
+export const WORLD_WIDTH = OSM_WORLD_MAX_X - OSM_WORLD_MIN_X;
+export const WORLD_HEIGHT = OSM_WORLD_MAX_Y - OSM_WORLD_MIN_Y;
+export const EAST_TAGUS_SHORE_X = TAGUS_EAST_SHORE_X;
 
 export const INTERIOR_WIDTH = 760;
 export const INTERIOR_HEIGHT = 460;
@@ -122,114 +173,58 @@ export const ALL_LISBOA_NEIGHBORHOODS = [
   }
 ];
 
-export const WATERFRONT_Y = 1030;
+export const WATERFRONT_Y = 4800;
 
-/**
- * Authentic Lisbon Seven-Hills topographic elevation across the entire unified city (world Z units):
- * - Tagus Waterfront Promenade (y >= 972, Belem to Parque das Nacoes): sea level (0)
- * - Historic Core (x: 0..2400, y: 0..1030): exact Bairro Alto hilltop (~86), Chiado basin (0..22), Alfama ridge (~52)
- * - Western Belem slopes gently to sea level; Principe Real / Rato stays elevated on the western hill (~48)
- * - Rossio valley rises north up Avenida da Liberdade to Marques de Pombal / Parque Eduardo VII / Gulbenkian (~44)
- * - Alameda / IST sits on an eastern hill (~42) sloping smoothly down to modern flat Parque das Nacoes riverfront (0..10)
- */
+// Real GPS-anchored Seven-Hills Lisbon topographic elevation (1 Z unit ~= 0.65m).
+// Computes smooth sea-level rise northward from the real curved Tagus coastline plus Lisbon's real hills & valleys.
+const ELEV_HILLS = [
+  // [lat, lon, sigmaX_units, sigmaY_units, deltaZ]
+  [38.7153, -9.1446, 540, 460, 122],  // Bairro Alto / Miradouro Sao Pedro (~80m)
+  [38.7139, -9.1334, 420, 380, 168],  // Castelo de Sao Jorge citadel (~109m)
+  [38.7158, -9.1358, 300, 260, -68],  // Martim Moniz valley dip
+  [38.7166, -9.1315, 480, 420, 130],  // Graca / Senhora do Monte ridge
+  [38.7107, -9.1368, 520, 620, -28],  // Flat Baixa valley (~10m)
+  [38.7145, -9.1565, 620, 520, 118],  // Estrela / Rato western hill
+  [38.7285, -9.1525, 760, 680, 136],  // Parque Eduardo VII hilltop
+  [38.7368, -9.1387, 360, 320, 148],  // Steep IST Alameda Campus hilltop
+  [38.7371, -9.1338, 420, 340, 92],   // Alameda / Fonte Luminosa terrace
+  [38.7369, -9.1358, 220, 200, -34],  // Alameda central valley dip
+  [38.7460, -9.1180, 860, 720, 140],  // Olaias & Bela Vista hills
+  [38.7740, -9.1340, 980, 760, 174],  // Aeroporto Humberto Delgado Portela plateau (114m)
+  [38.7260, -9.1850, 1400, 1100, 220] // Parque Florestal de Monsanto
+].map(([lat, lon, sx, sy, amp]) => {
+  const p = latLonToWorld(lat, lon);
+  return { cx: p.x, cy: p.y, sx, sy, amp };
+});
+
 export function getTerrainElevation(wx, wy) {
-  if (wy >= WATERFRONT_Y - 36) return 0;
+  if (isPointInTagusRiver(wx, wy, 0)) return 0;
+  const coastY = getTagusCoastYAtX(wx);
+  const inlandDist = Math.max(0, coastY - wy);
+  if (inlandDist < 18) return 0;
+  const rampT = Math.min(1, inlandDist / 420);
+  const rampSmooth = rampT * rampT * (3 - 2 * rampT);
 
-  // Smooth continuous Martim Moniz valley dip & steep Castelo de Sao Jorge citadel summit (seam-free across wy = 36!)
-  const wfRampAll = Math.max(0, Math.min(1, (WATERFRONT_Y - 42 - wy) / 220));
-  const wfSmoothAll = wfRampAll * wfRampAll * (3 - 2 * wfRampAll);
-  const martimValley = -28 * Math.exp(-(((wx - 2480) / 165) ** 2 + ((wy - 155) / 145) ** 2)) * wfSmoothAll;
-  const casteloSummit = 104 * Math.exp(-(((wx - 2762) / 215) ** 2 + ((wy + 42) / 175) ** 2)) * wfSmoothAll;
-  const casteloHillDelta = martimValley + casteloSummit;
-
-  // Preserve exact historic central Lisboa elevation profile in x: [0..2400], y: [36..WATERFRONT_Y]
-  if (wx >= 0 && wx <= 2400 && wy >= 36) {
-    const clampedY = Math.max(36, Math.min(WATERFRONT_Y - 36, wy));
-    const northT = (WATERFRONT_Y - 36 - clampedY) / (WATERFRONT_Y - 36 - 36);
-    const wfRamp = Math.max(0, Math.min(1, (WATERFRONT_Y - 42 - clampedY) / 220));
-    const wfSmooth = wfRamp * wfRamp * (3 - 2 * wfRamp);
-
-    const baT = Math.max(0, Math.min(1, (980 - wx) / 760));
-    const baSmooth = baT * (1.55 - 0.55 * baT);
-
-    const alfT = Math.max(0, Math.min(1, (wx - 1580) / 680));
-    const alfSmooth = alfT * (1.45 - 0.45 * alfT);
-
-    const chiadoBaseRise = northT * 22;
-    const bairroAltoLift = baSmooth * wfSmooth * (18 + northT * 68);
-    const alfamaLift = alfSmooth * wfSmooth * (12 + northT * 36);
-    return Math.max(0, chiadoBaseRise + bairroAltoLift + alfamaLift + casteloHillDelta);
+  // Flat Parque das Nacoes Expo '98 riverfront (Oriente -> Oceanario -> Moscavide <= 10m)
+  const geo = worldToLatLon(wx, wy);
+  let pnFade = 1;
+  if (geo.lat >= 38.755 && geo.lon >= -9.106) {
+    const fLon = Math.min(1, (geo.lon - (-9.106)) / 0.008);
+    const fLat = Math.min(1, (geo.lat - 38.755) / 0.008);
+    pnFade = 1 - 0.92 * fLon * fLat;
   }
 
-  // Smooth continuous elevation across Greater Lisboa (real Lisbon Seven Hills & plateaus, 1 Z unit ~= 0.65 meters)
-  const wfRamp = Math.max(0, Math.min(1, (WATERFRONT_Y - 42 - wy) / 240));
-  const wfSmooth = wfRamp * wfRamp * (3 - 2 * wfRamp);
-  const clampedY = Math.max(36, Math.min(WATERFRONT_Y - 36, wy));
-  const coreNorthT = (WATERFRONT_Y - 36 - clampedY) / (WATERFRONT_Y - 36 - 36);
-
-  // Eastern Parque das Nacoes riverfront sits near sea level (2m - 8m)
-  const eastFade = wx > 2400 ? Math.max(0, 1 - (wx - 2400) / 720) : 1;
-  // Western Belem riverfront slopes smoothly down westward from Bairro Alto ridge (smoothstep — zero cliff seam at y=180!)
-  const wbX = Math.max(0, Math.min(1, -wx / 760));
-  const wbXSmooth = wbX * wbX * (3 - 2 * wbX);
-  const wbY = Math.max(0, Math.min(1, (wy - 36) / 284));
-  const wbYSmooth = wbY * wbY * (3 - 2 * wbY);
-  const westBelemFade = 1 - 0.92 * wbXSmooth * wbYSmooth;
-
-  const baT = Math.max(0, Math.min(1, (980 - Math.max(0, wx)) / 760));
-  const baSmooth = baT * (1.55 - 0.55 * baT);
-  const alfT = Math.max(0, Math.min(1, (Math.min(2400, wx) - 1580) / 680));
-  const alfSmooth = alfT * (1.45 - 0.45 * alfT);
-
-  let base =
-    coreNorthT * 22 * eastFade +
-    baSmooth * wfSmooth * (18 + coreNorthT * 68) * westBelemFade * (wy < 36 ? Math.max(0.45, 1 - (36 - wy) / 900) : 1) +
-    alfSmooth * wfSmooth * (12 + coreNorthT * 36) * eastFade * (wy < 36 ? Math.max(0.55, 1 - (36 - wy) / 1100) : 1);
-
-  // Factual Lisbon Greater-City Hills, Valleys & Plateaus north of historic Baixa (wy < 36):
-  if (wy < 36) {
-    const gauss = (cx, cy, sx, sy, amp) => {
-      const dx = (wx - cx) / sx;
-      const dy = (wy - cy) / sy;
-      return amp * Math.exp(-(dx * dx + dy * dy));
-    };
-    const northRamp = Math.min(1, (36 - wy) / 260);
-    // Low Rossio / Avenida da Liberdade valley (~14m = 22 Z) climbing north to Avenidas Novas & Northern Plateau (~75-105m)
-    // Smooth cubic transition across BOTH x and y so Oriente / Parque das Nacoes never forms a vertical wall at y = -900!
-    const ewX = Math.max(0, Math.min(1, (wx - 2950) / 480));
-    const ewXSmooth = ewX * ewX * (3 - 2 * ewX);
-    const ewY = Math.max(0, Math.min(1, (wy + 1240) / 500));
-    const ewYSmooth = ewY * ewY * (3 - 2 * ewY);
-    const eastWaterfrontDrop = 1 - 0.94 * ewXSmooth * ewYSmooth;
-    let realZ = 22 + Math.min(1, (36 - wy) / 1350) * 108 * eastWaterfrontDrop;
-
-    // 1) Rossio & Restauradores valley dip (~14m)
-    realZ -= gauss(620, -520, 620, 260, 46);
-    // 2) Principe Real & Rato high western ridge (~74m = 114 Z)
-    realZ += gauss(-820, -560, 620, 320, 62);
-    // 3) Parque Eduardo VII & Parque hilltop (~88m = 135 Z) rising north above Marques de Pombal (~48m)
-    realZ += gauss(680, -1540, 560, 360, 52);
-    // 4) Alameda Dom Afonso Henriques valley & Fonte Luminosa (~60m) vs. steep IST Alameda Campus hilltop (~94m, +30m climb!)
-    realZ += gauss(2870, -1240, 340, 240, 26); // Fonte Luminosa terrace (~60m)
-    realZ -= gauss(2710, -1170, 240, 170, 20); // Alameda central valley dip
-    realZ += gauss(2850, -900, 230, 170, 88); // Steep IST Alameda Campus hilltop (+30m+ above Fonte Luminosa & Alameda!)
-    // 5) Olaias & Parque da Bela Vista eastern hills (~96m = 148 Z) dropping steeply down to Parque das Nacoes (~4m)
-    realZ += gauss(3880, -1180, 460, 340, 44);
-    // 6) Aeroporto Humberto Delgado Portela plateau (true 114m = 175 Z!)
-    realZ += gauss(3580, -1960, 560, 420, 52);
-    // 7) Northern hills: Benfica/Luz (~88m), Areeiro (~85m), Lumiar/Ameixoeira/Odivelas (~106m)
-    realZ += gauss(2920, -1840, 420, 260, 16);
-    realZ += gauss(820, -2820, 1200, 460, 34);
-
-    // Flat Expo 98 Parque das Nacoes riverfront (Oriente -> Oceanario -> Torre Vasco da Gama -> Moscavide: ~4m - 8m)
-    if (wx >= 3120 && wy >= -740) {
-      const pnT = Math.min(1, (wx - 3120) / 260) * Math.min(1, (wy + 740) / 260);
-      realZ = realZ * (1 - pnT) + 8 * pnT;
+  let z = 14 + Math.min(1, inlandDist / 4500) * 28 * pnFade;
+  for (let i = 0; i < ELEV_HILLS.length; i += 1) {
+    const h = ELEV_HILLS[i];
+    const dx = (wx - h.cx) / h.sx;
+    const dy = (wy - h.cy) / h.sy;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < 9) {
+      z += h.amp * Math.exp(-d2) * (h.amp > 0 ? pnFade : 1);
     }
-
-    base = base * (1 - northRamp) + Math.max(4, realZ) * northRamp;
   }
-  return Math.max(0, base * wfSmooth + casteloHillDelta);
+  return Math.max(0, z * rampSmooth);
 }
 
 export function getTerrainSlope(wx, wy) {
@@ -736,41 +731,24 @@ export function sampleJacarandaBlossomParticles(animTime = 0, month = 5) {
   return particles;
 }
 
-export function getNeighborhoodAt(x, y = 500) {
+export function getNeighborhoodAt(x, y = 0) {
   const byId = (id) => ALL_LISBOA_NEIGHBORHOODS.find((n) => n.id === id) || NEIGHBORHOODS[1];
-  if (y < -1440) {
-    if (x >= 3320 && x < 4420 && y > -2350) return byId('aeroporto-lisboa');
-    if (x >= 4420 && y > -2100) return byId('oriente-parque-nacoes');
-    if (x >= 4420) return byId('aeroporto-lisboa');
-    if (x < -1100) return byId('sao-sebastiao-sete-rios');
-    if (y >= -1720 && x >= 1340 && x < 1760) return byId('saldanha-campo-pequeno');
-    return byId('campo-grande-alvalade');
-  }
-  if (y < -760) {
-    if (x < 120) return byId('sao-sebastiao-sete-rios');
-    if (x < 1760) return byId('marques-pombal-avenida');
-    if (x < 2345) return byId('saldanha-campo-pequeno');
-    if (x < 3308) return byId('alameda-arroios');
-    return byId('oriente-parque-nacoes');
-  }
-  if (y < -60) {
-    if (x < -420) return byId('rato-principe-real');
-    if (x < 1680) return byId('rossio-restauradores');
-    if (x < 2880) return byId('alameda-arroios');
-    return byId('oriente-parque-nacoes');
-  }
-  if (x < 0) return byId('cais-sodre-belem');
-  if (x >= 2920) return byId('oriente-parque-nacoes');
-  if (x >= 2400) {
-    if (y < 520) return byId('rossio-restauradores');
-    return byId('alfama');
-  }
-  for (const hood of NEIGHBORHOODS) {
-    if (x >= hood.minX && x < hood.maxX) {
-      return hood;
-    }
-  }
-  return NEIGHBORHOODS[NEIGHBORHOODS.length - 1];
+  const { lat, lon } = worldToLatLon(x, y);
+  if (lat >= 38.765 && lon >= -9.146 && lon < -9.115) return byId('aeroporto-lisboa');
+  if (lon >= -9.108 && lat >= 38.742) return byId('oriente-parque-nacoes');
+  if (lon < -9.152 && lat < 38.716) return byId('cais-sodre-belem');
+  if (lat >= 38.705 && lat < 38.7085 && lon >= -9.152 && lon < -9.140) return byId('cais-sodre-belem');
+  if (lat < 38.717 && lon >= -9.152 && lon < -9.143) return byId('bairro-alto');
+  if (lat >= 38.7085 && lat < 38.713 && lon >= -9.144 && lon < -9.1355) return byId('chiado');
+  if (lat >= 38.706 && lat < 38.718 && lon >= -9.1355 && lon < -9.118) return byId('alfama');
+  if (lat >= 38.713 && lat < 38.722 && lon >= -9.1445 && lon < -9.1355) return byId('rossio-restauradores');
+  if (lat >= 38.7155 && lat < 38.728 && lon >= -9.164 && lon < -9.148) return byId('rato-principe-real');
+  if (lat >= 38.721 && lat < 38.732 && lon >= -9.155 && lon < -9.142) return byId('marques-pombal-avenida');
+  if (lat >= 38.721 && lat < 38.745 && lon >= -9.142 && lon < -9.114) return byId('alameda-arroios');
+  if (lat >= 38.732 && lat < 38.748 && lon >= -9.151 && lon < -9.142) return byId('saldanha-campo-pequeno');
+  if (lat >= 38.748 && lon >= -9.176 && lon < -9.120) return byId('campo-grande-alvalade');
+  if (lon < -9.151 && lat >= 38.728) return byId('sao-sebastiao-sete-rios');
+  return byId('chiado');
 }
 
 export function getNeighborhoodForX(x, y = 500) {

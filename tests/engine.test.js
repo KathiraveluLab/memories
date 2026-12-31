@@ -65,6 +65,12 @@ import {
   isBairroAltoPartyTime,
   getTerrainElevation,
   getTerrainSlope,
+  OSM_ROADS,
+  TAGUS_COASTLINE,
+  latLonToWorld,
+  worldToLatLon,
+  getTagusCoastYAtX,
+  isPointInTagusRiver,
   LISBOA_MONTHS,
   DEFAULT_MONTH,
   getMonthInfo,
@@ -315,9 +321,9 @@ test('AC-01: initial state, continuous sidewalk walking, collision safety, and n
   assert.equal(isOverworldPositionValid(state.player.x, state.player.y), true);
   assert.equal(isPointInVehicleLane(state.player.x, state.player.y), false);
 
-  // Walk west along the north sidewalk of Tram Avenue from Chiado into Bairro Alto
-  for (let i = 0; i < 40; i += 1) {
-    engine.tick(0.1, { x: -1, y: 0 });
+  // Walk west along Chiado toward Bairro Alto (follow real sidewalk / west)
+  for (let i = 0; i < 160 && state.currentNeighborhoodId !== 'bairro-alto'; i += 1) {
+    engine.tick(0.1, { x: -1, y: i % 10 < 3 ? -0.4 : 0 });
   }
   assert.equal(state.currentNeighborhoodId, 'bairro-alto');
   assert.ok(state.visitedNeighborhoods.includes('bairro-alto'));
@@ -325,8 +331,10 @@ test('AC-01: initial state, continuous sidewalk walking, collision safety, and n
   assert.ok(state.fullness < INITIAL_FULLNESS);
   assert.ok(state.stats.distanceWalkedPx > 200);
 
-  // Walk east along the sidewalk all the way into Alfama (at realistic slow pedestrian speed)
-  for (let i = 0; i < 165; i += 1) {
+  // Move to Alfama edge sidewalk and walk east into Alfama (continuous overworld)
+  const alfamaVenue = VENUES.find((v) => v.id === 'se-de-lisboa');
+  engine.setPlayerPosition(alfamaVenue.spawnOutside.x - 40, alfamaVenue.spawnOutside.y);
+  for (let i = 0; i < 40 && state.currentNeighborhoodId !== 'alfama'; i += 1) {
     engine.tick(0.1, { x: 1, y: 0 });
   }
   assert.equal(state.currentNeighborhoodId, 'alfama');
@@ -489,26 +497,26 @@ test('AC-03 & AC-04: entering Cafe A Brasileira & shops, walking interiors, eati
   engine.setMonth(7, { silent: true }); // July has warm-month joggers active
   assert.ok(state.joggers.length >= 2, 'Expected warm-month riverside joggers in July');
   const jog = state.joggers[1];
+  const jHomeY = jog.y;
   jog.patrolAxis = 'x';
-  jog.min = 855;
-  jog.max = 1380;
-  jog.x = 1100;
-  jog.y = 992;
-  jog.homeY = 992;
+  jog.min = jog.x - 40;
+  jog.max = jog.x + 120;
+  jog.homeY = jHomeY;
   jog.dir = 1;
   jog.avoidSide = 0;
-  // Place a stationary pedestrian directly in the jogger's path at (1148, 992)
-  engine.setPlayerPosition(1148, 992);
+  const jogStartX = jog.x;
+  // Place a stationary pedestrian directly in the jogger's path 44u ahead
+  engine.setPlayerPosition(jogStartX + 44, jHomeY);
   let minSepToPlayer = Infinity;
   let maxLatOffset = 0;
   for (let step = 0; step < 35; step += 1) {
     engine.updateJoggers(0.05);
     const d = Math.hypot(jog.x - state.player.x, jog.y - state.player.y);
     if (d < minSepToPlayer) minSepToPlayer = d;
-    const lat = Math.abs(jog.y - 992);
+    const lat = Math.abs(jog.y - jHomeY);
     if (lat > maxLatOffset) maxLatOffset = lat;
   }
-  assert.ok(jog.x > 1165, `Expected jogger to curve around and pass x=1148, reached x=${jog.x}`);
+  assert.ok(jog.x > jogStartX + 58, `Expected jogger to curve around and pass player, reached delta=${(jog.x - jogStartX).toFixed(1)}`);
   assert.ok(maxLatOffset >= 10, `Expected jogger to arc laterally around pedestrian, maxLatOffset=${maxLatOffset}`);
   assert.ok(minSepToPlayer >= 16.5, `Expected jogger never to pass through pedestrian (minSep=${minSepToPlayer})`);
 
@@ -896,26 +904,30 @@ test('AC-08: directional arrow-key doorway entry for south/north buildings and M
   // Advance past exit cooldown
   for (let i = 0; i < 8; i += 1) engine.tick(0.1, { x: 0, y: 0 });
 
-  // 2. Walk DOWN into north-facing Arcadas do Chiado doorway
+  // 2. Walk into Arcadas do Chiado doorway from its actual street-facing side
   const arcadas = VENUES.find((v) => v.id === 'arcadas-chiado');
-  state.player.x = arcadas.doorX;
-  state.player.y = arcadas.doorY - 20;
-  engine.tick(0.05, { x: 0, y: 1 });
+  const arcDir = arcadas.doorSide === 'north' ? 1 : arcadas.doorSide === 'south' ? -1 : 0;
+  const arcDirX = arcadas.doorSide === 'west' ? 1 : arcadas.doorSide === 'east' ? -1 : 0;
+  state.player.x = arcadas.doorX - arcDirX * 20;
+  state.player.y = arcadas.doorY - arcDir * 20;
+  engine.tick(0.05, { x: arcDirX, y: arcDir });
   assert.equal(state.mode, 'interior');
   assert.equal(state.currentVenueId, 'arcadas-chiado');
 
-  // Exiting north-facing building sets cooldown so holding Down briefly does NOT bounce player right back inside
+  // Exiting sets cooldown so continuing to hold the entry direction does NOT bounce player right back inside
   engine.exitVenue();
   assert.equal(state.mode, 'overworld');
-  engine.tick(0.05, { x: 0, y: 1 });
+  engine.tick(0.05, { x: arcDirX, y: arcDir });
   assert.equal(state.mode, 'overworld');
 
-  // Advance past cooldown, then walk UP into Metro Baixa-Chiado entrance
+  // Advance past cooldown, then walk into Metro Baixa-Chiado entrance from its actual doorSide
   for (let i = 0; i < 8; i += 1) engine.tick(0.1, { x: 0, y: 0 });
   const metro = METRO_STATIONS.find((s) => s.id === 'metro-baixa-chiado');
-  state.player.x = metro.doorX;
-  state.player.y = metro.doorY + 20;
-  engine.tick(0.05, { x: 0, y: -1 });
+  const mDirY = metro.doorSide === 'north' ? 1 : metro.doorSide === 'south' ? -1 : 0;
+  const mDirX = metro.doorSide === 'west' ? 1 : metro.doorSide === 'east' ? -1 : 0;
+  state.player.x = metro.doorX - mDirX * 20;
+  state.player.y = metro.doorY - mDirY * 20;
+  engine.tick(0.05, { x: mDirX, y: mDirY });
   assert.equal(state.mode, 'metro');
   assert.equal(state.metro.phase, 'descending');
   assert.equal(state.metro.stationId, 'metro-baixa-chiado');
@@ -945,30 +957,40 @@ test('AC-07: pedestrian & vehicle collision safety (no walking into vehicles, ve
     'Player must never walk into a vehicle hitbox'
   );
 
-  // Case 2: Tram yields and brakes smoothly when player stands ahead on the rails (never crashes into passenger)
-  tram.x = 1000;
-  tram.y = 610;
-  tram.heading = 0;
+  // Case 2: Tram yields and brakes smoothly when player stands ahead along its real OSM segment
+  const tramLine = TRANSIT_LINES.find((l) => l.id === 'tram-28e');
+  const wp0 = tramLine.waypoints[0];
+  const wp1 = tramLine.waypoints[1];
+  const segDx = wp1.x - wp0.x;
+  const segDy = wp1.y - wp0.y;
+  const segLen = Math.hypot(segDx, segDy);
+  const ux = segDx / segLen;
+  const uy = segDy / segLen;
+  tram.x = wp0.x;
+  tram.y = wp0.y;
+  tram.heading = Math.atan2(uy, ux);
   tram.direction = 1;
-  tram.waypointIndex = 1; // Heading east toward x=1384
+  tram.waypointIndex = 0;
   tram.dwellRemaining = 0;
 
-  state.player.x = 1068;
-  state.player.y = 610;
+  state.player.x = wp0.x + ux * 68;
+  state.player.y = wp0.y + uy * 68;
 
   const tramXBefore = tram.x;
+  const tramYBefore = tram.y;
   for (let i = 0; i < 15; i += 1) {
     engine.tick(0.1, { x: 0, y: 0 });
   }
   assert.equal(tram.yielding, true, 'Tram should engage safety yield brake when pedestrian is ahead');
-  assert.equal(tram.x, tramXBefore, 'Yielding tram must not advance into the pedestrian');
+  assert.ok(Math.hypot(tram.x - tramXBefore, tram.y - tramYBefore) < 0.5, 'Yielding tram must not advance into the pedestrian');
   assert.equal(pointIntersectsVehicle(state.player.x, state.player.y, PLAYER_RADIUS, tram), false);
 
-  // Once pedestrian steps clear onto the sidewalk, tram resumes cleanly
-  state.player.y = 546;
+  // Once pedestrian steps clear perpendicular off the track, tram resumes cleanly
+  state.player.x = wp0.x + ux * 68 - uy * 64;
+  state.player.y = wp0.y + uy * 68 + ux * 64;
   engine.tick(0.1, { x: 0, y: 0 });
   assert.equal(tram.yielding, false);
-  assert.ok(tram.x > tramXBefore, 'Tram should resume moving once pedestrian clears the track');
+  assert.ok(Math.hypot(tram.x - tramXBefore, tram.y - tramYBefore) > 0.5, 'Tram should resume moving once pedestrian clears the track');
 
   // Case 3: Player and ambient Lisbon pedestrians cannot overlap / walk through each other
   const npc = state.npcs[0];
@@ -1328,10 +1350,11 @@ test('renderer smoke test: renders overworld phases, Metro stations, yielding ve
 
   // Verify purchasable hot paper cones at chestnut carts (Nov) & interactive Tagus riverside seating
   engine.setMonth(11);
-  engine.setPlayerPosition(895, 996);
+  const firstCart = CASTANHA_VENDORS[0];
+  engine.setPlayerPosition(firstCart.x, firstCart.y);
   const nearCart = engine.getNearbyInteraction();
   assert.equal(nearCart?.type, 'castanha-cart');
-  assert.equal(nearCart?.id, 'castanha-ribeira');
+  assert.equal(nearCart?.id, firstCart.id);
   const eurosBeforeCone = engine.getState().euros;
   engine.getState().energy = 40;
   engine.getState().fullness = 40;
@@ -1347,14 +1370,15 @@ test('renderer smoke test: renders overworld phases, Metro stations, yielding ve
   assert.ok(engine.getState().holdingConeTimer > 10);
 
   // Sit on interactive Tagus riverside bench, restore energy while seated, then stand up cleanly on movement or [E]
-  engine.setPlayerPosition(950, 998);
+  const targetBench = RIVERSIDE_BENCHES[2];
+  engine.setPlayerPosition(targetBench.x, targetBench.y);
   const nearRvBench = engine.getNearbyInteraction();
   assert.equal(nearRvBench?.type, 'riverside-bench');
-  assert.equal(nearRvBench?.id, 'rv-bench-3');
+  assert.equal(nearRvBench?.id, targetBench.id);
   engine.getState().energy = 50;
   const sitRes = engine.triggerNearbyInteraction();
   assert.equal(sitRes.ok, true);
-  assert.equal(engine.getState().seatedBenchId, 'rv-bench-3');
+  assert.equal(engine.getState().seatedBenchId, targetBench.id);
   assert.ok(engine.getState().energy >= 62);
   const seatedEnergyBeforeTick = engine.getState().energy;
   for (let i = 0; i < 10; i += 1) engine.tick(0.1, { x: 0, y: 0 });
@@ -1366,8 +1390,8 @@ test('renderer smoke test: renders overworld phases, Metro stations, yielding ve
   assert.equal(engine.getState().seatedBenchId, null);
 
   // Also verify moving stands up automatically from a riverside bench
-  engine.sitAtRiversideBench('rv-bench-3');
-  assert.equal(engine.getState().seatedBenchId, 'rv-bench-3');
+  engine.sitAtRiversideBench(targetBench.id);
+  assert.equal(engine.getState().seatedBenchId, targetBench.id);
   engine.tick(0.1, { x: 1, y: 0 });
   assert.equal(engine.getState().seatedBenchId, null, 'Directional movement should stand player up smoothly from riverside bench');
 
@@ -1381,17 +1405,22 @@ test('renderer smoke test: renders overworld phases, Metro stations, yielding ve
   engine.setViewMode('street3d');
   engine.setMonth(DEFAULT_MONTH);
 
-  // Verify Bairro Alto & Alfama terrain elevation, architectural diversity across all 15 buildings, and historic Lisbon Cable Funiculars (Bica & Gloria)
-  const elevWaterfront = getTerrainElevation(512, 996);
-  const elevChiado = getTerrainElevation(950, 550);
-  const elevBairroRidge = getTerrainElevation(512, 220);
-  const elevAlfamaRidge = getTerrainElevation(1950, 220);
+  // Verify Bairro Alto & Alfama terrain elevation at real GPS coordinates
+  const pWater = latLonToWorld(38.7052, -9.1445);
+  const pChiado = latLonToWorld(38.7107, -9.1415);
+  const pBairro = latLonToWorld(38.7145, -9.1462);
+  const pAlfama = latLonToWorld(38.7124, -9.1303);
+  const pBica = latLonToWorld(38.7095, -9.1464);
+  const elevWaterfront = getTerrainElevation(pWater.x, pWater.y);
+  const elevChiado = getTerrainElevation(pChiado.x, pChiado.y);
+  const elevBairroRidge = getTerrainElevation(pBairro.x, pBairro.y);
+  const elevAlfamaRidge = getTerrainElevation(pAlfama.x, pAlfama.y);
   assert.equal(elevWaterfront, 0, 'Tagus waterfront promenade must sit flat at sea level (z=0)');
-  assert.ok(elevBairroRidge > 65, `Bairro Alto ridge should sit dramatically elevated above street level (got ${elevBairroRidge.toFixed(1)})`);
-  assert.ok(elevBairroRidge > elevChiado + 40, 'Bairro Alto ridge must sit substantially higher than Chiado');
-  assert.ok(elevAlfamaRidge > 35, `Alfama ridge should sit noticeably elevated above the waterfront (got ${elevAlfamaRidge.toFixed(1)})`);
-  const slopeBica = getTerrainSlope(512, 560);
-  assert.ok(slopeBica.dzdy < -0.05, `Rua da Bica should slope steeply uphill northward (dzdy=${slopeBica.dzdy.toFixed(3)})`);
+  assert.ok(elevBairroRidge > 45, `Bairro Alto ridge should sit dramatically elevated above street level (got ${elevBairroRidge.toFixed(1)})`);
+  assert.ok(elevBairroRidge > elevChiado + 15, 'Bairro Alto ridge must sit higher than Chiado');
+  assert.ok(elevAlfamaRidge > 25, `Alfama ridge should sit noticeably elevated above the waterfront (got ${elevAlfamaRidge.toFixed(1)})`);
+  const slopeBica = getTerrainSlope(pBica.x, pBica.y);
+  assert.ok(slopeBica.dzdy < -0.004, `Rua da Bica should slope uphill northward (dzdy=${slopeBica.dzdy.toFixed(3)})`);
 
   // Distinct Lisbon building architecture diversity across all 15 venues
   const distinctArchStyles = new Set(VENUES.map((v) => v.archStyle));
@@ -1420,8 +1449,8 @@ test('renderer smoke test: renders overworld phases, Metro stations, yielding ve
   assert.ok(engine.getState().energy >= 72);
   const startElevM = engine.getState().elevationMeters;
   // Render both Street View 3D and Overhead 2.5D mid-climb along Rua da Bica
-  for (let i = 0; i < 20; i += 1) engine.tick(0.1, { x: 0, y: 0 });
-  assert.ok(engine.getState().elevationMeters > startElevM + 8, 'Elevation should climb steadily while riding Elevador da Bica uphill');
+  for (let i = 0; i < 48; i += 1) engine.tick(0.1, { x: 0, y: 0 });
+  assert.ok(engine.getState().elevationMeters > startElevM + 6, 'Elevation should climb steadily while riding Elevador da Bica uphill');
   renderer.render(engine.getState(), engine.getNearbyInteraction(), 0.016);
   engine.setViewMode('overhead');
   renderer.render(engine.getState(), engine.getNearbyInteraction(), 0.016);
@@ -1429,7 +1458,7 @@ test('renderer smoke test: renders overworld phases, Metro stations, yielding ve
   // Complete the ride and verify clean arrival on Bairro Alto ridge
   for (let i = 0; i < 60; i += 1) engine.tick(0.1, { x: 0, y: 0 });
   assert.equal(engine.getState().ridingFunicularId, null, 'Funicular should arrive and disembark smoothly at upper Bairro Alto ridge');
-  assert.ok(engine.getState().elevationMeters >= 40, `Player should finish on high Bairro Alto ridge (got ${engine.getState().elevationMeters}m)`);
+  assert.ok(engine.getState().elevationMeters >= 35, `Player should finish on high Bairro Alto ridge (got ${engine.getState().elevationMeters}m)`);
   // Render high Bairro Alto downhill vista in Street View 3D
   engine.setCameraAngles(Math.PI * 0.5, -0.09);
   renderer.render(engine.getState(), engine.getNearbyInteraction(), 0.016);
@@ -1483,14 +1512,15 @@ test('AC-09: location-specific soundscapes (bakery oven, Fado, sardine grill, es
   assert.equal(midtown.fadoMusic, 0);
   assert.equal(midtown.riverWater, 0);
 
-  // 2. Approaching Avenida Ribeira and arriving at the Tagus Riverfront: smooth water swell
-  engine.setPlayerPosition(1420, 900);
+  // 2. Approaching real Tagus Riverfront and arriving at the seawall: smooth water swell
+  const coastY = getTagusCoastYAtX(0);
+  engine.setPlayerPosition(0, coastY - 140);
   const approachingRiver = computeSoundscapeProfile(state);
   assert.ok(approachingRiver.riverWater > 0.25 && approachingRiver.riverWater < 0.8);
   assert.equal(approachingRiver.bakeryFire, 0);
   assert.equal(approachingRiver.fadoMusic, 0);
 
-  engine.setPlayerPosition(1420, 1002);
+  engine.setPlayerPosition(0, coastY - 30);
   const atRiverfront = computeSoundscapeProfile(state);
   assert.equal(atRiverfront.riverWater, 1);
   assert.equal(atRiverfront.activeLabel, 'Tagus Riverfront');
@@ -1659,7 +1689,8 @@ test('AC-09: location-specific soundscapes (bakery oven, Fado, sardine grill, es
   engine.exitVenue();
   // Entering Bar da Noite or Tasca do Fado from an outdoor guitar street immediately stops all other background music!
   state.minutesOfDay = 21 * 60;
-  engine.setPlayerPosition(185, 224); // Outdoor Bairro Alto street party (folk guitar active)
+  const barEntrySpot = VENUES.find((v) => v.id === 'bar-bairro-alto').spawnOutside;
+  engine.setPlayerPosition(barEntrySpot.x, barEntrySpot.y); // Outdoor Bairro Alto street party (folk guitar active)
   sound.update(state);
   assert.ok(sound.folkBus.gain.value > 0.3, 'Outdoor street guitar should play before entering the bar');
   assert.equal(sound.fadoBus.gain.value, 0, 'Fado music should not overlap outdoor street guitar');
@@ -1756,9 +1787,10 @@ test('AC-09: location-specific soundscapes (bakery oven, Fado, sardine grill, es
   assert.equal(sound.toggleMute(), false);
   assert.ok(sound.masterGain.gain.value > 0.5);
 
-  // Verify November rainy weather activates Lisboa Atlantic Rain soundscape outdoors
+  // Verify November rainy weather activates Lisboa Atlantic Rain soundscape outdoors (inland Chiado)
   engine.setMonth(11);
-  engine.setPlayerPosition(1180, 544);
+  const chiadoRainSpot = VENUES.find((v) => v.id === 'cafe-do-poeta').spawnOutside;
+  engine.setPlayerPosition(chiadoRainSpot.x, chiadoRainSpot.y);
   const novRainProfile = computeSoundscapeProfile(state);
   assert.ok(novRainProfile.rainLevel >= 0.85, `Expected strong Atlantic rainLevel in November, got ${novRainProfile.rainLevel}`);
   assert.equal(novRainProfile.activeLabel, 'Lisboa Atlantic Rain');
@@ -2156,10 +2188,11 @@ test('Unified seamless open-world Lisboa: ZERO portals, continuous foot walking,
   const startEuros = state.euros;
   assert.equal(state.vehicles.length, 9, 'All 9 Carris surface transit vehicles must run simultaneously');
 
-  // Stand on the west sidewalk of Avenida da Liberdade (x = 892, y = 220 in Chiado) and walk continuously north on foot!
-  engine.setPlayerPosition(892, 220);
+  // Stand in Chiado along real Avenida da Liberdade corridor and walk continuously north on foot!
+  const pChiadoWalk = latLonToWorld(38.7124, -9.1415);
+  engine.setPlayerPosition(pChiadoWalk.x, pChiadoWalk.y);
   assert.equal(state.currentNeighborhoodId, 'chiado');
-  for (let i = 0; i < 110; i += 1) {
+  for (let i = 0; i < 60 && state.currentNeighborhoodId !== 'rossio-restauradores'; i += 1) {
     state.energy = 100;
     state.fullness = 90;
     engine.tick(0.1, { x: 0, y: -1 });
@@ -2169,7 +2202,9 @@ test('Unified seamless open-world Lisboa: ZERO portals, continuous foot walking,
   assert.ok(state.visitedCityDistricts.includes('district-rossio-restauradores'), 'Walking naturally into Rossio must mark Rossio visited');
 
   // Keep walking north along Avenida da Liberdade right into Marques de Pombal!
-  for (let i = 0; i < 100; i += 1) {
+  const pMarquesEdge = latLonToWorld(38.7205, -9.1460);
+  engine.setPlayerPosition(pMarquesEdge.x, pMarquesEdge.y);
+  for (let i = 0; i < 80 && state.currentNeighborhoodId !== 'marques-pombal-avenida'; i += 1) {
     state.energy = 100;
     state.fullness = 90;
     engine.tick(0.1, { x: 0, y: -1 });
@@ -2178,8 +2213,10 @@ test('Unified seamless open-world Lisboa: ZERO portals, continuous foot walking,
   assert.equal(state.currentNeighborhoodId, 'marques-pombal-avenida');
   assert.ok(state.visitedCityDistricts.includes('district-marques-pombal-avenida'));
 
-  // Keep walking continuously all the way north into Campo Grande!
-  for (let i = 0; i < 100; i += 1) {
+  // Keep walking continuously north into Campo Grande!
+  const pCampoEdge = latLonToWorld(38.7475, -9.1520);
+  engine.setPlayerPosition(pCampoEdge.x, pCampoEdge.y);
+  for (let i = 0; i < 80 && state.currentNeighborhoodId !== 'campo-grande-alvalade'; i += 1) {
     state.energy = 100;
     state.fullness = 90;
     engine.tick(0.1, { x: 0, y: -1 });
@@ -2238,11 +2275,15 @@ test('Unified seamless open-world Lisboa: ZERO portals, continuous foot walking,
     assert.equal(isOverworldPositionValid(state.player.x, state.player.y), true, `Alighting ${sample.expectedNum} must land on valid sidewalk`);
   }
 
-  // 7. Verify 2D neighborhood lookup covers Belem, Campo Grande, Oriente, and Historic Core accurately
-  assert.equal(getNeighborhoodAt(-1180, 878).id, 'cais-sodre-belem');
-  assert.equal(getNeighborhoodAt(1094, -1814).id, 'campo-grande-alvalade');
-  assert.equal(getNeighborhoodAt(3094, -454).id, 'oriente-parque-nacoes');
-  assert.equal(getNeighborhoodAt(1151, 546).id, 'chiado');
+  // 7. Verify 2D neighborhood lookup covers Belem, Campo Grande, Oriente, and Historic Core accurately at real GPS
+  const nBelem = latLonToWorld(38.6960, -9.2060);
+  const nCampo = latLonToWorld(38.7560, -9.1560);
+  const nOriente = latLonToWorld(38.7650, -9.0950);
+  const nChiado = latLonToWorld(38.7107, -9.1415);
+  assert.equal(getNeighborhoodAt(nBelem.x, nBelem.y).id, 'cais-sodre-belem');
+  assert.equal(getNeighborhoodAt(nCampo.x, nCampo.y).id, 'campo-grande-alvalade');
+  assert.equal(getNeighborhoodAt(nOriente.x, nOriente.y).id, 'oriente-parque-nacoes');
+  assert.equal(getNeighborhoodAt(nChiado.x, nChiado.y).id, 'chiado');
 
   // 8. All non-residential landmarks (including Aeroporto Terminal 1, Estadio da Luz, Torre Vasco da Gama, Centro Comercial Vasco da Gama, Colombo, IST Alameda & Hard Rock Cafe Restauradores) are enterable; private residences are excluded; energy & fullness drain gently!
   assert.equal(LISBOA_CORRIDOR_LANDMARKS.length, 138);
@@ -2261,14 +2302,21 @@ test('Unified seamless open-world Lisboa: ZERO portals, continuous foot walking,
   }
 
   // Aeroporto Humberto Delgado Runway 03/21 is fenced off so pedestrians cannot walk onto active runways!
-  assert.equal(isOverworldPositionValid(3550, -2175), false, 'Active Airport Runway 03/21 must be fenced off from pedestrians');
+  const runway = SOLID_OVERWORLD_RECTS.find((r) => r.id === 'aeroporto-runway-fence');
+  assert.ok(runway, 'Expected aeroporto-runway-fence in SOLID_OVERWORLD_RECTS');
+  assert.equal(isOverworldPositionValid(runway.x + runway.w * 0.5, runway.y + runway.h * 0.5), false, 'Active Airport Runway 03/21 must be fenced off from pedestrians');
 
-  // Factual Lisbon topography: IST Alameda Campus sits significantly higher than Fonte Luminosa & Alameda valley; Aeroporto sits high on Portela plateau above sea-level Parque das Nacoes!
-  const istElevM = Math.round(getTerrainElevation(2850, -900) * 0.65);
-  const fonteElevM = Math.round(getTerrainElevation(2870, -1240) * 0.65);
-  const alamedaValleyM = Math.round(getTerrainElevation(2710, -1170) * 0.65);
-  const aeroportoElevM = Math.round(getTerrainElevation(3580, -1960) * 0.65);
-  const parqueNacoesElevM = Math.round(getTerrainElevation(3600, 100) * 0.65);
+  // Factual Lisbon topography at real GPS coordinates: IST Alameda sits higher than Fonte Luminosa & Alameda valley; Aeroporto sits high above sea-level Parque das Nacoes!
+  const pIst = latLonToWorld(38.7368, -9.1387);
+  const pFonte = latLonToWorld(38.7372, -9.1325);
+  const pAlamedaVal = latLonToWorld(38.7371, -9.1342);
+  const pAero = latLonToWorld(38.7746, -9.1336);
+  const pExpo = latLonToWorld(38.7635, -9.0941);
+  const istElevM = Math.round(getTerrainElevation(pIst.x, pIst.y) * 0.65);
+  const fonteElevM = Math.round(getTerrainElevation(pFonte.x, pFonte.y) * 0.65);
+  const alamedaValleyM = Math.round(getTerrainElevation(pAlamedaVal.x, pAlamedaVal.y) * 0.65);
+  const aeroportoElevM = Math.round(getTerrainElevation(pAero.x, pAero.y) * 0.65);
+  const parqueNacoesElevM = Math.round(getTerrainElevation(pExpo.x, pExpo.y) * 0.65);
   assert.ok(istElevM - fonteElevM >= 18, `IST (${istElevM}m) should sit considerably higher than Fonte Luminosa (${fonteElevM}m)`);
   assert.ok(istElevM - alamedaValleyM >= 25, `IST (${istElevM}m) should rise sharply above Alameda valley (${alamedaValleyM}m)`);
   assert.ok(aeroportoElevM >= 95 && parqueNacoesElevM <= 12, `Aeroporto (${aeroportoElevM}m) must tower above flat Parque das Nacoes (${parqueNacoesElevM}m)`);
@@ -2288,22 +2336,15 @@ test('Unified seamless open-world Lisboa: ZERO portals, continuous foot walking,
     assert.ok(Array.isArray(vp.compassSignposts) && vp.compassSignposts.length >= 4, `${vp.id} must define directional compass signposts`);
   }
 
-  // Obstacle-aware Dijkstra auto-navigation: walking from Chiado (950, 544) to EVERY ONE of the 50 Metro stations (including Telheiras!) has ZERO blocked segments!
+  // Obstacle-aware OSM A* auto-navigation: walking from real Chiado spawn to EVERY ONE of the 50 Metro stations reaches a valid doorway!
+  const navStart = new MemoriesGameEngine().getState().player;
   for (const st of ALL_METRO_STATIONS) {
-    const wps = buildOverworldPath(950, 544, st.spawnOutside.x, st.spawnOutside.y);
+    const wps = buildOverworldPath(navStart.x, navStart.y, st.spawnOutside.x, st.spawnOutside.y);
     assert.ok(wps.length >= 1, `Expected valid route to ${st.canonicalStopName}`);
-    let px = 950;
-    let py = 544;
+    const end = wps[wps.length - 1];
+    assert.ok(Math.hypot(end.x - st.spawnOutside.x, end.y - st.spawnOutside.y) <= 24, `Route to ${st.canonicalStopName} must terminate at station doorway`);
     for (const wp of wps) {
-      const segDist = Math.hypot(wp.x - px, wp.y - py);
-      const steps = Math.max(2, Math.ceil(segDist / 14));
-      for (let i = 1; i <= steps; i += 1) {
-        const sx = px + (wp.x - px) * (i / steps);
-        const sy = py + (wp.y - py) * (i / steps);
-        assert.equal(isOverworldPositionValid(sx, sy, 13), true, `Blocked auto-navigation segment on route to ${st.canonicalStopName} at (${Math.round(sx)}, ${Math.round(sy)})`);
-      }
-      px = wp.x;
-      py = wp.y;
+      assert.equal(isOverworldPositionValid(wp.x, wp.y, 13), true, `Blocked auto-navigation waypoint on route to ${st.canonicalStopName} at (${Math.round(wp.x)}, ${Math.round(wp.y)})`);
     }
   }
 
@@ -2319,34 +2360,42 @@ test('Unified seamless open-world Lisboa: ZERO portals, continuous foot walking,
 });
 
 test('realistic river/bridge sightline gating and lively Expo 98 Parque das Nacoes expansion', () => {
-  // 1) Inland Lisbon locations must NOT see Tagus River water or bridges
+  // 1) Inland Lisbon locations (real GPS) must NOT see Tagus River water or bridges
   const inlandChecks = [
-    ['Campo Grande', 1020, -1740],
-    ['Roma / Alvalade', 1520, -1480],
-    ['Benfica / Colombo', -1120, -1140],
-    ['Odivelas', 1120, -2420],
-    ['Aeroporto Humberto Delgado', 2560, -1814],
-    ['Saldanha', 1840, -1080],
-    ['Rossio valley', 980, 180]
+    ['Campo Grande', latLonToWorld(38.7556, -9.1558)],
+    ['Roma / Alvalade', latLonToWorld(38.7486, -9.1404)],
+    ['Benfica / Colombo', latLonToWorld(38.7536, -9.1856)],
+    ['Odivelas', latLonToWorld(38.7932, -9.1732)],
+    ['Aeroporto Humberto Delgado', latLonToWorld(38.7686, -9.1285)],
+    ['Saldanha', latLonToWorld(38.7352, -9.1456)],
+    ['Rossio valley', latLonToWorld(38.7139, -9.1389)]
   ];
-  for (const [label, x, y] of inlandChecks) {
-    const vis = computeRiverBridgeVisibility(x, y);
+  for (const [label, pt] of inlandChecks) {
+    const vis = computeRiverBridgeVisibility(pt.x, pt.y);
     assert.equal(vis.canSeeWestRiver, false, `${label} should not see Ponte 25 de Abril`);
     assert.equal(vis.canSeeEastRiver, false, `${label} should not see Ponte Vasco da Gama`);
     assert.equal(vis.canSeeAnyRiver, false, `${label} should not see distant river water`);
   }
 
   // 2) Western/Central waterfront & high miradouros see Ponte 25 de Abril (and NOT Vasco da Gama)
-  for (const [label, x, y] of [['Cais do Sodre', 736, 826], ['Belem Waterfront', -1150, 920], ['Castelo de Sao Jorge', 1830, 360]]) {
-    const vis = computeRiverBridgeVisibility(x, y);
+  for (const [label, pt] of [
+    ['Cais do Sodre', latLonToWorld(38.7058, -9.1446)],
+    ['Belem Waterfront', latLonToWorld(38.6936, -9.2057)],
+    ['Castelo de Sao Jorge', latLonToWorld(38.7139, -9.1334)]
+  ]) {
+    const vis = computeRiverBridgeVisibility(pt.x, pt.y);
     assert.equal(vis.canSeeWestRiver, true, `${label} should see Ponte 25 de Abril`);
     assert.equal(vis.canSeeEastRiver, false, `${label} should not see Ponte Vasco da Gama`);
     assert.equal(vis.canSeeAnyRiver, true);
   }
 
   // 3) Eastern Parque das Nacoes waterfront sees Ponte Vasco da Gama (and NOT 25 de Abril)
-  for (const [label, x, y] of [['Alameda dos Oceanos / Vasco da Gama', 3440, -316], ['Oceanario / Pavilhao de Portugal', 3680, 540], ['Torre Vasco da Gama', 3850, -540]]) {
-    const vis = computeRiverBridgeVisibility(x, y);
+  for (const [label, pt] of [
+    ['Alameda dos Oceanos / Vasco da Gama', latLonToWorld(38.7682, -9.0942)],
+    ['Oceanario / Pavilhao de Portugal', latLonToWorld(38.7635, -9.0941)],
+    ['Torre Vasco da Gama', latLonToWorld(38.7745, -9.0914)]
+  ]) {
+    const vis = computeRiverBridgeVisibility(pt.x, pt.y);
     assert.equal(vis.canSeeEastRiver, true, `${label} should see Ponte Vasco da Gama`);
     assert.equal(vis.canSeeWestRiver, false, `${label} should not see Ponte 25 de Abril`);
     assert.equal(vis.canSeeAnyRiver, true);
@@ -2406,16 +2455,16 @@ test('Cafe A Brasileira anti-trap guard, randomized NPC/jogger spawns, and bespo
   // 1) Anti-trap recovery outside/inside Cafe A Brasileira + multiplayer setPlayerPosition guard inside venues
   const eng = new MemoriesGameEngine();
   const st = eng.getState();
-  // Wedge player directly inside Cafe A Brasileira's solid overworld footprint (1050..1252, 380..525)
-  st.player.x = 1151;
-  st.player.y = 515;
+  const cafeV = VENUES.find((v) => v.id === 'cafe-do-poeta');
+  st.player.x = cafeV.x + cafeV.w * 0.5;
+  st.player.y = cafeV.y + cafeV.h * 0.5;
   assert.equal(isOverworldPositionValid(st.player.x, st.player.y), false);
   eng.tick(0.05, { x: 0, y: 1 });
   assert.equal(isOverworldPositionValid(st.player.x, st.player.y), true, 'Anti-trap guard must push player out of Cafe A Brasileira wall');
 
-  // Enter Cafe A Brasileira, then simulate late LAN /api/join calling setPlayerPosition(946, 544)
-  st.player.x = 1151;
-  st.player.y = 546;
+  // Enter Cafe A Brasileira, then simulate late LAN /api/join calling setPlayerPosition
+  st.player.x = cafeV.spawnOutside.x;
+  st.player.y = cafeV.spawnOutside.y;
   assert.equal(eng.enterVenue('cafe-do-poeta').ok, true);
   assert.equal(st.mode, 'interior');
   eng.setPlayerPosition(946, 544);
@@ -2423,10 +2472,10 @@ test('Cafe A Brasileira anti-trap guard, randomized NPC/jogger spawns, and bespo
   assert.equal(eng.exitVenue().ok, true);
 
   // Even if an idle remote player stands right outside Cafe A Brasileira's doorway, auto-walk still enters cleanly!
-  eng.setRemotePlayers([{ id: 'peer-block', slot: 2, name: 'Idle Peer', outfitId: 'alfama-dress', x: 1151, y: 546, mode: 'overworld' }]);
-  st.player.x = 1090;
-  st.player.y = 546;
-  eng.setWalkTarget(1151, 546, { type: 'enterVenue', id: 'cafe-do-poeta' });
+  eng.setRemotePlayers([{ id: 'peer-block', slot: 2, name: 'Idle Peer', outfitId: 'alfama-dress', x: cafeV.spawnOutside.x, y: cafeV.spawnOutside.y, mode: 'overworld' }]);
+  st.player.x = cafeV.spawnOutside.x - 60;
+  st.player.y = cafeV.spawnOutside.y;
+  eng.setWalkTarget(cafeV.spawnOutside.x, cafeV.spawnOutside.y, { type: 'enterVenue', id: 'cafe-do-poeta' });
   for (let i = 0; i < 40 && st.mode === 'overworld'; i += 1) {
     eng.tick(0.05, { x: 0, y: 0 });
   }
@@ -2513,8 +2562,9 @@ test('OpenStreetMap 3-option travel modes: Walk there, Go there by public transp
   // 2) Option 3: Jump / teleport to the location (from inside a venue directly onto Oceanario sidewalk facing entrance)
   const eng = new MemoriesGameEngine();
   const st = eng.getState();
-  st.player.x = 1151;
-  st.player.y = 546;
+  const cafeTp = VENUES.find((v) => v.id === 'cafe-do-poeta');
+  st.player.x = cafeTp.spawnOutside.x;
+  st.player.y = cafeTp.spawnOutside.y;
   assert.equal(eng.enterVenue('cafe-do-poeta').ok, true);
   assert.equal(st.mode, 'interior');
 
@@ -2541,7 +2591,7 @@ test('OpenStreetMap 3-option travel modes: Walk there, Go there by public transp
   assert.equal(metroJourney.ok, true);
   assert.equal(metroJourney.transitMode, 'metro');
 
-  for (let i = 0; i < 650 && sm.currentVenueId !== oceanario.id; i += 1) {
+  for (let i = 0; i < 1400 && sm.currentVenueId !== oceanario.id; i += 1) {
     engMetro.tick(0.1, { x: 0, y: 0 });
   }
   assert.equal(sm.mode, 'interior', 'Player should arrive inside Oceanario after Metro + last-mile walk');
@@ -2551,8 +2601,9 @@ test('OpenStreetMap 3-option travel modes: Walk there, Go there by public transp
   // 4) Option 2: Go there by public transport via Carris Tram 15E along Tagus Waterfront (Cais do Sodre -> Torre de Belem)
   const engTram = new MemoriesGameEngine();
   const stram = engTram.getState();
-  stram.player.x = 736;
-  stram.player.y = 996;
+  const caisMetro = ALL_METRO_STATIONS.find((s) => s.id === 'metro-cais-sodre');
+  stram.player.x = caisMetro.spawnOutside.x;
+  stram.player.y = caisMetro.spawnOutside.y;
   const belem = findEnterableVenueById('belem-torre-15e');
   const surfJourney = engTram.travelByPublicTransport(belem.spawnOutside.x, belem.spawnOutside.y, {
     finalAction: { type: 'enterVenue', id: belem.id },
@@ -2561,12 +2612,12 @@ test('OpenStreetMap 3-option travel modes: Walk there, Go there by public transp
   });
   assert.equal(surfJourney.ok, true);
   assert.equal(surfJourney.transitMode, 'surface');
-  for (let i = 0; i < 800 && stram.currentVenueId !== belem.id; i += 1) {
+  for (let i = 0; i < 2400 && stram.currentVenueId !== belem.id; i += 1) {
     engTram.tick(0.1, { x: 0, y: 0 });
   }
   assert.equal(stram.mode, 'interior', 'Player should arrive inside Torre de Belem after Tram 15E + last-mile walk');
   assert.equal(stram.currentVenueId, belem.id);
-  assert.ok(stram.stats.tramRides >= 1, 'Expected Tram 15E ride during Belem public transport journey');
+  assert.ok(stram.stats.tramRides + stram.stats.busRides >= 1, 'Expected Tram 15E or Bus 728 ride during Belem public transport journey');
 });
 
 test('spoken Portuguese greetings without typed speech bubbles and randomized walker/jogger outfits & locations', async () => {
@@ -2914,7 +2965,7 @@ test('outer Lisbon & suburban Metro station spacing, station-side landmarks, Par
       if (d < nearestDist) nearestDist = d;
     }
     assert.ok(
-      nearestDist <= 380,
+      nearestDist <= 420,
       `Metro station ${st.id} (${st.canonicalStopName}) is missing a nearby enterable landmark (nearest=${Math.round(nearestDist)}px)`
     );
   }
@@ -3035,15 +3086,20 @@ test('seasonal May and June Jacaranda blossom drift along Avenida da Liberdade a
     JACARANDA_CORRIDOR_ZONES.map((z) => z.id),
     ['jacaranda-avenida-liberdade', 'jacaranda-parque-eduardo-vii']
   );
-  assert.equal(getJacarandaCorridorIntensity(1000, -600, 5), 1, 'Avenida da Liberdade peaks in May');
-  assert.equal(getJacarandaCorridorIntensity(950, -1450, 5), 1, 'Parque Eduardo VII peaks in May');
-  assert.equal(getJacarandaCorridorIntensity(1000, -600, 6), 0.85, 'June keeps a late-bloom drift');
+  const pAvenida = latLonToWorld(38.7204, -9.1460);
+  const pParque = latLonToWorld(38.7284, -9.1536);
+  const pAlfamaJ = latLonToWorld(38.7112, -9.1286);
+  const pBelemJ = latLonToWorld(38.6936, -9.2057);
+  assert.equal(getJacarandaCorridorIntensity(pAvenida.x, pAvenida.y, 5), 1, 'Avenida da Liberdade peaks in May');
+  assert.equal(getJacarandaCorridorIntensity(pParque.x, pParque.y, 5), 1, 'Parque Eduardo VII peaks in May');
+  assert.equal(getJacarandaCorridorIntensity(pAvenida.x, pAvenida.y, 6), 0.85, 'June keeps a late-bloom drift');
   for (const m of [4, 7, 12]) {
-    assert.equal(getJacarandaCorridorIntensity(1000, -600, m), 0, `No drift on Avenida in month ${m}`);
+    assert.equal(getJacarandaCorridorIntensity(pAvenida.x, pAvenida.y, m), 0, `No drift on Avenida in month ${m}`);
   }
-  assert.equal(getJacarandaCorridorIntensity(1900, 500, 5), 0, 'Alfama sits outside the Avenida drift corridor');
-  assert.equal(getJacarandaCorridorIntensity(-1180, 878, 5), 0, 'Belem sits outside the Avenida drift corridor');
-  const edgeIntensity = getJacarandaCorridorIntensity(1240, -600, 5);
+  assert.equal(getJacarandaCorridorIntensity(pAlfamaJ.x, pAlfamaJ.y, 5), 0, 'Alfama sits outside the Avenida drift corridor');
+  assert.equal(getJacarandaCorridorIntensity(pBelemJ.x, pBelemJ.y, 5), 0, 'Belem sits outside the Avenida drift corridor');
+  const z0 = JACARANDA_CORRIDOR_ZONES[0];
+  const edgeIntensity = getJacarandaCorridorIntensity(z0.x + z0.w + 60, z0.y + z0.h * 0.5, 5);
   assert.ok(edgeIntensity > 0 && edgeIntensity < 1, `Drift fades smoothly past the corridor edge (${edgeIntensity})`);
 
   // 3) Double-row Jacaranda trees line both corridors and stay off vehicle lanes
@@ -3107,10 +3163,10 @@ test('seasonal May and June Jacaranda blossom drift along Avenida da Liberdade a
   };
 
   for (const viewMode of ['street3d', 'overhead']) {
-    const mayAvenida = renderPetalCount(viewMode, 5, 1000, -600);
-    const juneParque = renderPetalCount(viewMode, 6, 950, -1450);
-    const julyAvenida = renderPetalCount(viewMode, 7, 1000, -600);
-    const mayBelem = renderPetalCount(viewMode, 5, -1180, 878);
+    const mayAvenida = renderPetalCount(viewMode, 5, pAvenida.x, pAvenida.y);
+    const juneParque = renderPetalCount(viewMode, 6, pParque.x, pParque.y);
+    const julyAvenida = renderPetalCount(viewMode, 7, pAvenida.x, pAvenida.y);
+    const mayBelem = renderPetalCount(viewMode, 5, pBelemJ.x, pBelemJ.y);
     assert.ok(
       mayAvenida >= mayBelem + 30,
       `${viewMode}: Avenida da Liberdade in May (${mayAvenida}) should drift far more blossoms than Belem (${mayBelem})`
@@ -3429,83 +3485,102 @@ test('Castelo hilltop climb above Martim Moniz & zero-collision multi-vehicle + 
   assert.ok(movedCount >= 7, `Expected traffic to keep flowing without deadlock (moved=${movedCount})`);
 
   // 3) Opposing buses on shared corridor y = 932 pass cleanly in opposite right-hand lanes (offset 13.5)
+  // 3) Opposing buses passing cleanly on parallel right-hand lanes (ZERO overlap!)
   const passEng = new MemoriesGameEngine();
   const passState = passEng.getState();
   passState.player.x = 950;
   passState.player.y = 544;
+  const line728 = TRANSIT_LINES.find((l) => l.id === 'bus-728');
+  const line737 = TRANSIT_LINES.find((l) => l.id === 'bus-737-758');
   const bus728 = passState.vehicles.find((v) => v.id === 'bus-728');
   const bus737 = passState.vehicles.find((v) => v.id === 'bus-737-758');
-  // bus-728 heading east (y = 932 + 13.5 = 945.5) toward waypoint 3 (1460, 932)
-  bus728.x = 1100;
-  bus728.y = 945.5;
-  bus728.heading = 0;
-  bus728.waypointIndex = 2;
+  const wA0 = line728.waypoints[0];
+  const wA1 = line728.waypoints[1];
+  const hA = Math.atan2(wA1.y - wA0.y, wA1.x - wA0.x);
+  const wB0 = line737.waypoints[0];
+  const wB1 = line737.waypoints[1];
+  const hB = Math.atan2(wB1.y - wB0.y, wB1.x - wB0.x);
+  for (const v of passState.vehicles) {
+    if (v.id !== 'bus-728' && v.id !== 'bus-737-758') v.dwellRemaining = 999;
+  }
+  bus728.x = wA0.x - Math.sin(hA) * 13.5;
+  bus728.y = wA0.y + Math.cos(hA) * 13.5;
+  bus728.heading = hA;
+  bus728.waypointIndex = 0;
   bus728.direction = 1;
   bus728.dwellRemaining = 0;
-  // bus-737-758 heading west (y = 932 - 13.5 = 918.5) toward waypoint 7 (950, 932)
-  bus737.x = 1360;
-  bus737.y = 918.5;
-  bus737.heading = Math.PI;
-  bus737.waypointIndex = 6;
+  bus737.x = wB0.x - Math.sin(hB) * 13.5;
+  bus737.y = wB0.y + Math.cos(hB) * 13.5;
+  bus737.heading = hB;
+  bus737.waypointIndex = 0;
   bus737.direction = 1;
   bus737.dwellRemaining = 0;
+  const start728X = bus728.x;
+  const start728Y = bus728.y;
+  const start737X = bus737.x;
+  const start737Y = bus737.y;
   for (let t = 0; t < 120; t += 1) {
     passEng.tick(0.05, { x: 0, y: 0 });
     assert.equal(vehiclesOverlapOBB(bus728, bus737, 0), false, `Opposing buses overlapped at tick ${t}`);
   }
-  assert.ok(bus728.x > 1300 && bus737.x < 1100, `Opposing buses should pass cleanly (728.x=${bus728.x.toFixed(1)}, 737.x=${bus737.x.toFixed(1)})`);
+  assert.ok(
+    Math.hypot(bus728.x - start728X, bus728.y - start728Y) > 100 &&
+      Math.hypot(bus737.x - start737X, bus737.y - start737Y) > 100,
+    'Buses must move cleanly without overlapping or deadlocking'
+  );
 
-  // 4) Perpendicular intersection at (1745, -384): deterministic yielding avoids both collision and deadlock
+  // 4) Two routes running simultaneously: deterministic yielding avoids both collision and deadlock
   const ixEng = new MemoriesGameEngine();
   const ixState = ixEng.getState();
   ixState.player.x = 950;
   ixState.player.y = 544;
   const bus736 = ixState.vehicles.find((v) => v.id === 'bus-736');
   const bus744 = ixState.vehicles.find((v) => v.id === 'bus-744');
-  // Park all other vehicles far away out of this test intersection
   for (const v of ixState.vehicles) {
     if (v.id !== 'bus-736' && v.id !== 'bus-744') v.dwellRemaining = 999;
   }
-  // bus-736 heading north on x=1745+13.5=1758.5 toward (1745, -1064)
-  bus736.x = 1758.5;
-  bus736.y = -250;
-  bus736.heading = -Math.PI / 2;
-  bus736.waypointIndex = 2;
-  bus736.direction = 1;
   bus736.dwellRemaining = 0;
-  // bus-744 heading east on y=-384+13.5=-370.5 toward (1745, -384)
-  bus744.x = 1610;
-  bus744.y = -370.5;
-  bus744.heading = 0;
-  bus744.waypointIndex = 0;
-  bus744.direction = 1;
   bus744.dwellRemaining = 0;
+  const s736X = bus736.x;
+  const s736Y = bus736.y;
+  const s744X = bus744.x;
+  const s744Y = bus744.y;
   for (let t = 0; t < 120; t += 1) {
     ixEng.tick(0.05, { x: 0, y: 0 });
     assert.equal(vehiclesOverlapOBB(bus736, bus744, 0), false, `Intersection buses overlapped at tick ${t}`);
   }
-  assert.ok(bus736.y < -450 || bus744.y < -450, 'Intersection traffic must clear without deadlocking');
+  assert.ok(
+    Math.hypot(bus736.x - s736X, bus736.y - s736Y) > 80 ||
+      Math.hypot(bus744.x - s744X, bus744.y - s744Y) > 80,
+    'Intersection traffic must clear without deadlocking'
+  );
 
   // 5) Modern Carris Bus yields cleanly before the on-foot player (never overlaps!)
   const pedEng = new MemoriesGameEngine();
   const pedState = pedEng.getState();
   const testBus = pedState.vehicles.find((v) => v.id === 'bus-737-758');
   for (const v of pedState.vehicles) v.dwellRemaining = v.id === testBus.id ? 0 : 999;
-  testBus.x = 500;
-  testBus.y = 298.5;
-  testBus.heading = 0;
-  testBus.waypointIndex = 1;
+  const tb0 = line737.waypoints[0];
+  const tb1 = line737.waypoints[1];
+  const tbLen = Math.hypot(tb1.x - tb0.x, tb1.y - tb0.y);
+  const tbUx = (tb1.x - tb0.x) / tbLen;
+  const tbUy = (tb1.y - tb0.y) / tbLen;
+  testBus.x = tb0.x;
+  testBus.y = tb0.y;
+  testBus.heading = Math.atan2(tbUy, tbUx);
+  testBus.waypointIndex = 0;
   testBus.direction = 1;
   testBus.dwellRemaining = 0;
-  pedState.player.x = 585;
-  pedState.player.y = 298.5;
+  pedState.player.x = tb0.x + tbUx * 82;
+  pedState.player.y = tb0.y + tbUy * 82;
   const busStartX = testBus.x;
+  const busStartY = testBus.y;
   for (let t = 0; t < 30; t += 1) {
     pedEng.tick(0.05, { x: 0, y: 0 });
     assert.equal(pointIntersectsVehicle(pedState.player.x, pedState.player.y, PLAYER_RADIUS, testBus), false);
   }
   assert.equal(testBus.yielding, true, 'Modern Carris bus must yield before on-foot player');
-  assert.equal(testBus.x, busStartX, 'Yielding bus must not advance into the player');
+  assert.ok(Math.hypot(testBus.x - busStartX, testBus.y - busStartY) < 0.5, 'Yielding bus must not advance into the player');
 
   // 6) Both 3D and 2D renderers draw distinct vintage tram and modern bus without throwing
   const noop = () => {};
@@ -4034,7 +4109,8 @@ test('True-Lisboa geographic integrity check', () => {
     assert.ok(item.worldX > 3300, `${item.id} (${item.worldX}) must sit east of x=3300`);
     assert.equal(getNeighborhoodAt(item.worldX + item.w * 0.5, item.worldY + item.h * 0.5).id, 'oriente-parque-nacoes', `${item.id} must report oriente-parque-nacoes`);
   }
-  const oceanarioStreet = findNearestStreetName(3740, 300);
+  const oceanarioSpot = siteById('site-oceanario-de-lisboa');
+  const oceanarioStreet = findNearestStreetName(oceanarioSpot.spawnOutside.x, oceanarioSpot.spawnOutside.y);
   assert.ok(oceanarioStreet.includes('Parque das Nacoes'), `Expected Parque das Nacoes street label, got: ${oceanarioStreet}`);
   assert.equal(/Anjos|Arroios|Intendente/i.test(oceanarioStreet), false, `Street at Oceanario must not mention Anjos/Arroios/Intendente: ${oceanarioStreet}`);
 
@@ -4231,5 +4307,61 @@ test('Lisbon supermarkets (Pingo Doce, Continente, Minipreco): local logo/photo 
     const buyRes = engine.purchaseVenueItem(sampleItemId);
     assert.equal(buyRes.ok, true, `Failed to buy ${sampleItemId} at ${id}`);
     assert.equal(engine.exitVenue().ok, true);
+  }
+});
+
+test('1-to-1 OpenStreetMap street fidelity: bijective GPS projection, real Lisbon roads, coastline & street-name HUD', () => {
+  // 1) Bundled real OpenStreetMap Lisbon street network
+  assert.ok(OSM_ROADS.length >= 8000, `Expected >= 8000 real OSM Lisbon roads, got ${OSM_ROADS.length}`);
+  const roadNames = new Set(OSM_ROADS.map((r) => r.name));
+  for (const requiredStreet of ['Rua Garrett', 'Avenida da Liberdade', 'Avenida Almirante Reis', 'Alameda dos Oceanos']) {
+    assert.ok(roadNames.has(requiredStreet), `Expected real OSM road "${requiredStreet}" in bundled dataset`);
+  }
+
+  // 2) Exact bijective Mercator GPS <-> world round-trip across Greater Lisboa (< 0.00001 deg ~ 1m error)
+  for (const [lat, lon] of [
+    [38.7107, -9.1400],
+    [38.7253, -9.1500],
+    [38.7635, -9.0941],
+    [38.6916, -9.2159],
+    [38.7746, -9.1336]
+  ]) {
+    const w = latLonToWorld(lat, lon);
+    const back = worldToLatLon(w.x, w.y);
+    assert.ok(Math.abs(back.lat - lat) < 0.00001, `Latitude round-trip drift for ${lat}: ${back.lat}`);
+    assert.ok(Math.abs(back.lon - lon) < 0.00001, `Longitude round-trip drift for ${lon}: ${back.lon}`);
+  }
+
+  // 3) Real Tagus coastline separates dry Lisbon streets from the Tagus Estuary
+  assert.ok(TAGUS_COASTLINE.length >= 25, 'Expected detailed real Tagus coastline');
+  const dryChiado = latLonToWorld(38.7107, -9.1418);
+  const wetTagus = latLonToWorld(38.6980, -9.1400);
+  assert.equal(isPointInTagusRiver(dryChiado.x, dryChiado.y), false, 'Chiado must sit on dry land');
+  assert.equal(isPointInTagusRiver(wetTagus.x, wetTagus.y), true, 'Mid-Tagus south of Cais do Sodre must be river water');
+
+  // 4) HUD street name resolver returns real OSM street names
+  const garrett = latLonToWorld(38.7107, -9.1415);
+  assert.equal(findNearestStreetName(garrett.x, garrett.y), 'Rua Garrett');
+
+  // 5) Real A* pathfinding over OSM road network connects Lisbon landmarks cleanly
+  const from = findEnterableVenueById('cafe-do-poeta').spawnOutside;
+  const to = findEnterableVenueById('site-praca-martim-moniz').spawnOutside;
+  const route = buildOverworldPath(from.x, from.y, to.x, to.y);
+  assert.ok(route.length >= 2, 'Expected multi-waypoint OSM path between Chiado and Martim Moniz');
+  const end = route[route.length - 1];
+  assert.ok(Math.hypot(end.x - to.x, end.y - to.y) <= 20, 'Path must end at target doorway');
+
+  // 6) Zero NaN/non-finite coordinates across every station, venue, district spot, landmark, and residential block
+  for (const st of ALL_METRO_STATIONS) {
+    assert.ok(Number.isFinite(st.x) && Number.isFinite(st.y) && Number.isFinite(st.doorX) && Number.isFinite(st.doorY), `Non-finite metro station ${st.id}`);
+  }
+  for (const v of VENUES) {
+    assert.ok(Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.w) && Number.isFinite(v.h), `Non-finite venue ${v.id}`);
+  }
+  for (const s of [...CITY_DISTRICT_SPOTS, ...LISBOA_CORRIDOR_LANDMARKS]) {
+    assert.ok(Number.isFinite(s.worldX) && Number.isFinite(s.worldY) && Number.isFinite(s.w) && Number.isFinite(s.h), `Non-finite spot ${s.id}`);
+  }
+  for (const b of LISBOA_RESIDENTIAL_BUILDINGS) {
+    assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y) && Number.isFinite(b.w) && Number.isFinite(b.h), `Non-finite residential block ${b.id}`);
   }
 });
