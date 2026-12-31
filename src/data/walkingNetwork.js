@@ -535,8 +535,8 @@ export const LISBOA_CITY_MAP_NODES = [
   { id: 'district-oriente-parque-nacoes', shortName: 'Oriente & Expo', x: 88, y: 28, worldX: 3234, worldY: -454, color: '#dc2626' },
   { id: 'district-rato-principe-real', shortName: 'Rato & Pr. Real', x: 22, y: 50, worldX: -406, worldY: -454, color: '#eab308' },
   { id: 'district-marques-pombal-avenida', shortName: 'Marques de Pombal', x: 38, y: 38, worldX: 1094, worldY: -1134, color: '#eab308' },
-  { id: 'district-saldanha-campo-pequeno', shortName: 'Saldanha', x: 54, y: 34, worldX: 1894, worldY: -1134, color: '#dc2626' },
-  { id: 'district-alameda-arroios', shortName: 'Alameda', x: 70, y: 42, worldX: 1894, worldY: -454, color: '#dc2626' },
+  { id: 'district-saldanha-campo-pequeno', shortName: 'Saldanha', x: 54, y: 34, worldX: 1869, worldY: -1134, color: '#dc2626' },
+  { id: 'district-alameda-arroios', shortName: 'Alameda', x: 70, y: 42, worldX: 2709, worldY: -1134, color: '#dc2626' },
   { id: 'district-rossio-restauradores', shortName: 'Rossio & Baixa', x: 46, y: 58, worldX: 1094, worldY: -454, color: '#16a34a' },
   { id: 'district-cais-sodre-belem', shortName: 'Cais do Sodre & Belem', x: 14, y: 80, worldX: -326, worldY: 878, color: '#16a34a' },
   { id: 'overworld', shortName: 'Chiado, Bairro Alto & Alfama', x: 50, y: 80, worldX: 1151, worldY: 546, color: '#1d4ed8' }

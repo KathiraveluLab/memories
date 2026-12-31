@@ -209,10 +209,10 @@ export function getTerrainElevation(wx, wy) {
     realZ += gauss(-820, -560, 620, 320, 62);
     // 3) Parque Eduardo VII & Parque hilltop (~88m = 135 Z) rising north above Marques de Pombal (~48m)
     realZ += gauss(680, -1540, 560, 360, 52);
-    // 4) Alameda Dom Afonso Henriques valley & Fonte Luminosa (~60m = 92 Z) vs. steep IST Alameda Campus hilltop (~94m = 145 Z, +34m climb!)
-    realZ += gauss(2435, -560, 340, 240, 26); // Fonte Luminosa terrace (~60m)
-    realZ -= gauss(2180, -490, 240, 170, 20); // Alameda central valley dip
-    realZ += gauss(1955, -220, 230, 170, 88); // Steep IST Alameda Campus hilltop (+30m+ above Fonte Luminosa & Alameda!)
+    // 4) Alameda Dom Afonso Henriques valley & Fonte Luminosa (~60m) vs. steep IST Alameda Campus hilltop (~94m, +30m climb!)
+    realZ += gauss(2870, -1240, 340, 240, 26); // Fonte Luminosa terrace (~60m)
+    realZ -= gauss(2710, -1170, 240, 170, 20); // Alameda central valley dip
+    realZ += gauss(2850, -900, 230, 170, 88); // Steep IST Alameda Campus hilltop (+30m+ above Fonte Luminosa & Alameda!)
     // 5) Olaias & Parque da Bela Vista eastern hills (~96m = 148 Z) dropping steeply down to Parque das Nacoes (~4m)
     realZ += gauss(3880, -1180, 460, 340, 44);
     // 6) Aeroporto Humberto Delgado Portela plateau (true 114m = 175 Z!)
@@ -243,10 +243,10 @@ export const STREETS = [
   // Continuous City-Wide Horizontal Boulevards (Reboleira/Amadora/Belem x=-4520 to Parque das Nacoes/Moscavide x=6320)
   { id: 'ave-odivelas-suburbs', x: -4520, y: -3160, w: 10840, h: 110, style: 'bus-road', name: 'Amadora Este / Alfornelos / Pontinha / Odivelas / Senhor Roubado / Ameixoeira' },
   { id: 'ave-northern-ring', x: -4520, y: -2480, w: 10840, h: 110, style: 'bus-road', name: 'Reboleira / Carnide / Colegio Militar-Luz / Telheiras / Lumiar / Quinta das Conchas / Encarnacao' },
-  { id: 'ave-campo-grande', x: -4520, y: -1800, w: 10840, h: 110, style: 'bus-road', name: 'Alto dos Moinhos / Laranjeiras / Cidade Universitaria / Campo Grande / Alvalade / Roma / Areeiro / Aeroporto / Olivais' },
-  { id: 'ave-marques-saldanha', x: -4520, y: -1120, w: 10840, h: 110, style: 'bus-road', name: 'Sete Rios Jardim Zoologico / Praca de Espanha / Sao Sebastiao / Parque / Marques de Pombal / Picoas / Saldanha / Campo Pequeno / Entre Campos / Bela Vista / Chelas' },
-  { id: 'ave-rossio-alameda', x: -4520, y: -440, w: 10840, h: 110, style: 'bus-road', name: 'Largo do Rato / Avenida / Restauradores / Rossio / Alameda / Olaias / Cabo Ruivo / Gare do Oriente / Moscavide' },
-  { id: 'ave-north', x: -4520, y: 230, w: 10840, h: 110, style: 'bus-road', name: 'Rua de Sao Pedro / Rua Garrett / Martim Moniz / Intendente / Anjos / Arroios' },
+  { id: 'ave-campo-grande', x: -4520, y: -1800, w: 10840, h: 110, style: 'bus-road', name: 'Alto dos Moinhos / Laranjeiras / Cidade Universitaria / Entre Campos / Campo Grande / Campo Pequeno / Alvalade / Roma / Areeiro / Aeroporto / Olivais' },
+  { id: 'ave-marques-saldanha', x: -4520, y: -1120, w: 10840, h: 110, style: 'bus-road', name: 'Sete Rios Jardim Zoologico / Praca de Espanha / Sao Sebastiao / Parque / Marques de Pombal / Picoas / Saldanha / Arroios / Alameda / Olaias / Bela Vista / Chelas' },
+  { id: 'ave-rossio-alameda', x: -4520, y: -440, w: 10840, h: 110, style: 'bus-road', name: 'Largo do Rato / Avenida / Restauradores / Rossio / Intendente / Anjos / Cabo Ruivo / Gare do Oriente / Moscavide' },
+  { id: 'ave-north', x: -4520, y: 230, w: 10840, h: 110, style: 'bus-road', name: 'Rua de Sao Pedro / Rua Garrett / Martim Moniz / Mouraria / Alameda dos Oceanos' },
   { id: 'ave-tram', x: -4520, y: 555, w: 10840, h: 110, style: 'tram-avenue', name: 'Calcada da Ajuda / Rua do Loreto / Largo do Chiado / Calcada da Se' },
   { id: 'ave-south', x: -4520, y: 875, w: 10840, h: 115, style: 'bus-road', name: 'Av. da India (Belem) / Av. 24 de Julho / Ribeira / Av. Infante Dom Henrique' },
   // Continuous City-Wide Vertical Connecting Avenues
@@ -286,8 +286,8 @@ export const LISBOA_STAIRCASES = [
   {
     id: 'stairs-ist-alameda',
     name: 'Escadaria Monumental do IST (Alameda)',
-    x: 1924,
-    y: -332,
+    x: 2819,
+    y: -1012,
     w: 62,
     h: 44,
     steps: 9,
@@ -297,8 +297,8 @@ export const LISBOA_STAIRCASES = [
   {
     id: 'stairs-fonte-luminosa',
     name: 'Escadinhas da Alameda & Fonte Luminosa',
-    x: 2300,
-    y: -484,
+    x: 2765,
+    y: -1164,
     w: 58,
     h: 42,
     steps: 8,
@@ -346,8 +346,8 @@ export const MIRADOURO_VIEWPOINTS = [
     id: 'miradouro-ist-alameda',
     name: 'Miradouro do Terraco do IST',
     badge: '[ALAMEDA OVERLOOK]',
-    x: 1955,
-    y: -306,
+    x: 2850,
+    y: -986,
     railingWidth: 116,
     facing: 'north',
     note: 'Stone terrace and wrought-iron balustrade atop the IST grand staircase gazing down across Alameda Dom Afonso Henriques to Fonte Luminosa.',
@@ -362,8 +362,8 @@ export const MIRADOURO_VIEWPOINTS = [
     id: 'miradouro-fonte-luminosa',
     name: 'Miradouro da Fonte Luminosa',
     badge: '[FOUNTAIN TERRACE]',
-    x: 2435,
-    y: -468,
+    x: 2870,
+    y: -1148,
     railingWidth: 112,
     facing: 'south',
     note: 'Elevated limestone balustrade beside the 1948 Fonte Luminosa looking across the Alameda valley up to the twin towers of IST.',
@@ -574,9 +574,9 @@ export const OUTER_LISBOA_PARK_ZONES = [
     id: 'park-alameda-lawn',
     kind: 'alameda-lawn',
     name: 'Alameda Dom Afonso Henriques',
-    x: 1920,
-    y: -498,
-    w: 560,
+    x: 2480,
+    y: -1178,
+    w: 485,
     h: 52
   },
   {
@@ -743,24 +743,27 @@ export function getNeighborhoodAt(x, y = 500) {
     if (x >= 4420 && y > -2100) return byId('oriente-parque-nacoes');
     if (x >= 4420) return byId('aeroporto-lisboa');
     if (x < -1100) return byId('sao-sebastiao-sete-rios');
+    if (y >= -1720 && x >= 1340 && x < 1760) return byId('saldanha-campo-pequeno');
     return byId('campo-grande-alvalade');
   }
   if (y < -760) {
     if (x < 120) return byId('sao-sebastiao-sete-rios');
     if (x < 1760) return byId('marques-pombal-avenida');
-    if (x < 3420) return byId('saldanha-campo-pequeno');
+    if (x < 2345) return byId('saldanha-campo-pequeno');
+    if (x < 3308) return byId('alameda-arroios');
     return byId('oriente-parque-nacoes');
   }
   if (y < -60) {
     if (x < -420) return byId('rato-principe-real');
     if (x < 1680) return byId('rossio-restauradores');
-    if (x < 2980) return byId('alameda-arroios');
+    if (x < 2880) return byId('alameda-arroios');
     return byId('oriente-parque-nacoes');
   }
   if (x < 0) return byId('cais-sodre-belem');
-  if (x >= 2460) {
-    if (y < 420 && x >= 2700 && x < 4800) return byId('alameda-arroios');
-    return byId('oriente-parque-nacoes');
+  if (x >= 2920) return byId('oriente-parque-nacoes');
+  if (x >= 2400) {
+    if (y < 520) return byId('rossio-restauradores');
+    return byId('alfama');
   }
   for (const hood of NEIGHBORHOODS) {
     if (x >= hood.minX && x < hood.maxX) {

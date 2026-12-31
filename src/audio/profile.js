@@ -255,7 +255,7 @@ export function computeSoundscapeProfile(state) {
     riverWater = Math.max(riverWater, 0.58);
   }
   // Monumental Fonte Luminosa water cascade in Alameda Dom Afonso Henriques
-  if (px >= 1650 && px <= 2320 && py >= -700 && py <= -240) {
+  if (px >= 2460 && px <= 3020 && py >= -1380 && py <= -920) {
     riverWater = Math.max(riverWater, 0.35);
   }
 

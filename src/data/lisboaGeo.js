@@ -69,7 +69,7 @@ export const LISBOA_LANDMARK_GEO_PINS = [
   { id: 'site-planetario-marinha', name: 'Planetario de Marinha', kind: 'landmark', lat: 38.6972, lon: -9.2098, color: '#0284c7' },
   { id: 'site-pasteis-de-belem', name: 'Fabrica dos Pasteis de Belem (1837)', kind: 'eatery', lat: 38.6975, lon: -9.2032, color: '#1d4ed8' },
   { id: 'site-museu-nacional-coches', name: 'Museu Nacional dos Coches', kind: 'landmark', lat: 38.6966, lon: -9.1997, color: '#b45309' },
-  { id: 'belem-confeitaria', name: 'Pasteis de Belem', kind: 'eatery', lat: 38.6975, lon: -9.2032, color: '#d97706' },
+  { id: 'belem-confeitaria', name: 'Antiga Confeitaria da Ribeira (Cais do Sodre)', kind: 'eatery', lat: 38.7066, lon: -9.1445, color: '#d97706' },
   { id: 'site-timeout-mercado-ribeira', name: 'Time Out Market', kind: 'eatery', lat: 38.7071, lon: -9.1459, color: '#16a34a' },
   { id: 'cafe-do-poeta', name: 'Cafe A Brasileira (Chiado)', kind: 'venue', lat: 38.7106, lon: -9.1421, color: '#b45309' },
   { id: 'rossio-santa-justa-lift', name: 'Elevador de Santa Justa', kind: 'santa-justa', lat: 38.7121, lon: -9.1394, color: '#7c3aed' },

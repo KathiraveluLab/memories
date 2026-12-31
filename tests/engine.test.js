@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { buildOverworldPath } from '../src/app/pathfinding.js';
 import { geoToLisboaWorld } from '../src/app/osmMap.js';
 import { LisboaStreetView3DRenderer } from '../src/streetview3d.js';
-import { computeRiverBridgeVisibility, blendHexWithFog, getSunShadowVector } from '../src/render/street3d/constants.js';
+import { computeRiverBridgeVisibility, blendHexWithFog, getSunShadowVector, findNearestStreetName } from '../src/render/street3d/constants.js';
 
 import {
   NEIGHBORHOODS,
@@ -2263,9 +2263,9 @@ test('Unified seamless open-world Lisboa: ZERO portals, continuous foot walking,
   assert.equal(isOverworldPositionValid(3550, -2175), false, 'Active Airport Runway 03/21 must be fenced off from pedestrians');
 
   // Factual Lisbon topography: IST Alameda Campus sits significantly higher than Fonte Luminosa & Alameda valley; Aeroporto sits high on Portela plateau above sea-level Parque das Nacoes!
-  const istElevM = Math.round(getTerrainElevation(1955, -220) * 0.65);
-  const fonteElevM = Math.round(getTerrainElevation(2435, -560) * 0.65);
-  const alamedaValleyM = Math.round(getTerrainElevation(2180, -490) * 0.65);
+  const istElevM = Math.round(getTerrainElevation(2850, -900) * 0.65);
+  const fonteElevM = Math.round(getTerrainElevation(2870, -1240) * 0.65);
+  const alamedaValleyM = Math.round(getTerrainElevation(2710, -1170) * 0.65);
   const aeroportoElevM = Math.round(getTerrainElevation(3580, -1960) * 0.65);
   const parqueNacoesElevM = Math.round(getTerrainElevation(3600, 100) * 0.65);
   assert.ok(istElevM - fonteElevM >= 18, `IST (${istElevM}m) should sit considerably higher than Fonte Luminosa (${fonteElevM}m)`);
@@ -2869,15 +2869,17 @@ test('spoken Portuguese greetings without typed speech bubbles and randomized wa
 });
 
 test('outer Lisbon & suburban Metro station spacing, station-side landmarks, Parque Eduardo VII, and Sete Rios Jardim Zoologico', () => {
-  // 1) Generous pairwise separation across all 47 outer/suburban Metro stations and all 50 official stations
+  // 1) Generous pairwise separation across suburban Metro stations (>= 500px), allowing tighter authentic spacing inside the dense central Avenidas Novas / Almirante Reis core (>= 230px)
+  const isDenseCentral = (s) => s.x >= 200 && s.x <= 3100 && s.y >= -2000 && s.y <= 200;
   for (let i = 0; i < CITY_METRO_STATIONS.length; i += 1) {
     for (let j = i + 1; j < CITY_METRO_STATIONS.length; j += 1) {
       const a = CITY_METRO_STATIONS[i];
       const b = CITY_METRO_STATIONS[j];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const minGap = isDenseCentral(a) && isDenseCentral(b) ? 230 : 500;
       assert.ok(
-        dist >= 500,
-        `Outer Metro stations ${a.id} and ${b.id} are too close (${Math.round(dist)}px < 500px)`
+        dist >= minGap,
+        `Outer Metro stations ${a.id} and ${b.id} are too close (${Math.round(dist)}px < ${minGap}px)`
       );
     }
   }
@@ -2886,9 +2888,10 @@ test('outer Lisbon & suburban Metro station spacing, station-side landmarks, Par
       const a = ALL_METRO_STATIONS[i];
       const b = ALL_METRO_STATIONS[j];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const minGap = isDenseCentral(a) && isDenseCentral(b) ? 230 : 460;
       assert.ok(
-        dist >= 460,
-        `Metro stations ${a.id} and ${b.id} are too close (${Math.round(dist)}px < 460px)`
+        dist >= minGap,
+        `Metro stations ${a.id} and ${b.id} are too close (${Math.round(dist)}px < ${minGap}px)`
       );
     }
   }
@@ -3161,6 +3164,7 @@ test('Lisboa 3D realism overhaul: fog blending, directional sun shadows, outdoor
       arcTo: noop,
       ellipse: noop,
       quadraticCurveTo: noop,
+      bezierCurveTo: noop,
       rect: noop,
       fillRect: noop,
       strokeRect: noop,
@@ -3191,10 +3195,11 @@ test('Lisboa 3D realism overhaul: fog blending, directional sun shadows, outdoor
   const lxVenue = VENUES.find((v) => v.archStyle === 'bohemian-shop');
   const outdoorCases = [
     { name: 'chiado-brasileira-day', x: 960, y: 540, yaw: -Math.PI * 0.45, minutes: 13 * 60, month: 7 },
-    { name: 'alameda-fountain-night', x: 1620, y: -1580, yaw: -Math.PI * 0.5, minutes: 22 * 60, month: 5 },
+    { name: 'alameda-fountain-night', x: 2870, y: -1080, yaw: -Math.PI * 0.5, minutes: 22 * 60, month: 5 },
+    { name: 'campo-pequeno-dome-day', x: 1515, y: -1740, yaw: Math.PI * 0.5, minutes: 14 * 60, month: 5 },
     { name: 'terreiro-tagus-night', x: 1020, y: 950, yaw: Math.PI * 0.5, minutes: 22 * 60, month: 8 },
     { name: 'estrela-park-spring', x: -340, y: 400, yaw: 0, minutes: 11 * 60, month: 4 },
-    { name: 'ist-alameda-campus-day', x: 1955, y: 65, yaw: -Math.PI * 0.5, minutes: 14 * 60, month: 5 },
+    { name: 'ist-alameda-campus-day', x: 2850, y: -1040, yaw: Math.PI * 0.5, minutes: 14 * 60, month: 5 },
     { name: 'oceanario-expo98-boardwalk', x: 3865, y: 690, yaw: -Math.PI * 0.35, minutes: 15 * 60, month: 6 },
     { name: 'santa-apolonia-panteao-twilight', x: 2415, y: 960, yaw: -Math.PI * 0.5, minutes: 21 * 60 + 15, month: 5 },
     { name: 'martim-moniz-mundial-night', x: 2488, y: 650, yaw: -Math.PI * 0.5, minutes: 22 * 60, month: 2 },
@@ -3942,4 +3947,97 @@ test('compliance check: no emojis, no license mentions, and no prohibited intern
       }
     }
   }
+});
+
+test('True-Lisboa geographic integrity check', () => {
+  const stationById = (id) => ALL_METRO_STATIONS.find((s) => s.id === id);
+  const siteById = (id) => LISBOA_CORRIDOR_LANDMARKS.find((s) => s.id === id);
+  const spotById = (id) => CITY_DISTRICT_SPOTS.find((s) => s.id === id);
+
+  // 1) Zero Av. Almirante Reis stations or landmarks sit inside Parque das Nacoes (x >= 3000)
+  for (const id of ['metro-intendente', 'metro-anjos', 'metro-arroios']) {
+    const st = stationById(id);
+    assert.ok(st, `Missing station ${id}`);
+    assert.ok(st.x < 3000, `${id} (${st.x}) must sit west of Parque das Nacoes`);
+  }
+  for (const id of [
+    'site-cervejaria-ramiro-anjos',
+    'site-igreja-anjos-monte-agudo',
+    'site-mercado-arroios-chile',
+    'site-praca-chile-arroios',
+    'site-fabrica-viuva-lamego'
+  ]) {
+    const site = siteById(id);
+    assert.ok(site, `Missing site ${id}`);
+    assert.ok(site.worldX < 3000, `${id} (${site.worldX}) must sit west of Parque das Nacoes`);
+  }
+
+  const anjos = stationById('metro-anjos');
+  const oceanario = siteById('site-oceanario-de-lisboa');
+  const distAnjosOceanario = Math.hypot(anjos.x - oceanario.worldX, anjos.y - oceanario.worldY);
+  assert.ok(distAnjosOceanario > 1200, `metro-anjos must be far from Oceanario (got ${Math.round(distAnjosOceanario)})`);
+
+  // 2) Av. Almirante Reis runs south-to-north: Martim Moniz -> Intendente / Anjos -> Arroios / Alameda -> Areeiro
+  const martim = stationById('metro-martim-moniz');
+  const intendente = stationById('metro-intendente');
+  const arroios = stationById('metro-arroios');
+  const alameda = stationById('metro-alameda');
+  const areeiro = stationById('metro-areeiro');
+  assert.ok(martim.y > intendente.y && martim.y > anjos.y);
+  assert.ok(intendente.y > arroios.y && anjos.y > alameda.y);
+  assert.ok(arroios.y > areeiro.y && alameda.y > areeiro.y);
+
+  // 3) Linha Vermelha runs west-to-east: Sao Sebastiao < Saldanha < Alameda < Olaias < Bela Vista < Chelas
+  const linhaVermelhaOrder = [
+    'metro-sao-sebastiao',
+    'metro-saldanha',
+    'metro-alameda',
+    'metro-olaias',
+    'metro-bela-vista',
+    'metro-chelas'
+  ].map(stationById);
+  for (let i = 0; i < linhaVermelhaOrder.length - 1; i += 1) {
+    assert.ok(
+      linhaVermelhaOrder[i].x < linhaVermelhaOrder[i + 1].x,
+      `${linhaVermelhaOrder[i].id} (${linhaVermelhaOrder[i].x}) must be west of ${linhaVermelhaOrder[i + 1].id} (${linhaVermelhaOrder[i + 1].x})`
+    );
+  }
+
+  // 4) Av. da Republica (Saldanha, Campo Pequeno, Entre Campos) sits west of Alameda / Areeiro
+  const saldanha = stationById('metro-saldanha');
+  const campoPequeno = stationById('metro-campo-pequeno');
+  const entreCampos = stationById('metro-entre-campos');
+  for (const rep of [saldanha, campoPequeno, entreCampos]) {
+    assert.ok(rep.x < alameda.x && rep.x < areeiro.x, `${rep.id} (${rep.x}) must sit west of Alameda (${alameda.x}) and Areeiro (${areeiro.x})`);
+  }
+
+  // 5) Estadio Jose Alvalade sits right beside Metro Campo Grande
+  const campoGrande = stationById('metro-campo-grande');
+  const alvaladeStadium = siteById('site-estadio-jose-alvalade');
+  const stadiumDist = Math.hypot(
+    alvaladeStadium.worldX + alvaladeStadium.w * 0.5 - campoGrande.x,
+    alvaladeStadium.worldY + alvaladeStadium.h * 0.5 - campoGrande.y
+  );
+  assert.ok(stadiumDist < 450, `Estadio Jose Alvalade must sit beside Campo Grande (got ${Math.round(stadiumDist)})`);
+
+  // 6) All Parque das Nacoes landmarks sit east of x=3300 and report oriente-parque-nacoes
+  for (const item of [
+    siteById('site-oceanario-de-lisboa'),
+    siteById('site-pavilhao-de-portugal'),
+    siteById('site-pavilhao-conhecimento'),
+    siteById('site-casino-teatro-camoes'),
+    siteById('site-jardim-garcia-de-orta'),
+    spotById('oriente-marina-restaurante')
+  ]) {
+    assert.ok(item, 'Expected Parque das Nacoes landmark/spot to exist');
+    assert.ok(item.worldX > 3300, `${item.id} (${item.worldX}) must sit east of x=3300`);
+    assert.equal(getNeighborhoodAt(item.worldX + item.w * 0.5, item.worldY + item.h * 0.5).id, 'oriente-parque-nacoes', `${item.id} must report oriente-parque-nacoes`);
+  }
+  const oceanarioStreet = findNearestStreetName(3740, 300);
+  assert.ok(oceanarioStreet.includes('Parque das Nacoes'), `Expected Parque das Nacoes street label, got: ${oceanarioStreet}`);
+  assert.equal(/Anjos|Arroios|Intendente/i.test(oceanarioStreet), false, `Street at Oceanario must not mention Anjos/Arroios/Intendente: ${oceanarioStreet}`);
+
+  // 7) Mislabeled Cais do Sodre / Gulbenkian spots no longer claim Belem / Zoo Teleferico
+  assert.equal(/Belem/i.test(spotById('belem-confeitaria').name), false, 'Cais do Sodre confeitaria should not claim Belem');
+  assert.equal(/Teleferico|Zoo/i.test(spotById('gulbenkian-zoo-teleferico').name), false, 'Gulbenkian spot should not claim Zoo Teleferico');
 });

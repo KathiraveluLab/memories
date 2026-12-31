@@ -230,7 +230,7 @@ export const TRANSIT_LINES = [
       { x: -560, y: 850, stopId: 'stop-bus706-cais', stopName: 'Cais do Sodre / Santos (706)', platformX: -486, platformY: 878 },
       { x: -560, y: -384, stopId: 'stop-bus706-rato', stopName: 'Metro Rato / Sao Bento (706)', platformX: -486, platformY: -454 },
       { x: 720, y: -384, stopId: 'stop-bus706-rossio', stopName: 'Rossio Oeste / Avenida (706)', platformY: -454 },
-      { x: 1910, y: -384, stopId: 'stop-bus706-alameda', stopName: 'Metro Alameda / Fonte Luminosa (706)', platformY: -454 },
+      { x: 1910, y: -384, stopId: 'stop-bus706-alameda', stopName: 'Av. Almirante Reis / Intendente - Alameda (706)', platformY: -454 },
       { x: 2215, y: -384 },
       { x: 2215, y: 932, stopId: 'stop-bus706-santa-apolonia', stopName: 'Santa Apolonia Leste (706)', platformX: 2140, platformY: 878 }
     ]
@@ -257,8 +257,8 @@ export const TRANSIT_LINES = [
       { x: 1270, y: -384, stopId: 'stop-bus744-rossio', stopName: 'Rossio / Restauradores (744)', platformY: -454 },
       { x: 1745, y: -384 },
       { x: 1745, y: -1064 },
-      { x: 2194, y: -1064, stopId: 'stop-bus744-saldanha', stopName: 'Saldanha / Campo Pequeno (744)', platformY: -1134 },
-      { x: 2754, y: -1064, stopId: 'stop-bus744-avenidas', stopName: 'Avenidas Novas / Campo Pequeno (744)', platformY: -1134 },
+      { x: 1894, y: -1064, stopId: 'stop-bus744-saldanha', stopName: 'Metro Saldanha / Av. da Republica (744)', platformY: -1134 },
+      { x: 2710, y: -1064, stopId: 'stop-bus744-avenidas', stopName: 'Metro Alameda / Fonte Luminosa (744)', platformY: -1134 },
       { x: 3360, y: -1064 },
       { x: 3360, y: -1744 },
       { x: 3574, y: -1744, stopId: 'stop-bus744-aeroporto', stopName: 'Aeroporto Humberto Delgado (744)', platformY: -1814 },

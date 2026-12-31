@@ -21,12 +21,12 @@ export const LISBOA_CITY_DISTRICTS = [
       {
         id: 'belem-confeitaria',
         kind: 'eatery',
-        name: 'Antiga Confeitaria da Ribeira & Belem',
+        name: 'Antiga Confeitaria da Ribeira (Cais do Sodre)',
         badge: '[PASTELARIA]',
         host: 'Mestre Goncalo',
         x: 155,
         y: 192,
-        note: 'Historic blue-and-white azulejo pastry hall serving cinnamon-dusted custard tarts on porcelain plates and chilled port wine in stemmed glasses.',
+        note: 'Historic Cais do Sodre and Ribeira blue-and-white azulejo pastry hall serving cinnamon-dusted custard tarts on porcelain plates and chilled port wine in stemmed glasses.',
         items: [
           {
             id: 'item-pastéis-belem-plate',
@@ -514,12 +514,12 @@ export const LISBOA_CITY_DISTRICTS = [
       {
         id: 'gulbenkian-zoo-teleferico',
         kind: 'landmark',
-        name: 'Jardins da Gulbenkian & Teleferico do Jardim Zoologico',
-        badge: '[GARDENS & CABLE CAR]',
+        name: 'Jardins & Museu Calouste Gulbenkian',
+        badge: '[MUSEUM & GARDENS]',
         host: 'Curator Andre',
         x: 380,
         y: 192,
-        note: 'Award-winning 1969 modernist museum park paired with the aerial Teleferico cable-car baskets gliding over Jardim Zoologico at Sete Rios along Linha Azul. Free rest (+25 Energy).'
+        note: 'Award-winning 1969 modernist Calouste Gulbenkian Museum set inside tranquil duck-pond water gardens, wooded paths, and outdoor amphitheatres beside Metro Sao Sebastiao. Free rest (+25 Energy).'
       },
       {
         id: 'gulbenkian-museum-shop',
@@ -956,20 +956,20 @@ export const CITY_DISTRICT_SPOT_LAYOUT = {
   'gulbenkian-garden-cafe': { x: -1040, y: -1304, w: 196, h: 140, spawnOutside: { x: -942, y: -1134 } },
   'gulbenkian-zoo-teleferico': { x: -810, y: -1304, w: 180, h: 140, spawnOutside: { x: -720, y: -1134 } },
   'gulbenkian-museum-shop': { x: -340, y: -1304, w: 196, h: 140, spawnOutside: { x: -242, y: -1134 } },
-  // Saldanha & Campo Pequeno 1892 (Row 4 East)
-  'saldanha-cervejaria': { x: 1930, y: -1304, w: 196, h: 140, spawnOutside: { x: 2028, y: -1134 } },
-  'avenidas-art-nouveau-shop': { x: 2260, y: -1304, w: 196, h: 140, spawnOutside: { x: 2358, y: -1134 } },
-  'campo-pequeno-dome': { x: 2505, y: -1304, w: 190, h: 140, spawnOutside: { x: 2600, y: -1134 } },
+  // Saldanha & Campo Pequeno 1892 (Row 4 & Av. da Republica)
+  'saldanha-cervejaria': { x: 1925, y: -1304, w: 196, h: 140, spawnOutside: { x: 2023, y: -1134 } },
+  'avenidas-art-nouveau-shop': { x: 2145, y: -1304, w: 196, h: 140, spawnOutside: { x: 2243, y: -1134 } },
+  'campo-pequeno-dome': { x: 1410, y: -1650, w: 210, h: 140, doorSide: 'north', spawnOutside: { x: 1515, y: -1680 } },
   // Campo Grande, Cidade Universitaria & Alvalade (Row 5 North)
-  'alvalade-pastelaria-universitaria': { x: 620, y: -1984, w: 196, h: 140, spawnOutside: { x: 718, y: -1814 } },
-  'campo-grande-reitoria-lake': { x: 1180, y: -1984, w: 196, h: 140, spawnOutside: { x: 1278, y: -1814 } },
-  'alvalade-livraria-academica': { x: 1430, y: -1984, w: 196, h: 140, spawnOutside: { x: 1528, y: -1814 } },
-  // Alameda, Fonte Luminosa 1948 & Olaias (Row 3 East)
-  'alameda-esplanada-luminosa': { x: 1960, y: -624, w: 180, h: 140, spawnOutside: { x: 2050, y: -454 } },
-  'alameda-fonte-luminosa-monument': { x: 2310, y: -624, w: 190, h: 140, spawnOutside: { x: 2405, y: -454 } },
-  'olaias-galeria-arquitetura': { x: 2610, y: -624, w: 196, h: 140, spawnOutside: { x: 2708, y: -454 } },
+  'alvalade-pastelaria-universitaria': { x: 640, y: -1984, w: 196, h: 140, spawnOutside: { x: 738, y: -1814 } },
+  'campo-grande-reitoria-lake': { x: 1155, y: -1984, w: 196, h: 140, spawnOutside: { x: 1253, y: -1814 } },
+  'alvalade-livraria-academica': { x: 1375, y: -1984, w: 196, h: 140, spawnOutside: { x: 1473, y: -1814 } },
+  // Alameda, Fonte Luminosa 1948 & Olaias (Row 4 East — true Linha Vermelha latitude)
+  'alameda-esplanada-luminosa': { x: 2468, y: -1304, w: 180, h: 140, spawnOutside: { x: 2558, y: -1134 } },
+  'alameda-fonte-luminosa-monument': { x: 2775, y: -1304, w: 190, h: 140, spawnOutside: { x: 2870, y: -1134 } },
+  'olaias-galeria-arquitetura': { x: 3092, y: -1304, w: 196, h: 140, spawnOutside: { x: 3190, y: -1134 } },
   // Oriente, Parque das Nacoes & Oceanario (East Riverfront & Gare do Oriente)
-  'oriente-marina-restaurante': { x: 2920, y: 710, w: 196, h: 140, spawnOutside: { x: 3018, y: 878 } },
+  'oriente-marina-restaurante': { x: 4440, y: 710, w: 196, h: 140, spawnOutside: { x: 4538, y: 878 } },
   'oriente-calatrava-telecabine': { x: 3440, y: -624, w: 220, h: 140, spawnOutside: { x: 3550, y: -454 } },
   'oriente-oceanario-loja': { x: 3500, y: 710, w: 196, h: 140, spawnOutside: { x: 3598, y: 878 } },
   // Aeroporto Humberto Delgado - Terminal 1 (Row 5 Northeast, Linha Vermelha Terminus)
@@ -991,8 +991,9 @@ for (const district of LISBOA_CITY_DISTRICTS) {
       spot.worldY = lay.y;
       spot.w = lay.w;
       spot.h = lay.h;
+      spot.doorSide = lay.doorSide || 'south';
       spot.doorX = lay.x + lay.w * 0.5;
-      spot.doorY = lay.y + lay.h;
+      spot.doorY = spot.doorSide === 'north' ? lay.y : lay.y + lay.h;
       spot.spawnOutside = lay.spawnOutside;
       spot.districtId = district.id;
       spot.districtName = district.shortName;
