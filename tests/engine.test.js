@@ -2245,8 +2245,8 @@ test('Unified seamless open-world Lisboa: ZERO portals, continuous foot walking,
   assert.equal(getNeighborhoodAt(1151, 546).id, 'chiado');
 
   // 8. All non-residential landmarks (including Aeroporto Terminal 1, Estadio da Luz, Torre Vasco da Gama, Centro Comercial Vasco da Gama, Colombo, IST Alameda & Hard Rock Cafe Restauradores) are enterable; private residences are excluded; energy & fullness drain gently!
-  assert.equal(LISBOA_CORRIDOR_LANDMARKS.length, 129);
-  assert.equal(ENTERABLE_LANDMARK_VENUES.length, 158);
+  assert.equal(LISBOA_CORRIDOR_LANDMARKS.length, 138);
+  assert.equal(ENTERABLE_LANDMARK_VENUES.length, 167);
   assert.equal(ALL_ENTERABLE_VENUES.length, VENUES.length + ENTERABLE_LANDMARK_VENUES.length);
   assert.ok(ALL_ENTERABLE_VENUES.every((v) => !v.isPrivateResidence), 'Private residential buildings must not be enterable');
 
@@ -4151,5 +4151,85 @@ test('Dense Lisbon urban infill: 27 real missing landmarks + city-wide residenti
     state.player.y = s.y;
     state.cameraYaw = s.yaw;
     assert.doesNotThrow(() => r3d.render(mockCtx, state, null, 1.2));
+  }
+});
+
+test('Lisbon supermarkets (Pingo Doce, Continente, Minipreco): local logo/photo assets, 9 branches, 3D exteriors & supermarket interiors', () => {
+  const __filename = fileURLToPath(import.meta.url);
+  const rootDir = path.resolve(path.dirname(__filename), '..');
+
+  // 1) All 6 real Wikimedia Commons logo & store image assets exist on disk and are non-empty binaries
+  for (const file of [
+    'pingo-doce-logo.png',
+    'continente-logo.png',
+    'minipreco-logo.png',
+    'pingo-doce-store.jpg',
+    'continente-store.jpg',
+    'minipreco-store.jpg'
+  ]) {
+    const abs = path.join(rootDir, 'assets', 'supermarkets', file);
+    assert.ok(fs.existsSync(abs), `Missing supermarket asset: ${file}`);
+    const stat = fs.statSync(abs);
+    assert.ok(stat.size > 1000, `Supermarket asset too small (${stat.size}B): ${file}`);
+  }
+
+  // 2) All 9 supermarket branches exist, are enterable with layout === 'supermarket', valid spawns & purchases
+  const branches = [
+    ['site-pingo-doce-almirante-reis', 'pingo-doce', 'item-site-pingo-doce-almirante-reis-sumol-ananas'],
+    ['site-pingo-doce-parque-nacoes', 'pingo-doce', 'item-site-pingo-doce-parque-nacoes-sumol-ananas'],
+    ['site-pingo-doce-belem-alcantara', 'pingo-doce', 'item-site-pingo-doce-belem-alcantara-sumol-ananas'],
+    ['site-continente-bom-dia-avenidas', 'continente', 'item-site-continente-bom-dia-avenidas-delta-cafe-pack'],
+    ['site-continente-parque-nacoes', 'continente', 'item-site-continente-parque-nacoes-delta-cafe-pack'],
+    ['site-continente-bom-dia-alvalade', 'continente', 'item-site-continente-bom-dia-alvalade-delta-cafe-pack'],
+    ['site-minipreco-estrela-santos', 'minipreco', 'item-site-minipreco-estrela-santos-biscoitos-maria'],
+    ['site-minipreco-rato-amoreiras', 'minipreco', 'item-site-minipreco-rato-amoreiras-biscoitos-maria'],
+    ['site-minipreco-olivais-bela-vista', 'minipreco', 'item-site-minipreco-olivais-bela-vista-biscoitos-maria']
+  ];
+
+  const engine = new MemoriesGameEngine();
+  const state = engine.getState();
+  const noop = () => {};
+  const mockCtx = {
+    fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, font: '12px sans-serif',
+    textAlign: 'left', textBaseline: 'alphabetic', globalAlpha: 1, globalCompositeOperation: 'source-over',
+    save: noop, restore: noop, translate: noop, scale: noop, rotate: noop, setLineDash: noop,
+    beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop, arc: noop, arcTo: noop,
+    ellipse: noop, quadraticCurveTo: noop, bezierCurveTo: noop, rect: noop,
+    fillRect: noop, strokeRect: noop, clearRect: noop, fill: noop, stroke: noop, clip: noop,
+    fillText: noop, strokeText: noop, putImageData: noop, drawImage: noop,
+    measureText: (t) => ({ width: String(t || '').length * 6.5 }),
+    createLinearGradient: () => ({ addColorStop: noop }),
+    createRadialGradient: () => ({ addColorStop: noop }),
+    createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) })
+  };
+  const r3d = new LisboaStreetView3DRenderer(920, 560);
+  const fullRenderer = new LisboaCanvasRenderer({ width: 920, height: 560, getContext: () => mockCtx });
+
+  for (const [id, brandKey, sampleItemId] of branches) {
+    const v = findEnterableVenueById(id);
+    assert.ok(v, `Missing supermarket ${id}`);
+    assert.equal(v.interiorTheme.layout, 'supermarket');
+    assert.equal(v.interiorTheme.supermarketBrand, brandKey);
+    assert.equal(isOverworldPositionValid(v.spawnOutside.x, v.spawnOutside.y), true, `Bad spawnOutside for ${id}`);
+
+    // 3D Street exterior render
+    state.mode = 'overworld';
+    state.viewMode = 'street3d';
+    state.player.x = v.spawnOutside.x;
+    state.player.y = v.doorSide === 'north' ? v.y - 120 : v.y + v.h + 120;
+    state.cameraYaw = v.doorSide === 'north' ? Math.PI * 0.5 : -Math.PI * 0.5;
+    assert.doesNotThrow(() => r3d.render(mockCtx, state, null, 1.0), `3D exterior failed for ${id}`);
+
+    // Enter, render 3D + 2D interior, purchase item, exit
+    const enterRes = engine.enterVenue(id);
+    assert.equal(enterRes.ok, true, `Failed to enter ${id}`);
+    state.viewMode = 'street3d';
+    assert.doesNotThrow(() => fullRenderer.render(state, null, 1.0), `3D interior failed for ${id}`);
+    state.viewMode = 'overhead2d';
+    assert.doesNotThrow(() => fullRenderer.render(state, null, 1.0), `2D interior failed for ${id}`);
+
+    const buyRes = engine.purchaseVenueItem(sampleItemId);
+    assert.equal(buyRes.ok, true, `Failed to buy ${sampleItemId} at ${id}`);
+    assert.equal(engine.exitVenue().ok, true);
   }
 });

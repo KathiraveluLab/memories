@@ -401,7 +401,16 @@ export function toSpokenPortugueseItemName(rawName = '') {
     [/^Caderno do Claustro dos Jeronimos$/i, 'caderno do claustro dos Jeronimos'],
     [/^Guia dos Tumulos: Pessoa, Camoes e Vasco da Gama$/i, 'guia dos tumulos de Fernando Pessoa, Camoes e Vasco da Gama'],
     [/^Pasteis de Belem Quentes com Canela$/i, 'pasteis de Belem quentes com canela'],
-    [/^Galao de Belem$/i, 'galao de Belem']
+    [/^Galao de Belem$/i, 'galao de Belem'],
+    [/^Comida Fresca Frango Assado Box$/i, 'frango assado da comida fresca'],
+    [/^Lata de Sumol Ananas Fresco$/i, 'Sumol de ananas fresco'],
+    [/^Azeite Virgem Extra do Alentejo$/i, 'azeite virgem extra do Alentejo'],
+    [/^Pastel de Nata e Empada Pack$/i, 'pastel de nata e empada'],
+    [/^Agua das Pedras com Limao$/i, 'Agua das Pedras com limao'],
+    [/^Cafe Delta Lote Chavena$/i, 'cafe Delta'],
+    [/^Conserva de Sardinhas e Pao de Agua$/i, 'conserva de sardinhas com pao de agua'],
+    [/^Sumo Compal Classico Pessego$/i, 'sumo Compal de pessego'],
+    [/^Bolachas Maria Portuguesas$/i, 'bolachas Maria portuguesas']
   ];
 
   for (const [rx, pt] of exactMap) {
@@ -533,6 +542,7 @@ export function buildPortugueseProprietorReply(venue, kind = 'talk', { minutesOf
   if (layout === 'university') return 'Bem-vindo ao campus universitario! Os anfiteatros e jardins estao abertos.';
   if (layout === 'theatre' || layout === 'arena') return 'Seja bem-vindo! O espetaculo de hoje celebra a musica e a cultura de Lisboa.';
   if (layout === 'market') return 'Tudo fresquinho hoje no mercado! Fruta, flores e petiscos tradicionais.';
+  if (layout === 'supermarket') return 'Bom dia! Temos fruta fresca, pao quente da padaria e todos os produtos portugueses nas prateleiras.';
   if (layout === 'library') return 'Bem-vindo à biblioteca! Temos salas de leitura luminosas e arquivos historicos.';
   if (layout === 'science') return 'Bem-vindo! Todas as experiencias interativas estao prontas para explorar.';
   if (layout === 'station' || layout === 'airport') return 'Boa viagem! Os comboios e ligacoes para toda Lisboa estao a circular a horas.';

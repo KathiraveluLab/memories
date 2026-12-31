@@ -23,6 +23,12 @@ import {
   drawRealisticFoodForeground,
   drawRealisticTabletopMeal3D
 } from './foodAndDrinkArt.js';
+import {
+  SUPERMARKET_BRANDS,
+  getSupermarketImage,
+  drawImageContain,
+  drawImageCover
+} from '../supermarketMedia.js';
 
 const NEAR_Z = 4.5;
 const FOV_DEG = 68;
@@ -143,6 +149,8 @@ class _Mixin {
     const isMarinha = Boolean(theme.marinhaMuseum || venue.id === 'site-museu-de-marinha');
     const isJeronimos = Boolean(theme.jeronimosCloister || venue.id === 'site-mosteiro-jeronimos');
     const isCampoPequeno = venue.id === 'campo-pequeno-dome';
+    const isSupermarket = layout === 'supermarket';
+    const smBrand = isSupermarket ? (SUPERMARKET_BRANDS[theme.supermarketBrand] || SUPERMARKET_BRANDS['pingo-doce']) : null;
     const cam = this.buildCamera(state);
 
     const xMin = 56;
@@ -201,6 +209,11 @@ class _Mixin {
           ctx.arc(boss.x, boss.y, clamp((4.5 * this.focal) / boss.cz, 2, 7), 0, Math.PI * 2);
           ctx.fill();
         }
+      }
+    } else if (isSupermarket) {
+      // Bright overhead linear LED light bars typical of Portuguese supermarkets
+      for (let by = yMin + 42; by < yMax - 20; by += 72) {
+        this.drawPoly3D(ctx, cam, [[xMin + 86, by - 5, ceilZ - 2], [xMax - 86, by - 5, ceilZ - 2], [xMax - 86, by + 5, ceilZ - 2], [xMin + 86, by + 5, ceilZ - 2]], '#ffffff', smBrand?.primary || '#94a3b8', 0.9);
       }
     } else if (isMarinha) {
       // Industrial maritime museum roof trusses + suspended 1922 Santa Cruz Fairey IIID seaplane!
@@ -1177,6 +1190,55 @@ class _Mixin {
             this.drawPoly3D(ctx, cam, [lerpW(u - 0.11, 48), lerpW(u + 0.11, 48), lerpW(u + 0.11, 102), lerpW(u - 0.11, 102)], '#fafaf9', '#1e293b', 2.0);
             this.drawPoly3D(ctx, cam, [lerpW(u - 0.08, 55), lerpW(u + 0.08, 55), lerpW(u + 0.08, 95), lerpW(u - 0.08, 95)], artCols[idx]);
           });
+        } else if (isSupermarket && smBrand) {
+          // Authentic Portuguese Supermarket Back Wall: Brand Header, Real Logo Lightbox, Real Store Photos & Chilled Dairy/Drinks Coolers
+          const logoImg = getSupermarketImage(smBrand.key, 'logo');
+          const storeImg = getSupermarketImage(smBrand.key, 'store');
+          this.drawPoly3D(ctx, cam, [lerpW(0, 92), lerpW(1, 92), lerpW(1, 132), lerpW(0, 132)], smBrand.primary, smBrand.dark, 1.4);
+          this.drawPoly3D(ctx, cam, [lerpW(0, 88), lerpW(1, 88), lerpW(1, 92), lerpW(0, 92)], smBrand.accent);
+          const paintWallImage = (u0, u1, z0, z1, img, mode, fallbackFill, fallbackText) => {
+            const pts = this.drawPoly3D(ctx, cam, [lerpW(u0, z0), lerpW(u1, z0), lerpW(u1, z1), lerpW(u0, z1)], fallbackFill, '#1e293b', 1.4);
+            if (!pts || pts.length < 3) return;
+            let minX = pts[0].x, maxX = pts[0].x, minY = pts[0].y, maxY = pts[0].y;
+            for (let i = 1; i < pts.length; i += 1) {
+              if (pts[i].x < minX) minX = pts[i].x;
+              if (pts[i].x > maxX) maxX = pts[i].x;
+              if (pts[i].y < minY) minY = pts[i].y;
+              if (pts[i].y > maxY) maxY = pts[i].y;
+            }
+            const rw = maxX - minX, rh = maxY - minY;
+            if (rw < 10 || rh < 8) return;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i].x, pts[i].y);
+            ctx.closePath();
+            ctx.clip();
+            if (img) {
+              if (mode === 'cover') drawImageCover(ctx, img, minX, minY, rw, rh);
+              else drawImageContain(ctx, img, minX + 4, minY + 3, rw - 8, rh - 6);
+            } else if (fallbackText) {
+              ctx.fillStyle = smBrand.logoBg === '#000000' ? '#ffffff' : smBrand.primary;
+              ctx.font = `800 ${clamp(Math.round(rh * 0.45), 9, 20)}px "Segoe UI", sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(fallbackText, minX + rw * 0.5, minY + rh * 0.5);
+            }
+            ctx.restore();
+          };
+          paintWallImage(0.31, 0.69, 95, 129, logoImg, 'contain', smBrand.logoBg, smBrand.label);
+          paintWallImage(0.04, 0.27, 42, 85, storeImg, 'cover', '#e2e8f0', null);
+          paintWallImage(0.73, 0.96, 42, 85, storeImg, 'cover', '#e2e8f0', null);
+          this.drawPoly3D(ctx, cam, [lerpW(0.31, 20), lerpW(0.69, 20), lerpW(0.69, 82), lerpW(0.31, 82)], '#dbeafe', '#334155', 1.6);
+          const bottleCols = ['#ef4444', '#f59e0b', '#22c55e', '#0284c7', '#f8fafc', '#16a34a'];
+          for (let row = 0; row < 3; row += 1) {
+            const rz = 26 + row * 18;
+            this.drawLine3D(ctx, cam, lerpW(0.32, rz), lerpW(0.68, rz), '#475569', 1.6);
+            for (let bi = 0; bi < 10; bi += 1) {
+              const bu = 0.34 + bi * 0.033;
+              this.drawPoly3D(ctx, cam, [lerpW(bu, rz + 1), lerpW(bu + 0.022, rz + 1), lerpW(bu + 0.022, rz + 13), lerpW(bu, rz + 13)], bottleCols[(bi + row * 2) % bottleCols.length]);
+            }
+          }
         } else if (isBrasileira) {
           // Iconic 1905 Cafe A Brasileira beveled brass-framed wall mirrors reflecting warm amber light streaks
           for (const u of [0.2, 0.5, 0.8]) {
@@ -1199,9 +1261,9 @@ class _Mixin {
           }
         }
 
-        // Venue Name Plaque mounted high on back wall
+        // Venue Name Plaque mounted high on back wall (skip for supermarkets so real brand logo lightbox stays unobstructed)
         const np = this.projectWorldPt(cam, 380, yMin + 1, isCathedral ? 82 : 112);
-        if (np && np.cz > 24) {
+        if (!isSupermarket && np && np.cz > 24) {
           const fs = clamp(Math.round((11 * this.focal) / np.cz), 9, 17);
           ctx.save();
           ctx.font = `700 ${fs}px Georgia, serif`;
@@ -1333,6 +1395,20 @@ class _Mixin {
           for (const u of [0.28, 0.72]) {
             drawWindowView3D([lerpW(u - 0.14, 46), lerpW(u + 0.14, 46), lerpW(u + 0.14, 96), lerpW(u - 0.14, 96)], true);
           }
+        } else if (isSupermarket && smBrand) {
+          // Stocked supermarket grocery aisle shelving rows along both side walls!
+          this.drawPoly3D(ctx, cam, [lerpW(0.05, 16), lerpW(0.95, 16), lerpW(0.95, 102), lerpW(0.05, 102)], '#e2e8f0', '#64748b', 1.4);
+          this.drawPoly3D(ctx, cam, [lerpW(0.05, 102), lerpW(0.95, 102), lerpW(0.95, 114), lerpW(0.05, 114)], smBrand.primary, smBrand.dark, 1.0);
+          const pkgCols = ['#dc2626', '#f59e0b', '#16a34a', '#2563eb', '#eab308', '#9333ea', '#f97316', '#0d9488'];
+          for (let row = 0; row < 4; row += 1) {
+            const rz = 22 + row * 20;
+            this.drawLine3D(ctx, cam, lerpW(0.06, rz), lerpW(0.94, rz), '#475569', 1.8);
+            for (let pi = 0; pi < 14; pi += 1) {
+              const pu = 0.08 + pi * 0.061;
+              const col = pkgCols[(pi + row * 3 + (wallKind === 'east' ? 2 : 0)) % pkgCols.length];
+              this.drawPoly3D(ctx, cam, [lerpW(pu, rz + 1), lerpW(pu + 0.044, rz + 1), lerpW(pu + 0.044, rz + 14), lerpW(pu, rz + 14)], col, 'rgba(15,23,42,0.28)', 0.6);
+            }
+          }
         } else if (isBrasileira) {
           // Beveled brass-framed side mirrors inside Cafe A Brasileira
           for (const u of [0.28, 0.72]) {
@@ -1445,7 +1521,14 @@ class _Mixin {
           }
         } else {
           this.drawBox3D(ctx, cam, 494, 142, 524, 166, counterH, counterH + 11, { front: '#ca8a04', side: '#a16207', top: '#eab308', stroke: '#422006', lineWidth: 1.2 });
-          if (layout === 'cafe') {
+          if (isSupermarket && smBrand) {
+            // Modern supermarket checkout conveyor belt, barcode scanner & lane divider bar
+            this.drawBox3D(ctx, cam, 244, 134, 412, 170, counterH, counterH + 3.2, { front: '#1e293b', side: '#0f172a', top: '#1e293b', stroke: '#475569', lineWidth: 1.0 });
+            this.drawBox3D(ctx, cam, 424, 138, 456, 166, counterH, counterH + 5, { front: smBrand.primary, side: smBrand.dark, top: smBrand.accent, stroke: '#0f172a', lineWidth: 0.9 });
+            // Checkout lane number sign pole
+            this.drawLine3D(ctx, cam, [522, 132, counterH], [522, 132, counterH + 46], '#475569', 2.4);
+            this.drawBox3D(ctx, cam, 512, 128, 532, 136, counterH + 44, counterH + 58, { front: smBrand.primary, side: smBrand.dark, top: smBrand.accent, stroke: '#f8fafc', lineWidth: 1.0 });
+          } else if (layout === 'cafe') {
             // Gleaming brass espresso machine + animated steam puffs
             this.drawBox3D(ctx, cam, 244, 138, 286, 164, counterH, counterH + 16, { front: '#d97706', side: '#b45309', top: '#fde047', stroke: '#451a03' });
             const stPt = this.projectWorldPt(cam, 265, 150, counterH + 22 + ((animTime * 14) % 16));

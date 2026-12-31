@@ -1804,6 +1804,137 @@ export const LISBOA_CORRIDOR_LANDMARKS = [
     accentColor: '#15803d',
     skylineStyle: 'park-pavilion',
     note: 'Expansive modern urban lakes, shaded meadows, and cycling paths connecting Lumiar and Ameixoeira across northern Lisbon.'
+  },
+
+  // Portuguese Supermarkets: Pingo Doce, Continente (Bom Dia), and Minipreco (9 enterable stores with real Wikimedia Commons logos & photos)
+  {
+    id: 'site-pingo-doce-almirante-reis',
+    kind: 'shop',
+    name: 'Pingo Doce - Av. Almirante Reis (Anjos)',
+    badge: '[SUPERMERCADO]',
+    host: 'Operadora Sofia',
+    worldX: 2665,
+    worldY: -624,
+    w: 185,
+    h: 140,
+    accentColor: '#15803d',
+    skylineStyle: 'supermarket-pingo-doce',
+    note: 'Everyday Pingo Doce neighborhood supermarket on Avenida Almirante Reis stocked with Comida Fresca meals, Algarve oranges, warm bread, and Portuguese olive oil.'
+  },
+  {
+    id: 'site-pingo-doce-parque-nacoes',
+    kind: 'shop',
+    name: 'Pingo Doce - Parque das Nacoes (Oriente)',
+    badge: '[SUPERMERCADO]',
+    host: 'Operador Tiago',
+    worldX: 3960,
+    worldY: 54,
+    w: 185,
+    h: 140,
+    accentColor: '#15803d',
+    skylineStyle: 'supermarket-pingo-doce',
+    note: 'Bright modern Pingo Doce supermarket serving Parque das Nacoes with fresh fruit, bakery pastries, chilled Sumol, and take-away Comida Fresca.'
+  },
+  {
+    id: 'site-pingo-doce-belem-alcantara',
+    kind: 'shop',
+    name: 'Pingo Doce - Alcantara & Estrela',
+    badge: '[SUPERMERCADO]',
+    host: 'Operadora Rita',
+    worldX: -1375,
+    worldY: 54,
+    w: 185,
+    h: 140,
+    accentColor: '#15803d',
+    skylineStyle: 'supermarket-pingo-doce',
+    note: 'Neighborhood Pingo Doce store between Alcantara and Estrela offering fresh fish, Delta coffee, Queijo de Nisa, and daily baked pao de agua.'
+  },
+  {
+    id: 'site-continente-bom-dia-avenidas',
+    kind: 'shop',
+    name: 'Continente Bom Dia - Sao Sebastiao',
+    badge: '[SUPERMERCADO]',
+    host: 'Operadora Ana',
+    worldX: -870,
+    worldY: -970,
+    w: 185,
+    h: 140,
+    doorSide: 'north',
+    accentColor: '#dc2626',
+    skylineStyle: 'supermarket-continente',
+    note: 'Convenient Continente Bom Dia market beside Sao Sebastiao and Gulbenkian featuring fresh produce crates, Douro wines, bakery, and self-checkout lanes.'
+  },
+  {
+    id: 'site-continente-parque-nacoes',
+    kind: 'shop',
+    name: 'Continente - Parque das Nacoes (Oriente)',
+    badge: '[SUPERMERCADO]',
+    host: 'Operador Miguel',
+    worldX: 4100,
+    worldY: -624,
+    w: 175,
+    h: 140,
+    accentColor: '#dc2626',
+    skylineStyle: 'supermarket-continente',
+    note: 'Spacious Continente supermarket near Gare do Oriente stocked with Portuguese pantry staples, fresh codfish, pastries, and cold drinks.'
+  },
+  {
+    id: 'site-continente-bom-dia-alvalade',
+    kind: 'shop',
+    name: 'Continente Bom Dia - Campo Grande',
+    badge: '[SUPERMERCADO]',
+    host: 'Operadora Beatriz',
+    worldX: -125,
+    worldY: -1650,
+    w: 185,
+    h: 140,
+    doorSide: 'north',
+    accentColor: '#dc2626',
+    skylineStyle: 'supermarket-continente',
+    note: 'Busy student-friendly Continente Bom Dia between Campo Grande and Cidade Universitaria with grab-and-go snacks, juice, and bakery favorites.'
+  },
+  {
+    id: 'site-minipreco-estrela-santos',
+    kind: 'shop',
+    name: 'Minipreco - Estrela & Sao Bento',
+    badge: '[SUPERMERCADO]',
+    host: 'Operador Joao',
+    worldX: -208,
+    worldY: 54,
+    w: 175,
+    h: 140,
+    accentColor: '#d92d20',
+    skylineStyle: 'supermarket-minipreco',
+    note: 'Classic neighborhood Minipreco store near Estrela and Sao Bento offering everyday groceries, canned sardines, warm rolls, and great local prices.'
+  },
+  {
+    id: 'site-minipreco-rato-amoreiras',
+    kind: 'shop',
+    name: 'Minipreco - Rato & Amoreiras',
+    badge: '[SUPERMERCADO]',
+    host: 'Operadora Carla',
+    worldX: -1375,
+    worldY: -290,
+    w: 180,
+    h: 140,
+    doorSide: 'north',
+    accentColor: '#d92d20',
+    skylineStyle: 'supermarket-minipreco',
+    note: 'Compact urban Minipreco supermarket serving Rato and Amoreiras residents with chilled drinks, fresh fruit, and Portuguese kitchen essentials.'
+  },
+  {
+    id: 'site-minipreco-olivais-bela-vista',
+    kind: 'shop',
+    name: 'Minipreco - Bela Vista & Olivais',
+    badge: '[SUPERMERCADO]',
+    host: 'Operador Pedro',
+    worldX: 3450,
+    worldY: -1304,
+    w: 180,
+    h: 140,
+    accentColor: '#d92d20',
+    skylineStyle: 'supermarket-minipreco',
+    note: 'Neighborhood Minipreco serving Bela Vista and Olivais apartments with affordable produce, dairy, biscuits, and Portuguese olive oil.'
   }
 ];
 
@@ -1889,7 +2020,16 @@ const EXPERIENCE_BY_ID = {
   'site-marvila-fabrica-braco-prata': 'theatre',
   'site-fil-parque-nacoes': 'science',
   'site-olaias-plaza-parque': 'garden',
-  'site-parque-oeste-alta-lisboa': 'garden'
+  'site-parque-oeste-alta-lisboa': 'garden',
+  'site-pingo-doce-almirante-reis': 'supermarket_pingo_doce',
+  'site-pingo-doce-parque-nacoes': 'supermarket_pingo_doce',
+  'site-pingo-doce-belem-alcantara': 'supermarket_pingo_doce',
+  'site-continente-bom-dia-avenidas': 'supermarket_continente',
+  'site-continente-parque-nacoes': 'supermarket_continente',
+  'site-continente-bom-dia-alvalade': 'supermarket_continente',
+  'site-minipreco-estrela-santos': 'supermarket_minipreco',
+  'site-minipreco-rato-amoreiras': 'supermarket_minipreco',
+  'site-minipreco-olivais-bela-vista': 'supermarket_minipreco'
 };
 
 export const INTERIOR_EXPERIENCE_PROFILES = {
@@ -2174,6 +2314,84 @@ export const INTERIOR_EXPERIENCE_PROFILES = {
     memoryTitle: (n) => `Gallery Wanderings at ${n}`,
     memoryCaption: (n) => `Moved slowly between spotlit paintings and artifact vitrines inside ${n}, reading every label.`,
     items: null
+  },
+  supermarket_pingo_doce: {
+    theme: {
+      floorPrimary: '#f1f5f2',
+      floorSecondary: '#e2eae3',
+      wall: '#f8faf8',
+      trim: '#15803d',
+      counter: '#14532d',
+      ceiling: '#eef2f0',
+      backdrop: '#dce6de',
+      layout: 'supermarket',
+      supermarketBrand: 'pingo-doce',
+      noBeams: true
+    },
+    host: 'Operadora Sofia',
+    role: 'Supermarket Cashier',
+    displayLabel: 'Frutaria, Padaria & Comida Fresca',
+    displayNote: 'Bright aisles of Portuguese olive oil, Delta coffee, Sumol, fresh Algarve oranges, warm pao de agua, and the signature Pingo Doce Comida Fresca counter.',
+    tagline: 'Comida Fresca  |  Frutaria  |  Padaria Quente  |  Mercearia Portuguesa',
+    memoryTitle: (n) => `Grocery Run at ${n}`,
+    memoryCaption: (n) => `Picked up fresh Portuguese bread, fruit, and Comida Fresca favorites inside ${n}.`,
+    items: [
+      { key: 'comida-fresca-box', name: 'Comida Fresca Frango Assado Box', kind: 'food', servingType: 'plate', costEur: 5.5, fullnessDelta: 42, energyDelta: 24, description: 'Warm rotisserie chicken with rice and crispy potatoes from the Pingo Doce Comida Fresca counter.' },
+      { key: 'sumol-ananas', name: 'Lata de Sumol Ananas Fresco', kind: 'food', servingType: 'glass', glassStyle: 'limonada', costEur: 1.4, fullnessDelta: 10, energyDelta: 18, description: 'Chilled Portuguese sparkling pineapple Sumol served ice-cold.' },
+      { key: 'azeite-alentejo', name: 'Azeite Virgem Extra do Alentejo', kind: 'souvenir', costEur: 8.9, energyDelta: 8, description: 'Golden cold-pressed Portuguese extra-virgin olive oil bottle from Alentejo groves.' }
+    ]
+  },
+  supermarket_continente: {
+    theme: {
+      floorPrimary: '#f5f2f2',
+      floorSecondary: '#ebe4e4',
+      wall: '#faf8f8',
+      trim: '#dc2626',
+      counter: '#991b1b',
+      ceiling: '#f3f4f6',
+      backdrop: '#e5e0e0',
+      layout: 'supermarket',
+      supermarketBrand: 'continente',
+      noBeams: true
+    },
+    host: 'Operadora Ana',
+    role: 'Supermarket Cashier',
+    displayLabel: 'Frutas, Legumes & Padaria Continente',
+    displayNote: 'Modern red-and-white Continente aisles stocked with regional Portuguese wines, crisp Rocha pears, bakery pastelaria boxes, and fresh dairy coolers.',
+    tagline: 'Padaria  |  Fruta da Epoca  |  Garrafeira  |  Caixas Rapidas',
+    memoryTitle: (n) => `Shopping at ${n}`,
+    memoryCaption: (n) => `Browsed the busy aisles, produce crates, and bakery counters inside ${n} in Lisbon.`,
+    items: [
+      { key: 'empada-galinha-pack', name: 'Pastel de Nata & Empada Pack', kind: 'food', servingType: 'plate', costEur: 3.8, fullnessDelta: 34, energyDelta: 24, description: 'Freshly baked Continente bakery box with a warm custard tart and savory chicken empada.' },
+      { key: 'agua-castelo-limao', name: 'Agua das Pedras com Limao', kind: 'food', servingType: 'glass', glassStyle: 'limonada', costEur: 1.5, fullnessDelta: 8, energyDelta: 20, description: 'Refreshing naturally sparkling Portuguese mineral water with lemon.' },
+      { key: 'delta-cafe-pack', name: 'Cafe Delta Lote Chavena (250g)', kind: 'souvenir', costEur: 4.9, energyDelta: 10, description: 'Classic roasted Portuguese ground coffee from Campo Maior in the Alentejo.' }
+    ]
+  },
+  supermarket_minipreco: {
+    theme: {
+      floorPrimary: '#f3f4f8',
+      floorSecondary: '#e5e9f2',
+      wall: '#f8fafc',
+      trim: '#d92d20',
+      counter: '#1e3a8a',
+      ceiling: '#eef2f6',
+      backdrop: '#dce2ee',
+      layout: 'supermarket',
+      supermarketBrand: 'minipreco',
+      noBeams: true
+    },
+    host: 'Operador Joao',
+    role: 'Supermarket Cashier',
+    displayLabel: 'Mercearia Diaria & Conservas Minipreco',
+    displayNote: 'Friendly neighborhood Minipreco aisles filled with everyday Portuguese pantry staples, canned sardines, warm rolls, fruit, and chilled beverages.',
+    tagline: 'Mais Perto  |  Conservas  |  Pao Fresco  |  Bebidas Frias',
+    memoryTitle: (n) => `Neighborhood Essentials at ${n}`,
+    memoryCaption: (n) => `Stopped into the corner ${n} to grab warm rolls, canned sardines, and cold drinks.`,
+    items: [
+      { key: 'sardinhas-tomate', name: 'Conserva de Sardinhas & Pao de Agua', kind: 'food', servingType: 'plate', costEur: 3.2, fullnessDelta: 30, energyDelta: 20, description: 'Classic Portuguese sardines in tomato sauce paired with two crisp bakery rolls.' },
+      { key: 'compal-pessego', name: 'Sumo Compal Classico Pessego', kind: 'food', servingType: 'glass', glassStyle: 'limonada', costEur: 1.35, fullnessDelta: 12, energyDelta: 18, description: 'Velvety Portuguese peach nectar served chilled.' },
+      { key: 'biscoitos-maria', name: 'Bolachas Maria Portuguesas', kind: 'souvenir', costEur: 2.2, energyDelta: 10, description: 'Classic crisp Portuguese tea biscuits found in every Lisbon kitchen cupboard.' }
+    ]
   }
 };
 

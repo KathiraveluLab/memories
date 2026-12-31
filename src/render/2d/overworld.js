@@ -55,6 +55,7 @@ import {
   getMonthInfo
 } from '../../data.js';
 import { getDayPhase, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, FERRY_PIER_ZONES, computeFunicularCarPose, computeCableCarCabinPose } from '../../engine.js';
+import { SUPERMARKET_BRANDS, getSupermarketBrandFromStyle, getSupermarketImage, drawImageContain } from '../supermarketMedia.js';
 
 const ALL_STOPS = getAllTransitStops();
 
@@ -1474,6 +1475,29 @@ class _Mixin {
         ctx.strokeStyle = '#57534e';
         ctx.lineWidth = 1.6;
         ctx.strokeRect(x + w * 0.5 - 24, y + h * 0.38, 48, 44);
+      }
+    } else if (spot.skylineStyle === 'supermarket-pingo-doce' || spot.skylineStyle === 'supermarket-continente' || spot.skylineStyle === 'supermarket-minipreco') {
+      const sm = SUPERMARKET_BRANDS[getSupermarketBrandFromStyle(spot.skylineStyle)] || SUPERMARKET_BRANDS['pingo-doce'];
+      const logoImg = getSupermarketImage(sm.key, 'logo');
+      ctx.fillStyle = '#e5e7eb';
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = sm.primary;
+      ctx.fillRect(x, y, w, 26);
+      ctx.fillStyle = sm.accent;
+      ctx.fillRect(x, y + 26, w, 6);
+      ctx.strokeStyle = isHighlighted ? '#facc15' : sm.dark;
+      ctx.lineWidth = isHighlighted ? 3.5 : 2.2;
+      ctx.strokeRect(x, y, w, h);
+      // Centered illuminated logo box on roof
+      ctx.fillStyle = sm.logoBg;
+      ctx.fillRect(x + 14, y + 40, w - 28, 58);
+      if (logoImg) {
+        drawImageContain(ctx, logoImg, x + 18, y + 44, w - 36, 50);
+      } else {
+        ctx.fillStyle = sm.logoBg === '#000000' ? '#ffffff' : sm.primary;
+        ctx.font = '800 13px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(sm.label, x + w * 0.5, y + 73);
       }
     } else {
       // Greater Lisboa Eatery or Cultural Shop facade with terracotta roof & striped awning

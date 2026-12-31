@@ -33,6 +33,13 @@ import { getDayPhase, computeFunicularCarPose } from '../../engine.js';
 import {
   ELEV_3D_SCALE, getTerrainElevation, ALL_STOPS, NEAR_Z, MAX_VIEW_DIST, FOV_DEG, EYE_HEIGHT, STREET_TREES, STREET_LAMPS, clamp, drawRoundedRect, parseHexRgb, shadeColor, blendHexWithFog, getSunShadowVector, getVenueHeight, getVenueWallBaseColor, getVenueTileMode, clipPolyNearZ, clipSegmentNearZ, rayBoxEntryDistance, getBoxViewOrdering, sortOccludersBackToFront, pointInPolygon2D, findNearestStreetName, CALCADA_TEX_SIZE, CALCADA_TEX_MASK, IS_LITTLE_ENDIAN, hash2DInt, buildCalcadaTextureData
 } from './constants.js';
+import {
+  SUPERMARKET_BRANDS,
+  getSupermarketBrandFromStyle,
+  getSupermarketImage,
+  drawImageContain,
+  drawImageCover
+} from '../supermarketMedia.js';
 
 class _Mixin {
   drawVenue3D(ctx, cam, venue, visited, highlighted, isEvening, isGolden, animTime) {
@@ -1762,7 +1769,7 @@ class _Mixin {
       }
     };
 
-    if (spot.kind === 'landmark') {
+    if (spot.kind === 'landmark' || (spot.skylineStyle && spot.skylineStyle.startsWith('supermarket-'))) {
       const style = spot.skylineStyle;
       if (style === 'jeronimos-monastery') {
         // Mosteiro dos Jeronimos (1501, DSCF1078 & DSCF1161): Gleaming white Lioz limestone facade,
@@ -2971,6 +2978,89 @@ class _Mixin {
             [cx + ox - 24, portalFaceY, gz + 38]
           ], isEvening ? '#fde68a' : '#1e293b', '#ca8a04', 2.0);
         }
+      } else if (style === 'supermarket-pingo-doce' || style === 'supermarket-continente' || style === 'supermarket-minipreco') {
+        // Real Portuguese Supermarket Facade: Pingo Doce, Continente (Bom Dia), and Minipreco
+        // Projects real Wikimedia Commons logos onto the illuminated upper fascia & real store photos inside street windows!
+        const smKey = getSupermarketBrandFromStyle(style);
+        const sm = SUPERMARKET_BRANDS[smKey] || SUPERMARKET_BRANDS['pingo-doce'];
+        const logoImg = getSupermarketImage(sm.key, 'logo');
+        const storeImg = getSupermarketImage(sm.key, 'store');
+        const isNorth = spot.doorSide === 'north';
+        const faceY = isNorth ? y0 : y1;
+        const outDir = isNorth ? -1 : 1;
+        const facingCamera = isNorth ? cam.camY < y0 : cam.camY > y1;
+
+        // Clean light-stone supermarket shell + bold brand fascia canopy
+        drawRectBox(x0 + 2, y0 + 2, x1 - 2, y1 - 2, gz, gz + 90, '#f3f4f6', '#e2e8f0', '#cbd5e1', highlighted ? '#facc15' : '#475569');
+        drawRectBox(x0 - 2, y0 - 2, x1 + 2, y1 + 2, gz + 62, gz + 96, sm.primary, sm.dark, sm.dark, highlighted ? '#facc15' : sm.dark);
+        // Brand accent trim stripe along top of canopy
+        drawRectBox(x0 - 3, y0 - 3, x1 + 3, y1 + 3, gz + 92, gz + 98, sm.accent, sm.accent, sm.accent, sm.dark);
+
+        const drawQuadImage = (worldPts, img, mode, fallbackBg, fallbackText) => {
+          const screenPts = this.drawPoly3D(ctx, cam, worldPts, fallbackBg, '#1e293b', 1.2);
+          if (!screenPts || screenPts.length < 3) return;
+          let minX = screenPts[0].x;
+          let maxX = screenPts[0].x;
+          let minY = screenPts[0].y;
+          let maxY = screenPts[0].y;
+          for (let i = 1; i < screenPts.length; i += 1) {
+            if (screenPts[i].x < minX) minX = screenPts[i].x;
+            if (screenPts[i].x > maxX) maxX = screenPts[i].x;
+            if (screenPts[i].y < minY) minY = screenPts[i].y;
+            if (screenPts[i].y > maxY) maxY = screenPts[i].y;
+          }
+          const rw = maxX - minX;
+          const rh = maxY - minY;
+          if (rw < 8 || rh < 6) return;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(screenPts[0].x, screenPts[0].y);
+          for (let i = 1; i < screenPts.length; i += 1) ctx.lineTo(screenPts[i].x, screenPts[i].y);
+          ctx.closePath();
+          ctx.clip();
+          if (img) {
+            if (mode === 'cover') drawImageCover(ctx, img, minX, minY, rw, rh);
+            else drawImageContain(ctx, img, minX + 3, minY + 2, rw - 6, rh - 4);
+          } else if (fallbackText) {
+            ctx.fillStyle = sm.logoBg === '#000000' ? '#ffffff' : sm.primary;
+            ctx.font = `800 ${clamp(Math.round(rh * 0.48), 7, 18)}px "Segoe UI", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(fallbackText, minX + rw * 0.5, minY + rh * 0.5);
+          }
+          ctx.restore();
+        };
+
+        if (facingCamera) {
+          const fy = faceY + outDir * 2.7;
+          // Illuminated fascia logo lightbox (real logo!)
+          const logoQuad = isNorth
+            ? [[x1 - 14, fy, gz + 66], [x0 + 14, fy, gz + 66], [x0 + 14, fy, gz + 90], [x1 - 14, fy, gz + 90]]
+            : [[x0 + 14, fy, gz + 66], [x1 - 14, fy, gz + 66], [x1 - 14, fy, gz + 90], [x0 + 14, fy, gz + 90]];
+          drawQuadImage(logoQuad, logoImg, 'contain', sm.logoBg, sm.label);
+
+          // Flanking illuminated storefront windows displaying real supermarket photograph
+          const winY = faceY + outDir * 2.4;
+          const leftWin = isNorth
+            ? [[x1 - 10, winY, gz + 8], [cx + 22, winY, gz + 8], [cx + 22, winY, gz + 54], [x1 - 10, winY, gz + 54]]
+            : [[x0 + 10, winY, gz + 8], [cx - 22, winY, gz + 8], [cx - 22, winY, gz + 54], [x0 + 10, winY, gz + 54]];
+          const rightWin = isNorth
+            ? [[cx - 22, winY, gz + 8], [x0 + 10, winY, gz + 8], [x0 + 10, winY, gz + 54], [cx - 22, winY, gz + 54]]
+            : [[cx + 22, winY, gz + 8], [x1 - 10, winY, gz + 8], [x1 - 10, winY, gz + 54], [cx + 22, winY, gz + 54]];
+          drawQuadImage(leftWin, storeImg, 'cover', isEvening ? '#fde68a' : '#dbeafe', null);
+          drawQuadImage(rightWin, storeImg, 'cover', isEvening ? '#fde68a' : '#dbeafe', null);
+
+          // Automatic sliding glass entrance doors in center
+          const doorQuad = isNorth
+            ? [[cx + 20, winY + outDir * 0.2, gz + 2], [cx - 20, winY + outDir * 0.2, gz + 2], [cx - 20, winY + outDir * 0.2, gz + 50], [cx + 20, winY + outDir * 0.2, gz + 50]]
+            : [[cx - 20, winY + outDir * 0.2, gz + 2], [cx + 20, winY + outDir * 0.2, gz + 2], [cx + 20, winY + outDir * 0.2, gz + 50], [cx - 20, winY + outDir * 0.2, gz + 50]];
+          this.drawPoly3D(ctx, cam, doorQuad, isEvening ? 'rgba(254, 240, 138, 0.72)' : 'rgba(186, 230, 253, 0.76)', sm.primary, 2.0);
+          this.drawLine3D(ctx, cam, [cx, winY + outDir * 0.4, gz + 2], [cx, winY + outDir * 0.4, gz + 50], '#334155', 1.6);
+
+          // Exterior shopping-basket & produce display crates flanking the automatic doors
+          drawRectBox(cx - 50, faceY + outDir * 2, cx - 28, faceY + outDir * 10, gz, gz + 12, '#78350f', '#451a03', '#f97316', '#334155');
+          drawRectBox(cx + 28, faceY + outDir * 2, cx + 50, faceY + outDir * 10, gz, gz + 12, sm.primary, sm.dark, sm.accent, '#334155');
+        }
       } else if (style === 'mesquita-lisboa') {
         // Mesquita Central de Lisboa (1985): luminous white marble volume, domed prayer hall, pointed-arch portico & slender minaret
         drawRectBox(x0 + 8, y0 + 14, x1 - 8, y1, gz, gz + 72, '#f8fafc', '#e2e8f0', '#0284c7', highlighted ? '#facc15' : '#64748b');
@@ -3112,9 +3202,10 @@ class _Mixin {
       }
     }
 
-    // Crisp 3D overhead Lisbon enamel building plaque (placed on facing side for both north- and south-facing buildings!)
+    // Crisp 3D overhead Lisbon enamel building plaque (placed on facing side; lifted above roof for supermarkets so real brand logos stay clear!)
+    const isSupermarketSpot = Boolean(spot.skylineStyle && spot.skylineStyle.startsWith('supermarket-'));
     const plaqueY = spot.doorSide === 'north' ? y0 - 2 : y1 + 2;
-    const sp = this.projectWorldPt(cam, cx, plaqueY, gz + (spot.kind === 'landmark' ? 68 : 54));
+    const sp = this.projectWorldPt(cam, cx, plaqueY, gz + (isSupermarketSpot ? 114 : spot.kind === 'landmark' ? 68 : 54));
     if (sp && sp.cz < 760 && sp.y > 54) {
       const sc = clamp(this.focal / sp.cz, 0.5, 1.25);
       ctx.save();

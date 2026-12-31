@@ -42,6 +42,7 @@ import {
   getMonthInfo
 } from '../../data.js';
 import { getDayPhase, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, FERRY_PIER_ZONES, computeFunicularCarPose } from '../../engine.js';
+import { SUPERMARKET_BRANDS, getSupermarketImage, drawImageContain } from '../supermarketMedia.js';
 
 const ALL_STOPS = getAllTransitStops();
 
@@ -215,6 +216,35 @@ class _Mixin {
       ctx.beginPath();
       ctx.ellipse(590, 82, 18, 7, -0.35, 0, Math.PI * 2);
       ctx.fill();
+    } else if (theme.layout === 'supermarket') {
+      const sm = SUPERMARKET_BRANDS[theme.supermarketBrand] || SUPERMARKET_BRANDS['pingo-doce'];
+      const logoImg = getSupermarketImage(sm.key, 'logo');
+      ctx.fillStyle = sm.primary;
+      ctx.fillRect(14, 14, INTERIOR_WIDTH - 28, 36);
+      ctx.fillStyle = sm.accent;
+      ctx.fillRect(14, 50, INTERIOR_WIDTH - 28, 6);
+      ctx.fillStyle = sm.logoBg;
+      ctx.fillRect(INTERIOR_WIDTH * 0.5 - 120, 18, 240, 28);
+      if (logoImg) {
+        drawImageContain(ctx, logoImg, INTERIOR_WIDTH * 0.5 - 114, 20, 228, 24);
+      } else {
+        ctx.fillStyle = sm.logoBg === '#000000' ? '#ffffff' : sm.primary;
+        ctx.font = '800 13px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(sm.label, INTERIOR_WIDTH * 0.5, 37);
+        ctx.textAlign = 'left';
+      }
+      // Colorful stocked grocery shelving rows across north wall
+      const pkgCols = ['#dc2626', '#f59e0b', '#16a34a', '#2563eb', '#eab308', '#f97316'];
+      for (let shelf = 0; shelf < 3; shelf += 1) {
+        const sy = 64 + shelf * 22;
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(24, sy + 14, INTERIOR_WIDTH - 48, 3);
+        for (let bx = 28; bx < INTERIOR_WIDTH - 38; bx += 18) {
+          ctx.fillStyle = pkgCols[((bx / 18) + shelf * 2) % pkgCols.length | 0];
+          ctx.fillRect(bx, sy, 13, 13);
+        }
+      }
     } else if (theme.layout === 'stadium') {
       // Panoramic Stadium Concourse overlooking the Football Pitch & Tiered Stands
       ctx.fillStyle = '#38bdf8';

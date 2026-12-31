@@ -102,5 +102,8 @@ export const LISBOA_LANDMARK_GEO_PINS = [
   { id: 'site-mesquita-central-lisboa', name: 'Mesquita Central de Lisboa', kind: 'landmark', lat: 38.7366, lon: -9.1592, color: '#0284c7' },
   { id: 'site-iscte-iul-entrecampos', name: 'ISCTE-IUL (Entre Campos)', kind: 'landmark', lat: 38.7487, lon: -9.1535, color: '#1d4ed8' },
   { id: 'site-panteao-nacional', name: 'Panteao Nacional', kind: 'landmark', lat: 38.7150, lon: -9.1247, color: '#ca8a04' },
-  { id: 'site-museu-nacional-azulejo', name: 'Museu Nacional do Azulejo', kind: 'landmark', lat: 38.7248, lon: -9.1136, color: '#1d4ed8' }
+  { id: 'site-museu-nacional-azulejo', name: 'Museu Nacional do Azulejo', kind: 'landmark', lat: 38.7248, lon: -9.1136, color: '#1d4ed8' },
+  { id: 'site-pingo-doce-almirante-reis', name: 'Pingo Doce (Av. Almirante Reis)', kind: 'shop', lat: 38.7294, lon: -9.1348, color: '#15803d' },
+  { id: 'site-continente-bom-dia-avenidas', name: 'Continente Bom Dia (Sao Sebastiao)', kind: 'shop', lat: 38.7347, lon: -9.1526, color: '#dc2626' },
+  { id: 'site-minipreco-estrela-santos', name: 'Minipreco (Estrela & Santos)', kind: 'shop', lat: 38.7092, lon: -9.1558, color: '#d92d20' }
 ];
