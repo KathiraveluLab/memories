@@ -13,9 +13,14 @@
 | ![Oriente Ponte Vasco da Gama 3D](./docs/screenshots/oriente_vasco_da_gama_3d.png) | ![Belem Ponte 25 de Abril 3D](./docs/screenshots/belem_25_de_abril_3d.png) |
 
 ### Enterable Landmarks, Suburban Metro Corridors & Expo 98 Waterfront
-| Aeroporto Humberto Delgado Terminal 1 Interior | Avenida de Roma to Areeiro Boulevard | Parque das Nacoes (Pavilhao de Portugal & Oceanario) |
+| Aeroporto Humberto Delgado Terminal 1 Interior | Praca Francisco Sa Carneiro & Metro Areeiro | Parque das Nacoes: Gil, Water Volcanoes & Expo 98 |
 | :---: | :---: | :---: |
-| ![Aeroporto Terminal 1 Interior 3D](./docs/screenshots/aeroporto_terminal1_interior_3d.png) | ![Avenida de Roma to Areeiro 3D](./docs/screenshots/roma_areeiro_boulevard_3d.png) | ![Parque das Nacoes Expo 98 3D](./docs/screenshots/parque_nacoes_expo98_3d.png) |
+| ![Aeroporto Terminal 1 Interior 3D](./docs/screenshots/aeroporto_terminal1_interior_3d.png) | ![Praca Francisco Sa Carneiro and Metro Areeiro 3D](./docs/screenshots/roma_areeiro_boulevard_3d.png) | ![Parque das Nacoes Gil Water Volcanoes Expo 98 3D](./docs/screenshots/parque_nacoes_expo98_3d.png) |
+
+### Aerial Cable Cars (View From Above) & Live Metropolitano de Lisboa
+| Telecabine Lisboa Aerial View (Parque das Nacoes) | Teleferico do Jardim Zoologico Aerial View (Sete Rios) | Metropolitano de Lisboa Platform & ML99/ML20 Train |
+| :---: | :---: | :---: |
+| ![Telecabine Lisboa Aerial 3D](./docs/screenshots/telecabine_lisboa_aerial_3d.png) | ![Teleferico do Jardim Zoologico Aerial 3D](./docs/screenshots/zoo_teleferico_aerial_3d.png) | ![Metropolitano de Lisboa Platform ML99 ML20 3D](./docs/screenshots/metro_lisboa_platform_3d.png) |
 
 ## Features
 

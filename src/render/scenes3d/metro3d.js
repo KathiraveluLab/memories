@@ -1392,29 +1392,107 @@ class _Mixin {
 
     const carW = 144;
     const gapW = 12;
-    const carCenters = [tx - (carW + gapW), tx, tx + (carW + gapW)];
     const hitMeta = { kind: 'metro-board' };
+    const destText = (activeLine?.termini?.[tDir < 0 ? 0 : 1] || 'LISBOA').toUpperCase().slice(0, 14);
 
-    // 1. Dark pleated black accordion gangway bellows between articulated cars
-    for (const gx of [tx - carW * 0.5 - gapW, tx + carW * 0.5]) {
-      drawClampedBox(gx, gx + gapW, yFront + 6, yBack - 6, zBot + 3, zTop - 3, {
-        front: '#111827',
-        back: '#0f172a',
-        side: '#1e293b',
-        top: '#1f2937',
-        stroke: '#09090b',
-        lineWidth: 1.0
-      });
-      for (let px = gx + 3; px < gx + gapW - 1; px += 3.5) {
-        if (px > minX + 1 && px < maxX - 1) {
-          this.drawLine3D(ctx, cam, [px, yFront + 5.6, zBot + 4], [px, yFront + 5.6, zTop - 4], '#374151', 1.1);
+    // Draw articulated cars & pleated gangways strictly back-to-front relative to cam.camX
+    // so nearer car end walls never overwrite the doors/windows of closer cars!
+    const segments = [
+      { kind: 'car', ci: 0, cc: tx - (carW + gapW) },
+      { kind: 'gangway', gx: tx - carW * 0.5 - gapW, cc: tx - carW * 0.5 - gapW * 0.5 },
+      { kind: 'car', ci: 1, cc: tx },
+      { kind: 'gangway', gx: tx + carW * 0.5, cc: tx + carW * 0.5 + gapW * 0.5 },
+      { kind: 'car', ci: 2, cc: tx + (carW + gapW) }
+    ].sort((a, b) => Math.abs(b.cc - cam.camX) - Math.abs(a.cc - cam.camX));
+
+    const drawCabNose = (isRightEnd) => {
+      const endX = isRightEnd ? tx + 228 : tx - 228;
+      if (endX < minX + 1.5 || endX > maxX - 1.5) return;
+      const facingCam = (!isRightEnd && cam.camX < endX) || (isRightEnd && cam.camX > endX);
+      if (!facingCam) return;
+      const isLead = (tDir > 0 && isRightEnd) || (tDir < 0 && !isRightEnd);
+      const nxSign = isRightEnd ? 1 : -1;
+      const noseX = endX + nxSign * 0.4;
+      // Vibrant red sculpted lower apron & dark anthracite wraparound windshield mask
+      this.drawPoly3D(ctx, cam, [[noseX, yFront, zBot], [noseX, yBack, zBot], [noseX, yBack, 18], [noseX, yFront, 18]], '#c81e32', '#7f1d1d', 1.1);
+      this.drawPoly3D(ctx, cam, [[noseX, yFront + 3, 18], [noseX, yBack - 3, 18], [noseX, yBack - 4, zTop - 2], [noseX, yFront + 4, zTop - 2]], '#0f172a', '#334155', 1.1);
+      this.drawPoly3D(ctx, cam, [[noseX, yFront, zTop - 2], [noseX, yBack, zTop - 2], [noseX, yBack, zTop], [noseX, yFront, zTop]], '#cbd5e1');
+
+      // White-bordered red diamond "M" emblem on cab apron
+      const midY = (yFront + yBack) * 0.5;
+      const mPt = this.projectWorldPt(cam, noseX, midY, 10);
+      if (mPt && mPt.cz > 20) {
+        const dr = clamp((4.8 * this.focal) / mPt.cz, 3, 9);
+        ctx.save();
+        ctx.fillStyle = '#c81e32';
+        ctx.beginPath();
+        ctx.moveTo(mPt.x, mPt.y - dr);
+        ctx.lineTo(mPt.x + dr, mPt.y);
+        ctx.lineTo(mPt.x, mPt.y + dr);
+        ctx.lineTo(mPt.x - dr, mPt.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        ctx.restore();
+      }
+      // Twin warm-white LED headlights (leading) or red LED taillights (trailing)
+      for (const ly of [yFront + 12, yBack - 12]) {
+        const lPt = this.projectWorldPt(cam, noseX, ly, 8);
+        if (lPt && lPt.cz > 20) {
+          const lr = clamp((3.8 * this.focal) / lPt.cz, 2, 7.5);
+          if (isLead && (tState === 'arriving' || tState === 'departing')) {
+            ctx.fillStyle = 'rgba(254, 240, 138, 0.34)';
+            ctx.beginPath();
+            ctx.arc(lPt.x, lPt.y, lr * 2.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = isLead ? '#fef08a' : '#ef4444';
+          ctx.beginPath();
+          ctx.arc(lPt.x, lPt.y, lr, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
-    }
+      // Glowing amber LED front headsign above windshield
+      if (isLead) {
+        const hPt = this.projectWorldPt(cam, noseX, midY, zTop - 6.5);
+        if (hPt && hPt.cz > 24 && hPt.cz < 480) {
+          ctx.save();
+          const fs = Math.max(6, Math.round(clamp((6.5 * this.focal) / hPt.cz, 6, 10)));
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(hPt.x - fs * 2.8, hPt.y - fs * 0.7, fs * 5.6, fs * 1.35);
+          ctx.fillStyle = '#f59e0b';
+          ctx.font = `800 ${fs}px "Consolas", monospace`;
+          ctx.textAlign = 'center';
+          ctx.fillText(destText.slice(0, 9), hPt.x, hPt.y + fs * 0.32);
+          ctx.restore();
+        }
+      }
+    };
 
-    // 2. Three articulated brushed stainless-steel carriages (NO pantograph — authentic third-rail Lisbon Metro!)
-    for (let ci = 0; ci < 3; ci += 1) {
-      const cc = carCenters[ci];
+    for (const seg of segments) {
+      if (seg.kind === 'gangway') {
+        const gx = seg.gx;
+        drawClampedBox(gx, gx + gapW, yFront + 6, yBack - 6, zBot + 3, zTop - 3, {
+          front: '#111827',
+          back: '#0f172a',
+          side: '#1e293b',
+          top: '#1f2937',
+          stroke: '#09090b',
+          lineWidth: 1.0
+        });
+        for (let px = gx + 3; px < gx + gapW - 1; px += 3.5) {
+          if (px > minX + 1 && px < maxX - 1) {
+            this.drawLine3D(ctx, cam, [px, yFront + 5.6, zBot + 4], [px, yFront + 5.6, zTop - 4], '#374151', 1.1);
+          }
+        }
+        continue;
+      }
+
+      // Articulated brushed stainless-steel carriage (NO pantograph — authentic third-rail Lisbon Metro!)
+      const ci = seg.ci;
+      const cc = seg.cc;
       const x0 = cc - carW * 0.5;
       const x1 = cc + carW * 0.5;
       if (x1 <= minX + 0.5 || x0 >= maxX - 0.5) continue;
@@ -1486,72 +1564,9 @@ class _Mixin {
         drawFrontQuad(r0, r1, 0, 41, '#c81e32', '#7f1d1d', 1.0, -0.5);
         drawFrontQuad(r0 + 2.5, r1 - 3, 20, 38, '#0f172a', '#450a0a', 0.7, -0.58);
       }
-    }
 
-    // 3. Sculpted Aerodynamic Cab Noses (leading nose faces tunnel ahead, trailing nose shows red taillights)
-    const destText = (activeLine?.termini?.[tDir < 0 ? 0 : 1] || 'LISBOA').toUpperCase().slice(0, 14);
-    for (const isRightEnd of [false, true]) {
-      const endX = isRightEnd ? tx + 228 : tx - 228;
-      if (endX < minX + 1.5 || endX > maxX - 1.5) continue;
-      const isLead = (tDir > 0 && isRightEnd) || (tDir < 0 && !isRightEnd);
-      const nxSign = isRightEnd ? 1 : -1;
-      const noseX = endX + nxSign * 0.4;
-      // Vibrant red sculpted lower apron & dark anthracite wraparound windshield mask
-      this.drawPoly3D(ctx, cam, [[noseX, yFront, zBot], [noseX, yBack, zBot], [noseX, yBack, 18], [noseX, yFront, 18]], '#c81e32', '#7f1d1d', 1.1);
-      this.drawPoly3D(ctx, cam, [[noseX, yFront + 3, 18], [noseX, yBack - 3, 18], [noseX, yBack - 4, zTop - 2], [noseX, yFront + 4, zTop - 2]], '#0f172a', '#334155', 1.1);
-      this.drawPoly3D(ctx, cam, [[noseX, yFront, zTop - 2], [noseX, yBack, zTop - 2], [noseX, yBack, zTop], [noseX, yFront, zTop]], '#cbd5e1');
-
-      // White-bordered red diamond "M" emblem on cab apron
-      const midY = (yFront + yBack) * 0.5;
-      const mPt = this.projectWorldPt(cam, noseX, midY, 10);
-      if (mPt && mPt.cz > 20) {
-        const dr = clamp((4.8 * this.focal) / mPt.cz, 3, 9);
-        ctx.save();
-        ctx.fillStyle = '#c81e32';
-        ctx.beginPath();
-        ctx.moveTo(mPt.x, mPt.y - dr);
-        ctx.lineTo(mPt.x + dr, mPt.y);
-        ctx.lineTo(mPt.x, mPt.y + dr);
-        ctx.lineTo(mPt.x - dr, mPt.y);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
-        ctx.restore();
-      }
-      // Twin warm-white LED headlights (leading) or red LED taillights (trailing)
-      for (const ly of [yFront + 12, yBack - 12]) {
-        const lPt = this.projectWorldPt(cam, noseX, ly, 8);
-        if (lPt && lPt.cz > 20) {
-          const lr = clamp((3.8 * this.focal) / lPt.cz, 2, 7.5);
-          if (isLead && (tState === 'arriving' || tState === 'departing')) {
-            ctx.fillStyle = 'rgba(254, 240, 138, 0.34)';
-            ctx.beginPath();
-            ctx.arc(lPt.x, lPt.y, lr * 2.4, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.fillStyle = isLead ? '#fef08a' : '#ef4444';
-          ctx.beginPath();
-          ctx.arc(lPt.x, lPt.y, lr, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      // Glowing amber LED front headsign above windshield
-      if (isLead) {
-        const hPt = this.projectWorldPt(cam, noseX, midY, zTop - 6.5);
-        if (hPt && hPt.cz > 24 && hPt.cz < 480) {
-          ctx.save();
-          const fs = Math.max(6, Math.round(clamp((6.5 * this.focal) / hPt.cz, 6, 10)));
-          ctx.fillStyle = '#090d16';
-          ctx.fillRect(hPt.x - fs * 2.8, hPt.y - fs * 0.7, fs * 5.6, fs * 1.35);
-          ctx.fillStyle = '#f59e0b';
-          ctx.font = `800 ${fs}px "Consolas", monospace`;
-          ctx.textAlign = 'center';
-          ctx.fillText(destText.slice(0, 9), hPt.x, hPt.y + fs * 0.32);
-          ctx.restore();
-        }
-      }
+      if (ci === 0) drawCabNose(false);
+      if (ci === 2) drawCabNose(true);
     }
     void animTime;
   }
