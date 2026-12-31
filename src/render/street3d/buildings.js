@@ -2099,6 +2099,22 @@ class _Mixin {
         // Soaring floating blue-glass marine pavilion rising behind the mosaic wall
         drawRectBox(x0 + 16, y0 + 18, x1 - 16, y1 - 10, gz + 20, gz + 98, '#e0f2fe', '#bae6fd', '#0284c7', highlighted ? '#facc15' : '#0369a1');
         drawRectBox(x0 + 6, y0 + 12, x1 - 6, y1 - 4, gz + 98, gz + 114, '#f8fafc', '#cbd5e1', '#e2e8f0', '#0284c7');
+        // Taut white roof tension masts & diagonal stay cables anchoring the cantilevered roof eave (IMG00169.jpg)
+        for (const [mx, my] of [
+          [x0 + 18, y0 + 18], [cx, y0 + 18], [x1 - 18, y0 + 18],
+          [x0 + 18, y1 - 10], [cx, y1 - 10], [x1 - 18, y1 - 10]
+        ]) {
+          this.drawLine3D(ctx, cam, [mx, my, gz + 114], [mx, my, gz + 142], '#f8fafc', 2.0);
+          const eaveX = mx < cx ? x0 + 6 : mx > cx ? x1 - 6 : mx;
+          const eaveY = my < cy ? y0 + 12 : y1 - 4;
+          this.drawLine3D(ctx, cam, [mx, my, gz + 139], [eaveX, eaveY, gz + 112], 'rgba(241, 245, 249, 0.85)', 1.0);
+        }
+        // Slatted horizontal steel-and-glass pedestrian skybridge extending westward over the dock water (IMG00169.jpg)
+        drawRectBox(x0 - 46, y0 + 42, x0 + 16, y0 + 64, gz + 38, gz + 62, '#64748b', '#475569', '#94a3b8', '#334155');
+        for (let lz = gz + 42; lz <= gz + 58; lz += 4) {
+          this.drawLine3D(ctx, cam, [x0 - 46, y0 + 64.4, lz], [x0 + 16, y0 + 64.4, lz], '#cbd5e1', 1.1);
+          this.drawLine3D(ctx, cam, [x0 - 46, y0 + 41.6, lz], [x0 + 16, y0 + 41.6, lz], '#94a3b8', 1.0);
+        }
         // Iconic cantilevered shimmering cobalt-blue & brushed-silver vertical wave-striped mosaic wall hovering over the basin
         if (cam.camY > y1 - 6) {
           const wallY = y1 + 4;
@@ -2164,11 +2180,113 @@ class _Mixin {
           this.drawLine3D(ctx, cam, [cx + ox, y0 + 14, gz + 90], [cx + ox, y1 - 6, gz + 118], '#f8fafc', 2.4);
         }
       } else if (style === 'pavilhao-portugal') {
-        // Alvaro Siza Vieira 1998 Pavilhao de Portugal sweeping white catenary concrete canopy
-        drawRectBox(x0 + 4, y0 + 10, x0 + 48, y1, gz, gz + 96, '#f8fafc', '#e2e8f0', '#cbd5e1', highlighted ? '#facc15' : '#475569');
-        drawRectBox(x1 - 48, y0 + 10, x1 - 4, y1, gz, gz + 96, '#f8fafc', '#e2e8f0', '#cbd5e1', highlighted ? '#facc15' : '#475569');
-        // Signature suspended catenary concrete slab spanning between the two red-accented porticoes
-        this.drawPoly3D(ctx, cam, [[x0 + 44, y0 + 14, gz + 92], [x1 - 44, y0 + 14, gz + 92], [x1 - 44, y1 - 6, gz + 78], [x0 + 44, y1 - 6, gz + 78]], '#f8fafc', '#dc2626', 2.2);
+        // Alvaro Siza Vieira 1998 Pavilhao de Portugal: pale travertine portico towers, smooth 6-segment catenary concrete canopy & tall colonnade (IMG00150, IMG00176)
+        drawRectBox(x0 + 4, y0 + 10, x0 + 46, y1, gz, gz + 96, '#e8e2d5', '#d5cebf', '#cbd5e1', highlighted ? '#facc15' : '#64748b');
+        drawRectBox(x1 - 46, y0 + 10, x1 - 4, y1, gz, gz + 96, '#e8e2d5', '#d5cebf', '#cbd5e1', highlighted ? '#facc15' : '#64748b');
+        // Steel tension-tendon anchor caps at both inner portico rims
+        for (const ay of [y0 + 22, cy, y1 - 10]) {
+          this.drawLine3D(ctx, cam, [x0 + 44, ay, gz + 92], [x0 + 49, ay, gz + 91], '#475569', 2.0);
+          this.drawLine3D(ctx, cam, [x1 - 44, ay, gz + 92], [x1 - 49, ay, gz + 91], '#475569', 2.0);
+        }
+        // Smooth 6-segment suspended catenary concrete canopy dropping from gz+92 at rims to gz+68 at midspan
+        const segs = 6;
+        const spanX0 = x0 + 44;
+        const spanX1 = x1 - 44;
+        const slabThick = 3.5;
+        for (let i = 0; i < segs; i += 1) {
+          const u0 = i / segs;
+          const u1 = (i + 1) / segs;
+          const sx0 = spanX0 + (spanX1 - spanX0) * u0;
+          const sx1 = spanX0 + (spanX1 - spanX0) * u1;
+          const z0Top = gz + 92 - 24 * 4 * u0 * (1 - u0);
+          const z1Top = gz + 92 - 24 * 4 * u1 * (1 - u1);
+          // Underside shadow facet
+          this.drawPoly3D(ctx, cam, [[sx0, y0 + 14, z0Top - slabThick], [sx1, y0 + 14, z1Top - slabThick], [sx1, y1 - 6, z1Top - slabThick], [sx0, y1 - 6, z0Top - slabThick]], shadeColor('#b8b1a4', 0.95, isEvening), '#8c8578', 0.7);
+          // Front catenary rim face
+          this.drawPoly3D(ctx, cam, [[sx0, y1 - 6, z0Top - slabThick], [sx1, y1 - 6, z1Top - slabThick], [sx1, y1 - 6, z1Top], [sx0, y1 - 6, z0Top]], shadeColor('#dcd6c9', 0.96, isEvening), '#64748b', 0.9);
+          // Top pale concrete deck
+          this.drawPoly3D(ctx, cam, [[sx0, y0 + 14, z0Top], [sx1, y0 + 14, z1Top], [sx1, y1 - 6, z1Top], [sx0, y1 - 6, z0Top]], shadeColor('#f1ede4', 1.0, isEvening), '#94a3b8', 0.8);
+        }
+        // Waterfront tall slender concrete colonnade pillars (7 shafts) & upper balcony rail (IMG00176.jpg)
+        if (cam.camY > y1 - 16) {
+          for (let pi = 0; pi < 7; pi += 1) {
+            const px = spanX0 + 10 + ((spanX1 - spanX0 - 20) * pi) / 6;
+            this.drawLine3D(ctx, cam, [px, y1 - 4, gz], [px, y1 - 4, gz + 74], isEvening ? '#cbd5e1' : '#f1ede4', 3.8);
+          }
+          this.drawLine3D(ctx, cam, [spanX0 + 6, y1 - 4, gz + 50], [spanX1 - 6, y1 - 4, gz + 50], '#94a3b8', 1.4);
+          this.drawLine3D(ctx, cam, [spanX0 + 6, y1 - 4, gz + 56], [spanX1 - 6, y1 - 4, gz + 56], '#cbd5e1', 1.1);
+        }
+      } else if (style === 'pavilhao-conhecimento') {
+        // Pavilhao do Conhecimento / Ciencia Viva (IMG00165, IMG00166): travertine facade, origami paper boats & lunar/earth globes!
+        drawRectBox(x0 + 4, y0 + 12, x1 - 4, y1 - 12, gz, gz + 86, '#ece8df', '#d8d2c6', '#e2dcd0', highlighted ? '#facc15' : '#64748b');
+        // Cantilevered white entrance soffit overhang on left flank
+        drawRectBox(x0 - 4, y0 + 16, x0 + 68, y1 - 6, gz + 46, gz + 56, '#f8fafc', '#e2e8f0', '#f1f5f9', '#64748b');
+        // Shallow reflecting fountain plaza across front apron
+        drawRectBox(x0, y1 - 10, x1, y1 + 26, gz, gz + 1.5, '#cbd5e1', '#94a3b8', '#e2e8f0', '#64748b');
+        this.drawPoly3D(ctx, cam, [[x0 + 4, y1 - 6, gz + 1.7], [x1 - 4, y1 - 6, gz + 1.7], [x1 - 4, y1 + 22, gz + 1.7], [x0 + 4, y1 + 22, gz + 1.7]], isEvening ? '#1e3a5f' : 'rgba(186, 230, 253, 0.72)', '#94a3b8', 0.9);
+        if (cam.camY > y1 - 14) {
+          // Recessed dark horizontal library window under upper wall
+          this.drawPoly3D(ctx, cam, [[x0 + 28, y1 - 11.4, gz + 50], [x0 + 68, y1 - 11.4, gz + 50], [x0 + 68, y1 - 11.4, gz + 68], [x0 + 28, y1 - 11.4, gz + 68]], isEvening ? '#fde68a' : '#1e293b', '#64748b', 1.1);
+          // Wall typography: lowercase crimson "ciencia viva" & dark charcoal "pavilhao do conhecimento"
+          const cvPt = this.projectWorldPt(cam, x1 - 56, y1 - 11.0, gz + 38);
+          if (cvPt && cvPt.cz > 24 && cvPt.cz < 720) {
+            const ts = clamp(this.focal / cvPt.cz, 0.35, 1.25);
+            ctx.save();
+            ctx.font = `700 ${Math.max(7, Math.round(11 * ts))}px "Segoe UI", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#b91c1c';
+            ctx.fillText('ciencia viva', cvPt.x, cvPt.y);
+            ctx.font = `600 ${Math.max(6, Math.round(7.5 * ts))}px "Segoe UI", sans-serif`;
+            ctx.fillStyle = '#1f2937';
+            ctx.fillText('pavilhao do conhecimento', cvPt.x - 16 * ts, cvPt.y + 11 * ts);
+            ctx.restore();
+          }
+        }
+        // Large geometric white folded-steel origami paper boat sculpture (IMG00166.jpg)
+        const bx = x0 + 54;
+        const by = y1 + 10;
+        this.drawPoly3D(ctx, cam, [[bx - 26, by, gz + 13], [bx + 26, by, gz + 13], [bx + 18, by, gz + 1.8], [bx - 18, by, gz + 1.8]], '#f8fafc', '#94a3b8', 1.0);
+        this.drawPoly3D(ctx, cam, [[bx - 26, by, gz + 13], [bx, by + 2, gz + 1.8], [bx + 26, by, gz + 13]], '#e2e8f0', '#94a3b8', 0.9);
+        this.drawPoly3D(ctx, cam, [[bx - 11, by - 1, gz + 13], [bx + 11, by - 1, gz + 13], [bx, by - 1, gz + 30]], '#ffffff', '#cbd5e1', 1.0);
+        // 3 smaller white origami boats aligned along front plaza edge (IMG00165.jpg)
+        for (const sbx of [x0 + 102, x0 + 122, x0 + 142]) {
+          this.drawPoly3D(ctx, cam, [[sbx - 7, y1 + 16, gz + 6.5], [sbx + 7, y1 + 16, gz + 6.5], [sbx + 5, y1 + 16, gz + 1.8], [sbx - 5, y1 + 16, gz + 1.8]], '#f8fafc', '#94a3b8', 0.8);
+          this.drawPoly3D(ctx, cam, [[sbx - 3.5, y1 + 15.8, gz + 6.5], [sbx + 3.5, y1 + 15.8, gz + 6.5], [sbx, y1 + 15.8, gz + 11.5]], '#e2e8f0', '#94a3b8', 0.7);
+        }
+        // Cratered half-lit Moon sphere & cobalt Earth globe companion
+        const moonPt = this.projectWorldPt(cam, x1 - 44, y1 + 12, gz + 12);
+        if (moonPt && moonPt.cz > 20 && moonPt.cz < 760) {
+          const mr = clamp((10.5 * this.focal) / moonPt.cz, 4, 24);
+          ctx.save();
+          ctx.fillStyle = '#e2e8f0';
+          ctx.beginPath();
+          ctx.arc(moonPt.x, moonPt.y, mr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.arc(moonPt.x, moonPt.y, mr, -Math.PI * 0.45, Math.PI * 0.55);
+          ctx.fill();
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath();
+          ctx.arc(moonPt.x - mr * 0.38, moonPt.y - mr * 0.22, mr * 0.22, 0, Math.PI * 2);
+          ctx.arc(moonPt.x - mr * 0.26, moonPt.y + mr * 0.26, mr * 0.16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        const earthPt = this.projectWorldPt(cam, x1 - 18, y1 + 10, gz + 10);
+        if (earthPt && earthPt.cz > 20 && earthPt.cz < 760) {
+          const er = clamp((8.5 * this.focal) / earthPt.cz, 3.5, 20);
+          ctx.save();
+          ctx.fillStyle = '#0284c7';
+          ctx.beginPath();
+          ctx.arc(earthPt.x, earthPt.y, er, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#7dd3fc';
+          ctx.beginPath();
+          ctx.arc(earthPt.x - er * 0.28, earthPt.y - er * 0.2, er * 0.36, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       } else if (style === 'twin-towers-expo') {
         // Torres Sao Gabriel & Sao Rafael twin Expo 98 nautical glass towers
         drawRectBox(x0 + 10, y0 + 14, cx - 12, y1 - 8, gz, gz + 162, '#e0f2fe', '#93c5fd', '#0284c7', highlighted ? '#facc15' : '#1e3a8a');
@@ -2276,6 +2394,45 @@ class _Mixin {
           ctx.beginPath();
           ctx.arc(lPt.x, lPt.y, lr, 0, Math.PI * 2);
           ctx.fill();
+        }
+      }
+    } else if (spot.skylineStyle === 'oriente-waterfront-grill') {
+      // Crisp white low-slung modernist waterfront grill pavilion (Restaurante Doca das Nacoes / IMG00182.jpg)
+      drawRectBox(x0, y0, x1, y1, gz, gz + 68, '#f8fafc', '#e2e8f0', '#cbd5e1', highlighted ? '#facc15' : '#64748b');
+      // White roof terrace guardrail
+      for (const rz of [gz + 74, gz + 80]) {
+        this.drawLine3D(ctx, cam, [x0 + 4, y1 - 2, rz], [x1 - 4, y1 - 2, rz], '#f8fafc', 1.6);
+        this.drawLine3D(ctx, cam, [x0 + 4, y0 + 2, rz], [x1 - 4, y0 + 2, rz], '#e2e8f0', 1.2);
+      }
+      for (let gx = x0 + 6; gx <= x1 - 4; gx += 32) {
+        this.drawLine3D(ctx, cam, [gx, y1 - 2, gz + 68], [gx, y1 - 2, gz + 80], '#cbd5e1', 1.3);
+      }
+      if (cam.camY > y1 - 2) {
+        // Wide dark-tinted glass dining hall window with warm burgundy/amber interior glow
+        this.drawPoly3D(ctx, cam, [[x0 + 14, y1 + 0.5, gz + 6], [x1 - 14, y1 + 0.5, gz + 6], [x1 - 14, y1 + 0.5, gz + 44], [x0 + 14, y1 + 0.5, gz + 44]], isEvening ? '#d97706' : '#3a2224', '#334155', 1.4);
+        this.drawPoly3D(ctx, cam, [[x0 + 22, y1 + 0.65, gz + 12], [x1 - 22, y1 + 0.65, gz + 12], [x1 - 22, y1 + 0.65, gz + 38], [x0 + 22, y1 + 0.65, gz + 38]], isEvening ? 'rgba(254, 240, 138, 0.55)' : 'rgba(217, 119, 6, 0.28)');
+        for (let wx = x0 + 48; wx < x1 - 20; wx += 36) {
+          this.drawLine3D(ctx, cam, [wx, y1 + 0.7, gz + 6], [wx, y1 + 0.7, gz + 44], '#1e293b', 1.3);
+        }
+        // Cantilevered slim grey awning
+        this.drawPoly3D(ctx, cam, [[x0 + 10, y1 + 0.5, gz + 46], [x1 - 10, y1 + 0.5, gz + 46], [x1 - 10, y1 + 14, gz + 43], [x0 + 10, y1 + 14, gz + 43]], '#94a3b8', '#475569', 1.2);
+      }
+      // Signature crimson dockside kiosk box with blue wave logo & ALUGUER sign on left flank (IMG00182.jpg)
+      drawRectBox(x0 - 24, y1 - 22, x0 - 2, y1, gz, gz + 36, '#dc2626', '#b91c1c', '#991b1b', '#7f1d1d');
+      if (cam.camY > y1 - 2) {
+        const kPt = this.projectWorldPt(cam, x0 - 13, y1 + 0.8, gz + 20);
+        if (kPt && kPt.cz > 20 && kPt.cz < 620) {
+          const ks = clamp(this.focal / kPt.cz, 0.35, 1.3);
+          ctx.save();
+          ctx.fillStyle = '#0284c7';
+          ctx.beginPath();
+          ctx.arc(kPt.x, kPt.y - 3 * ks, 4.5 * ks, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.font = `800 ${Math.max(5, Math.round(6.5 * ks))}px "Segoe UI", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fef2f2';
+          ctx.fillText('ALUGUER', kPt.x, kPt.y + 8 * ks);
+          ctx.restore();
         }
       }
     } else {

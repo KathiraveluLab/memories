@@ -1154,7 +1154,7 @@ export const LISBOA_CORRIDOR_LANDMARKS = [
     w: 220,
     h: 140,
     accentColor: '#0284c7',
-    skylineStyle: 'oriente-calatrava',
+    skylineStyle: 'pavilhao-conhecimento',
     note: 'Expo 98 modernist interactive science museum opening onto the Parque das Nacoes promenade.'
   },
   {
@@ -1338,6 +1338,7 @@ const EXPERIENCE_BY_ID = {
   'site-baia-golfinhos-zoo': 'zoo',
   'site-oceanario-de-lisboa': 'aquarium',
   'oriente-oceanario-loja': 'aquarium',
+  'oriente-marina-restaurante': 'oriente_grill',
   'site-cc-vasco-da-gama': 'mall',
   'site-centro-colombo-benfica': 'mall',
   'site-atrium-saldanha': 'mall',
@@ -1383,6 +1384,29 @@ const EXPERIENCE_BY_ID = {
 };
 
 export const INTERIOR_EXPERIENCE_PROFILES = {
+  oriente_grill: {
+    theme: {
+      floorPrimary: '#3e271c',
+      floorSecondary: '#331f16',
+      wall: '#7b2a2f',
+      trim: '#9a6b3e',
+      counter: '#4e2f1a',
+      ceiling: '#1f1a18',
+      backdrop: '#14100f',
+      layout: 'restaurant',
+      dark: true,
+      noBeams: true,
+      orienteGrill: true
+    },
+    host: 'Chef Pedro',
+    role: 'Grill Chef',
+    displayLabel: 'Arched Oak Wine Cellar Gallery',
+    displayNote: 'Arched warm-oak alcoves lined with Portuguese red and Douro wine bottles glow above burgundy timber walls, framed sailing prints, brass sconces, and dark-wood tables set for sizzling frigideira steaks.',
+    tagline: 'Arched Wine Alcoves  |  Burgundy Timber  |  Frigideira Steaks  |  Tagus Dock',
+    memoryTitle: (n) => `Dinner at ${n}`,
+    memoryCaption: (n) => `Dined beneath arched oak wine alcoves and warm brass sconces at ${n}, savoring sizzling frigideira steaks beside the Parque das Nacoes dock.`,
+    items: null
+  },
   zoo: {
     theme: { floorPrimary: '#b5c49b', floorSecondary: '#9eb084', wall: '#eef6e6', trim: '#15803d', counter: '#78350f', ceiling: '#d9f99d', backdrop: '#86efac', skylight: true, noBeams: true },
     host: 'Tratador Goncalo',
@@ -1680,7 +1704,7 @@ function buildEnterableLandmarkVenue(spot) {
   const experience = classifyLandmarkExperience(spot, layout);
   const profile = experience ? INTERIOR_EXPERIENCE_PROFILES[experience] : null;
   const finalTheme = profile
-    ? { ...profile.theme, trim: experience === 'museum' ? (spot.accentColor || profile.theme.trim) : profile.theme.trim, layout: experience }
+    ? { ...profile.theme, trim: experience === 'museum' ? (spot.accentColor || profile.theme.trim) : profile.theme.trim, layout: profile.theme.layout || experience }
     : interiorTheme;
   const finalItems =
     spot.items && spot.items.length > 0

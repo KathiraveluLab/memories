@@ -760,10 +760,21 @@ export const LISBOA_CITY_DISTRICTS = [
         name: 'Restaurante Doca das Nacoes',
         badge: '[WATERFRONT DINING]',
         host: 'Chef Pedro',
+        skylineStyle: 'oriente-waterfront-grill',
         x: 155,
         y: 192,
-        note: 'Sleek riverfront terrace facing the Oceanario dock and Ponte Vasco da Gama, serving grilled sea bass on porcelain plates and sparkling sangria in stemmed glasses.',
+        note: 'Sleek riverfront terrace facing the Oceanario dock and Ponte Vasco da Gama, serving sizzling frigideira steaks, grilled sea bass, and sparkling espumante in stemmed glasses.',
         items: [
+          {
+            id: 'item-oriente-bife-frigideira',
+            name: 'Bife na Frigideira com Batatas Fritas',
+            kind: 'food',
+            servingType: 'plate',
+            costEur: 15.5,
+            fullnessDelta: 65,
+            energyDelta: 35,
+            description: 'Sizzling char-grilled steak fillets served in a twin-handled copper skillet with lemon, tomato, green olives, and a brass skillet of crisp fries.'
+          },
           {
             id: 'item-oriente-robalo-plate',
             name: 'Robalo Grelhado do Tejo com Legumes',
@@ -986,7 +997,7 @@ for (const district of LISBOA_CITY_DISTRICTS) {
       spot.districtId = district.id;
       spot.districtName = district.shortName;
       spot.accentColor = district.accentColor;
-      spot.skylineStyle = district.skylineStyle;
+      spot.skylineStyle = spot.skylineStyle || district.skylineStyle;
       CITY_DISTRICT_SPOTS.push(spot);
     }
   }

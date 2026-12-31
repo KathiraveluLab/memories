@@ -1549,31 +1549,65 @@ class _Mixin {
 
     if (struct.type === 'water-volcano') {
       const r = struct.radius || 13;
-      // Circular shallow splash basin around the volcano cone
-      const ringPts = [];
-      for (let i = 0; i < 8; i += 1) {
-        const a = (i / 8) * Math.PI * 2;
-        ringPts.push([struct.x + Math.cos(a) * (r + 5), struct.y + Math.sin(a) * (r + 5), gz + 0.4]);
-      }
-      this.drawPoly3D(ctx, cam, ringPts, isEvening ? '#0e3a5c' : '#38bdf8', '#e0f2fe', 1.1);
+      const pr = r + 8;
+      // Gleaming wet black-slate square plinth (IMG00153, IMG00160)
+      this.drawPoly3D(
+        ctx, cam,
+        [[struct.x - pr, struct.y - pr, gz + 0.3], [struct.x + pr, struct.y - pr, gz + 0.3], [struct.x + pr, struct.y + pr, gz + 0.3], [struct.x - pr, struct.y + pr, gz + 0.3]],
+        isEvening ? '#12161c' : '#1b1f26',
+        '#475569',
+        1.1
+      );
+      this.drawPoly3D(
+        ctx, cam,
+        [[struct.x - pr + 3, struct.y - pr + 3, gz + 0.35], [struct.x + pr - 3, struct.y - pr + 3, gz + 0.35], [struct.x + pr - 3, struct.y - 2, gz + 0.35], [struct.x - pr + 3, struct.y - 2, gz + 0.35]],
+        isEvening ? 'rgba(148, 163, 184, 0.12)' : 'rgba(226, 232, 240, 0.16)'
+      );
 
-      // Tapered glazed-ceramic volcano cone (4-sided pyramid frustum)
-      const coneH = 26;
-      const topR = 3.2;
-      const colMain = shadeColor(struct.color || '#ea580c', 1, isEvening);
-      const colSide = shadeColor(struct.color || '#ea580c', 0.82, isEvening);
-      const b0 = [struct.x - r, struct.y - r, gz + 0.5];
-      const b1 = [struct.x + r, struct.y - r, gz + 0.5];
-      const b2 = [struct.x + r, struct.y + r, gz + 0.5];
-      const b3 = [struct.x - r, struct.y + r, gz + 0.5];
-      const t0 = [struct.x - topR, struct.y - topR, gz + coneH];
-      const t1 = [struct.x + topR, struct.y - topR, gz + coneH];
-      const t2 = [struct.x + topR, struct.y + topR, gz + coneH];
-      const t3 = [struct.x - topR, struct.y + topR, gz + coneH];
-      this.drawPoly3D(ctx, cam, [b0, b1, t1, t0], colMain, '#f8fafc', 0.8);
-      this.drawPoly3D(ctx, cam, [b1, b2, t2, t1], colSide, '#f8fafc', 0.8);
-      this.drawPoly3D(ctx, cam, [b2, b3, t3, t2], colMain, '#f8fafc', 0.8);
-      this.drawPoly3D(ctx, cam, [b3, b0, t0, t3], colSide, '#f8fafc', 0.8);
+      // 8-sided circular truncated cone built from 5 stacked glazed-ceramic tile rings
+      const coneH = 29;
+      const topR = 3.6;
+      const ringPalette = struct.scheme === 'terracotta-gold'
+        ? ['#993524', '#b44326', '#d97706', '#8a3122', '#6b271e']
+        : ['#8f2532', '#7b2848', '#52357a', '#324a9e', '#2b55b8'];
+      const sides = 8;
+      for (let ri = 0; ri < 5; ri += 1) {
+        const f0 = ri / 5;
+        const f1 = (ri + 1) / 5;
+        const r0 = r + (topR - r) * f0;
+        const r1 = r + (topR - r) * f1;
+        const z0 = gz + 0.4 + coneH * f0;
+        const z1 = gz + 0.4 + coneH * f1;
+        const baseCol = ringPalette[ri];
+        for (let si = 0; si < sides; si += 1) {
+          const a0 = (si / sides) * Math.PI * 2;
+          const a1 = ((si + 1) / sides) * Math.PI * 2;
+          const faceShade = 0.8 + 0.25 * Math.cos(a0 - 0.6);
+          this.drawPoly3D(
+            ctx, cam,
+            [
+              [struct.x + Math.cos(a0) * r0, struct.y + Math.sin(a0) * r0, z0],
+              [struct.x + Math.cos(a1) * r0, struct.y + Math.sin(a1) * r0, z0],
+              [struct.x + Math.cos(a1) * r1, struct.y + Math.sin(a1) * r1, z1],
+              [struct.x + Math.cos(a0) * r1, struct.y + Math.sin(a0) * r1, z1]
+            ],
+            shadeColor(baseCol, faceShade, isEvening),
+            'rgba(255, 255, 255, 0.2)',
+            0.5
+          );
+        }
+      }
+      // Fine glistening translucent water curtain threads cascading down the tile cone
+      for (let wi = 0; wi < 8; wi += 1) {
+        const ang = (wi / 8) * Math.PI * 2 + Math.sin(animTime * 2.2 + wi) * 0.04;
+        this.drawLine3D(
+          ctx, cam,
+          [struct.x + Math.cos(ang) * (topR + 0.2), struct.y + Math.sin(ang) * (topR + 0.2), gz + coneH],
+          [struct.x + Math.cos(ang) * (r + 1.8), struct.y + Math.sin(ang) * (r + 1.8), gz + 0.45],
+          isEvening ? 'rgba(186, 230, 253, 0.42)' : 'rgba(240, 249, 255, 0.56)',
+          0.9
+        );
+      }
 
       // Animated intermittent Expo '98 water jet eruption rising from the crater!
       const cycle = Math.sin(animTime * 1.45 + (struct.phase || 0));
@@ -1601,6 +1635,148 @@ class _Mixin {
           ctx.fill();
         }
         ctx.restore();
+      }
+      return;
+    }
+
+    if (struct.type === 'homem-sol') {
+      // Homem-Sol monumental dark rusted Corten-steel sculpture by Jorge Vieira (IMG00148.jpg)
+      const cx = struct.x;
+      const cy = struct.y;
+      const steel = isEvening ? '#1a0e0a' : '#2b1711';
+      const rim = isEvening ? '#3f2218' : '#5c3022';
+      // 4 splayed arch legs rising to central hub at gz + 24
+      for (const [lx, ly] of [[-18, -10], [18, -10], [-14, 12], [14, 12]]) {
+        this.drawLine3D(ctx, cam, [cx + lx, cy + ly, gz], [cx + lx * 0.35, cy + ly * 0.35, gz + 24], steel, 6.2);
+      }
+      // Central slim tapering torso rising to gz + 92
+      this.drawPoly3D(ctx, cam, [[cx - 4.5, cy, gz + 22], [cx + 4.5, cy, gz + 22], [cx + 2.2, cy, gz + 92], [cx - 2.2, cy, gz + 92]], steel, rim, 1.0);
+      // Asymmetric angular branching arms with pointed fork tips
+      const branches = [
+        [44, -28, 56, -42, 74],
+        [44, 26, 54, 40, 72],
+        [62, -20, 72, -30, 86],
+        [62, 22, 74, 34, 88],
+        [74, -14, 82, -20, 96]
+      ];
+      for (const [z0, xMid, zMid, xTip, zTip] of branches) {
+        this.drawLine3D(ctx, cam, [cx, cy, gz + z0], [cx + xMid, cy, gz + zMid], steel, 3.0);
+        this.drawLine3D(ctx, cam, [cx + xMid, cy, gz + zMid], [cx + xTip, cy, gz + zTip], rim, 2.0);
+      }
+      // 8-ray starburst sun crown at gz + 98
+      const crownP = this.projectWorldPt(cam, cx, cy, gz + 98);
+      if (crownP && crownP.cz > 18 && crownP.cz < 960) {
+        const sc = clamp(this.focal / crownP.cz, 0.3, 1.35);
+        ctx.save();
+        ctx.strokeStyle = steel;
+        ctx.lineWidth = Math.max(1.4, 2.4 * sc);
+        for (let ri = 0; ri < 8; ri += 1) {
+          const ang = (ri / 8) * Math.PI * 2;
+          const len = (ri % 2 === 0 ? 18 : 13) * sc;
+          ctx.beginPath();
+          ctx.moveTo(crownP.x, crownP.y);
+          ctx.lineTo(crownP.x + Math.cos(ang) * len, crownP.y + Math.sin(ang) * len);
+          ctx.stroke();
+        }
+        ctx.fillStyle = rim;
+        ctx.beginPath();
+        ctx.arc(crownP.x, crownP.y, 4.5 * sc, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      return;
+    }
+
+    if (struct.type === 'gil-mascot') {
+      // Iconic Gil (Expo 98 mascot) waving on a steel footplate bridge (IMG00163.jpg)
+      const cx = struct.x;
+      const cy = struct.y;
+      this.drawPoly3D(ctx, cam, [[cx - 14, cy - 8, gz + 0.55], [cx + 14, cy - 8, gz + 0.55], [cx + 14, cy + 8, gz + 0.55], [cx - 14, cy + 8, gz + 0.55]], '#64748b', '#cbd5e1', 0.9);
+      const bp = this.projectWorldPt(cam, cx, cy, gz + 1);
+      if (bp && bp.cz > 18 && bp.cz < 760) {
+        const sc = clamp(this.focal / bp.cz, 0.3, 1.45);
+        ctx.save();
+        // Red & white sneakers
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.ellipse(bp.x - 5 * sc, bp.y - 2 * sc, 5.5 * sc, 2.8 * sc, 0, 0, Math.PI * 2);
+        ctx.ellipse(bp.x + 5 * sc, bp.y - 2 * sc, 5.5 * sc, 2.8 * sc, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(bp.x - 9 * sc, bp.y - 1 * sc, 8 * sc, 1.8 * sc);
+        ctx.fillRect(bp.x + 1 * sc, bp.y - 1 * sc, 8 * sc, 1.8 * sc);
+        // Aqua-mint legs
+        ctx.fillStyle = '#86c5b3';
+        ctx.fillRect(bp.x - 6.5 * sc, bp.y - 11 * sc, 3.6 * sc, 8 * sc);
+        ctx.fillRect(bp.x + 3 * sc, bp.y - 11 * sc, 3.6 * sc, 8 * sc);
+        // Golden-yellow shorts
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(bp.x - 8 * sc, bp.y - 18 * sc, 16 * sc, 8 * sc);
+        // White Expo 98 t-shirt with cobalt-blue spiral wave emblem
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(bp.x - 10 * sc, bp.y - 18 * sc);
+        ctx.lineTo(bp.x - 12 * sc, bp.y - 31 * sc);
+        ctx.lineTo(bp.x + 12 * sc, bp.y - 31 * sc);
+        ctx.lineTo(bp.x + 10 * sc, bp.y - 18 * sc);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#1d4ed8';
+        ctx.lineWidth = Math.max(1.2, 2.0 * sc);
+        ctx.beginPath();
+        ctx.arc(bp.x, bp.y - 24.5 * sc, 4.3 * sc, Math.PI * 0.15, Math.PI * 1.75);
+        ctx.arc(bp.x + 1.0 * sc, bp.y - 24.5 * sc, 2.0 * sc, Math.PI * 1.6, Math.PI * 0.5, true);
+        ctx.stroke();
+        // Aqua-mint waving arms
+        ctx.strokeStyle = '#86c5b3';
+        ctx.lineWidth = Math.max(2, 3.8 * sc);
+        ctx.beginPath();
+        ctx.moveTo(bp.x - 10 * sc, bp.y - 29 * sc);
+        ctx.lineTo(bp.x - 18 * sc, bp.y - 39 * sc);
+        ctx.moveTo(bp.x + 10 * sc, bp.y - 29 * sc);
+        ctx.lineTo(bp.x + 18 * sc, bp.y - 39 * sc);
+        ctx.stroke();
+        // Friendly teardrop wave-curl head
+        ctx.fillStyle = '#86c5b3';
+        ctx.beginPath();
+        ctx.arc(bp.x, bp.y - 38 * sc, 7.2 * sc, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(bp.x - 4 * sc, bp.y - 43 * sc);
+        ctx.quadraticCurveTo(bp.x + 2 * sc, bp.y - 54 * sc, bp.x + 5 * sc, bp.y - 46 * sc);
+        ctx.closePath();
+        ctx.fill();
+        // Eyes & friendly smile
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(bp.x - 2.6 * sc, bp.y - 39 * sc, 1.1 * sc, 0, Math.PI * 2);
+        ctx.arc(bp.x + 2.6 * sc, bp.y - 39 * sc, 1.1 * sc, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = Math.max(0.9, 1.2 * sc);
+        ctx.beginPath();
+        ctx.arc(bp.x, bp.y - 36.5 * sc, 3.0 * sc, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
+
+    if (struct.type === 'expo-vent-tower') {
+      // Tall slender cylindrical crimson-and-white striped Expo 98 ventilation tower (IMG00158.jpg)
+      const cx = struct.x;
+      const cy = struct.y;
+      const r = 4.5;
+      const bands = 12;
+      const totalH = 108;
+      for (let bi = 0; bi < bands; bi += 1) {
+        const z0 = gz + (totalH * bi) / bands;
+        const z1 = gz + (totalH * (bi + 1)) / bands;
+        const col = bi % 2 === 0 ? '#dc2626' : '#f8fafc';
+        this.drawPoly3D(ctx, cam, [[cx - r, cy + r, z0], [cx + r, cy + r, z0], [cx + r, cy + r, z1], [cx - r, cy + r, z1]], shadeColor(col, 1.0, isEvening), '#64748b', 0.4);
+        this.drawPoly3D(ctx, cam, [[cx - r, cy - r, z0], [cx + r, cy - r, z0], [cx + r, cy - r, z1], [cx - r, cy - r, z1]], shadeColor(col, 0.86, isEvening), '#64748b', 0.4);
+        this.drawPoly3D(ctx, cam, [[cx - r, cy - r, z0], [cx - r, cy + r, z0], [cx - r, cy + r, z1], [cx - r, cy - r, z1]], shadeColor(col, 0.92, isEvening));
+        this.drawPoly3D(ctx, cam, [[cx + r, cy - r, z0], [cx + r, cy + r, z0], [cx + r, cy + r, z1], [cx + r, cy - r, z1]], shadeColor(col, 0.82, isEvening));
       }
       return;
     }

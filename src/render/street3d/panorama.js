@@ -1238,6 +1238,62 @@ class _Mixin {
         }
       }
 
+      // Caminho da Agua iridescent mosaic canal, flanked wooden walkways, white-legged benches & blue-white striped planters (IMG00149, IMG00153, IMG00156)
+      const mosaicCols = ['#7dd3fc', '#a5b4fc', '#c4b5fd', '#67e8f9', '#818cf8', '#93c5fd'];
+      for (let sy = -135; sy < 790; sy += 75) {
+        const sy2 = Math.min(790, sy + 75);
+        const z0 = getTerrainElevation(3434, sy) + 0.35;
+        const z1 = getTerrainElevation(3434, sy2) + 0.35;
+        // Flanking weathered wooden plank walkways
+        this.drawPoly3D(ctx, cam, [[3402, sy, z0 + 0.1], [3422, sy, z0 + 0.1], [3422, sy2, z1 + 0.1], [3402, sy2, z1 + 0.1]], isEvening ? '#453b32' : '#6e5e4f', '#3d342c', 0.8);
+        this.drawPoly3D(ctx, cam, [[3446, sy, z0 + 0.1], [3466, sy, z0 + 0.1], [3466, sy2, z1 + 0.1], [3446, sy2, z1 + 0.1]], isEvening ? '#453b32' : '#6e5e4f', '#3d342c', 0.8);
+        // Sunken mosaic canal base border
+        this.drawPoly3D(ctx, cam, [[3421, sy, z0], [3447, sy, z0], [3447, sy2, z1], [3421, sy2, z1]], isEvening ? '#1e3a5f' : '#334155', '#64748b', 0.7);
+        // Iridescent pastel square mosaic tiles (4 columns x 3 rows per segment)
+        const rows = 3;
+        const tCols = 4;
+        for (let r = 0; r < rows; r += 1) {
+          const ty0 = sy + ((sy2 - sy) * r) / rows;
+          const ty1 = sy + ((sy2 - sy) * (r + 1)) / rows;
+          const tz0 = z0 + ((z1 - z0) * r) / rows;
+          const tz1 = z0 + ((z1 - z0) * (r + 1)) / rows;
+          for (let c = 0; c < tCols; c += 1) {
+            const tx0 = 3422 + (24 * c) / tCols;
+            const tx1 = 3422 + (24 * (c + 1)) / tCols;
+            const col = mosaicCols[(Math.abs(Math.floor(sy / 75) * 3 + r * 5 + c)) % mosaicCols.length];
+            this.drawPoly3D(
+              ctx, cam,
+              [[tx0, ty0, tz0 + 0.05], [tx1, ty0, tz0 + 0.05], [tx1, ty1, tz1 + 0.05], [tx0, ty1, tz1 + 0.05]],
+              shadeColor(col, isEvening ? 0.6 : 0.95, isEvening),
+              'rgba(255,255,255,0.26)',
+              0.4
+            );
+          }
+        }
+        // Glossy moving water shimmer line
+        const wOff = Math.sin(animTime * 2.8 + sy * 0.05) * 4;
+        this.drawLine3D(ctx, cam, [3434 + wOff, sy + 12, z0 + 0.25], [3434 - wOff * 0.5, sy2 - 12, z1 + 0.25], 'rgba(255, 255, 255, 0.58)', 1.2);
+      }
+      // Periodic white-legged wooden park benches lining the canal walkway
+      for (let by = -45; by <= 710; by += 155) {
+        const bz = getTerrainElevation(3412, by) + 0.45;
+        this.drawLine3D(ctx, cam, [3410, by - 8, bz], [3410, by - 8, bz + 5], '#f1f5f9', 1.8);
+        this.drawLine3D(ctx, cam, [3410, by + 8, bz], [3410, by + 8, bz + 5], '#f1f5f9', 1.8);
+        this.drawPoly3D(ctx, cam, [[3407, by - 10, bz + 5], [3414, by - 10, bz + 5], [3414, by + 10, bz + 5], [3407, by + 10, bz + 5]], isEvening ? '#574a3e' : '#8d7b68', '#443a31', 0.8);
+        this.drawPoly3D(ctx, cam, [[3407, by - 10, bz + 5.2], [3408, by - 10, bz + 10], [3408, by + 10, bz + 10], [3407, by + 10, bz + 5.2]], isEvening ? '#4b4036' : '#7c6c5b', '#443a31', 0.7);
+      }
+      // Blue-and-white vertically striped Expo '98 square planters/benches (IMG00149, IMG00156)
+      for (const py of [-80, 180, 460, 720]) {
+        const pz = getTerrainElevation(3394, py) + 0.4;
+        for (let si = 0; si < 4; si += 1) {
+          const sx0 = 3388 + si * 3;
+          const sCol = si % 2 === 0 ? '#f8fafc' : '#1d4ed8';
+          this.drawPoly3D(ctx, cam, [[sx0, py + 6, pz], [sx0 + 3, py + 6, pz], [sx0 + 3, py + 6, pz + 9], [sx0, py + 6, pz + 9]], shadeColor(sCol, 1.0, isEvening));
+          this.drawPoly3D(ctx, cam, [[sx0, py - 6, pz], [sx0 + 3, py - 6, pz], [sx0 + 3, py - 6, pz + 9], [sx0, py - 6, pz + 9]], shadeColor(sCol, 0.9, isEvening));
+        }
+        this.drawPoly3D(ctx, cam, [[3388, py - 6, pz + 9], [3400, py - 6, pz + 9], [3400, py + 6, pz + 9], [3388, py + 6, pz + 9]], isEvening ? '#cbd5e1' : '#f1f5f9', '#1e3a8a', 0.8);
+      }
+
       // Passeio das Tagides wooden boardwalk pier, pale concrete seating blocks, white 4-rail guardrail & overhead Telecabine Lisboa!
       const pierX0 = EAST_TAGUS_SHORE_X - 44;
       const pierX1 = EAST_TAGUS_SHORE_X;
@@ -1288,6 +1344,48 @@ class _Mixin {
         this.drawPoly3D(ctx, cam, [[cxCab - 7, gy, cableZ - 26], [cxCab + 7, gy, cableZ - 26], [cxCab + 7, gy, cableZ - 16], [cxCab - 7, gy, cableZ - 16]], isEvening ? '#fef08a' : '#bae6fd');
         // Warm wood bench accent inside gondola cabin
         this.drawLine3D(ctx, cam, [cxCab - 6, gy, cableZ - 28.5], [cxCab + 6, gy, cableZ - 28.5], '#d97706', 2.0);
+      }
+      // Perched white-and-grey Lisbon seagulls (gaivotas) atop the Passeio das Tagides white guardrail (IMG00176, IMG00182)
+      for (let gy = -480; gy <= 860; gy += 140) {
+        const gzRail = pierSegZ(gy) + 22;
+        const gPt = this.projectWorldPt(cam, pierX1 - 1, gy, gzRail);
+        if (!gPt || gPt.cz > 640) continue;
+        const gs = clamp(this.focal / gPt.cz, 0.3, 1.25);
+        ctx.save();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.ellipse(gPt.x, gPt.y - 3 * gs, 4.5 * gs, 2.8 * gs, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath();
+        ctx.ellipse(gPt.x - 1 * gs, gPt.y - 3.2 * gs, 3.2 * gs, 1.4 * gs, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(gPt.x + 3.5 * gs, gPt.y - 5.2 * gs, 1.8 * gs, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(gPt.x + 5 * gs, gPt.y - 5.6 * gs, 2.0 * gs, 0.9 * gs);
+        ctx.restore();
+      }
+      // Gentle soaring gull silhouettes over the eastern Tagus water
+      for (let si = 0; si < 3; si += 1) {
+        const sx = EAST_TAGUS_SHORE_X + 75 + si * 28 + Math.sin(animTime * 0.7 + si * 2) * 18;
+        const sy = -180 + si * 290 + Math.cos(animTime * 0.5 + si) * 26;
+        const sz = 68 + si * 18 + Math.sin(animTime * 1.9 + si) * 4;
+        const sp = this.projectWorldPt(cam, sx, sy, sz);
+        if (!sp || sp.cz > 860) continue;
+        const gs = clamp(this.focal / sp.cz, 0.35, 1.3);
+        const flap = Math.sin(animTime * 5.2 + si * 1.7) * 3.5 * gs;
+        ctx.save();
+        ctx.strokeStyle = isEvening ? '#cbd5e1' : '#f8fafc';
+        ctx.lineWidth = Math.max(1.2, 1.8 * gs);
+        ctx.beginPath();
+        ctx.moveTo(sp.x - 9 * gs, sp.y + flap);
+        ctx.quadraticCurveTo(sp.x - 3 * gs, sp.y - 4 * gs, sp.x, sp.y);
+        ctx.quadraticCurveTo(sp.x + 3 * gs, sp.y - 4 * gs, sp.x + 9 * gs, sp.y + flap);
+        ctx.stroke();
+        ctx.restore();
       }
     }
 

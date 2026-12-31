@@ -443,10 +443,15 @@ export const DECORATIVE_STRUCTURES = [
 // Authentic Parque das Nacoes (Expo '98) outdoor park structures, water features, sculptures & promenade canopies
 export const EXPO98_PARK_STRUCTURES = [
   // Vulcoes de Agua (Water Volcanoes along Caminho da Agua / Alameda dos Oceanos)
-  { id: 'expo-volcano-1', type: 'water-volcano', name: 'Vulcao de Agua I', x: 3434, y: -110, radius: 13, color: '#ea580c', accent: '#38bdf8', phase: 0.0 },
-  { id: 'expo-volcano-2', type: 'water-volcano', name: 'Vulcao de Agua II', x: 3434, y: 145, radius: 13, color: '#0284c7', accent: '#7dd3fc', phase: 1.7 },
-  { id: 'expo-volcano-3', type: 'water-volcano', name: 'Vulcao de Agua III', x: 3434, y: 445, radius: 13, color: '#16a34a', accent: '#38bdf8', phase: 3.2 },
-  { id: 'expo-volcano-4', type: 'water-volcano', name: 'Vulcao de Agua IV', x: 3434, y: 765, radius: 13, color: '#d97706', accent: '#7dd3fc', phase: 4.8 },
+  { id: 'expo-volcano-1', type: 'water-volcano', name: 'Vulcao de Agua I', x: 3434, y: -110, radius: 13, color: '#8f2532', accent: '#38bdf8', phase: 0.0, scheme: 'indigo-crimson' },
+  { id: 'expo-volcano-2', type: 'water-volcano', name: 'Vulcao de Agua II', x: 3434, y: 145, radius: 13, color: '#b44326', accent: '#fbbf24', phase: 1.7, scheme: 'terracotta-gold' },
+  { id: 'expo-volcano-3', type: 'water-volcano', name: 'Vulcao de Agua III', x: 3434, y: 445, radius: 13, color: '#8f2532', accent: '#38bdf8', phase: 3.2, scheme: 'indigo-crimson' },
+  { id: 'expo-volcano-4', type: 'water-volcano', name: 'Vulcao de Agua IV', x: 3434, y: 765, radius: 13, color: '#b44326', accent: '#fbbf24', phase: 4.8, scheme: 'terracotta-gold' },
+  // Iconic Expo 98 Alameda dos Oceanos sculptures, mascot & ventilation columns (IMG00148, IMG00158, IMG00163)
+  { id: 'expo-homem-sol', type: 'homem-sol', name: 'Homem-Sol (Jorge Vieira 1998)', x: 3440, y: -230 },
+  { id: 'expo-gil-mascot', type: 'gil-mascot', name: 'Gil (Mascote Expo 98)', x: 3434, y: 28 },
+  { id: 'expo-vent-tower-1', type: 'expo-vent-tower', name: 'Torre de Ventilacao Expo 98 I', x: 3418, y: 270 },
+  { id: 'expo-vent-tower-2', type: 'expo-vent-tower', name: 'Torre de Ventilacao Expo 98 II', x: 3418, y: 610 },
   // Jardins da Agua (Expo 98 Water Gardens: stepped pools, hydraulic cascades & wooden boardwalks)
   { id: 'expo-jardins-agua', type: 'water-garden', name: 'Jardins da Agua (Expo 98)', x: 3172, y: -120, w: 124, h: 210 },
   // Rossio dos Olivais International Flags Plaza (Expo 98 Alameda das Bandeiras)

@@ -18,6 +18,11 @@ import {
   getMonthInfo
 } from '../../data.js';
 import { getDayPhase, INTERIOR_STATIONS } from '../../engine.js';
+import {
+  drawRealisticDrinkForeground,
+  drawRealisticFoodForeground,
+  drawRealisticTabletopMeal3D
+} from './foodAndDrinkArt.js';
 
 const NEAR_Z = 4.5;
 const FOV_DEG = 68;
@@ -133,6 +138,7 @@ class _Mixin {
     const isGolden = phase.id === 'golden';
     const isCozy = layout === 'cafe' || layout === 'restaurant' || layout === 'bakery' || layout === 'bar' || layout === 'bookshop';
     const isBrasileira = venue.id === 'cafe-a-brasileira' || venue.archStyle === 'brasileira';
+    const isOrienteGrill = Boolean(theme.orienteGrill || venue.id === 'oriente-marina-restaurante');
     const cam = this.buildCamera(state);
 
     const xMin = 56;
@@ -320,14 +326,20 @@ class _Mixin {
       // Subtle vertical corner ambient occlusion shadow bands
       this.drawPoly3D(ctx, cam, [lerpW(0, 0), lerpW(0.035, 0), lerpW(0.035, ceilZ), lerpW(0, ceilZ)], 'rgba(10, 8, 6, 0.16)');
       this.drawPoly3D(ctx, cam, [lerpW(0.965, 0), lerpW(1, 0), lerpW(1, ceilZ), lerpW(0.965, ceilZ)], 'rgba(10, 8, 6, 0.16)');
-      // Lower wainscot dado band (cobalt/teal azulejo tiles, IST mahogany panels, or dark Cafe Art Deco paneling)
+      // Lower wainscot dado band (cobalt/teal azulejo tiles, IST mahogany panels, Oriente walnut dado, or dark Cafe Art Deco paneling)
       const wainscotH = isCathedral ? 48 : 38;
       this.drawPoly3D(
         ctx,
         cam,
         [lerpW(0, 0), lerpW(1, 0), lerpW(1, wainscotH), lerpW(0, wainscotH)],
-        isBrasileira ? shadeColor('#2f1a0f', shade) : isUniversity ? shadeColor('#5c311b', shade) : isCathedral ? shadeColor('#c7beae', shade) : shadeColor(theme.trim, shade * 0.92)
+        isBrasileira ? shadeColor('#2f1a0f', shade) : isOrienteGrill ? shadeColor('#4a2818', shade) : isUniversity ? shadeColor('#5c311b', shade) : isCathedral ? shadeColor('#c7beae', shade) : shadeColor(theme.trim, shade * 0.92)
       );
+      if (isOrienteGrill) {
+        // Horizontal burgundy timber plank grooves across the dining hall walls (IMG00146.jpg)
+        for (let gzLine = wainscotH + 10; gzLine < ceilZ - 12; gzLine += 11) {
+          this.drawLine3D(ctx, cam, lerpW(0, gzLine), lerpW(1, gzLine), 'rgba(40, 10, 12, 0.36)', 0.9);
+        }
+      }
       if (isUniversity) {
         // Warm mahogany wood-panel vertical grooves (Tecnico Lisboa lounge / seminar wainscoting)
         for (let pu = 0.08; pu < 0.96; pu += 0.12) {
@@ -335,7 +347,7 @@ class _Mixin {
         }
       }
       // Glazed blue-and-white azulejo diamond tile grid along dado for authentic Portuguese cafes/restaurants/shops/bakeries
-      if (!isBrasileira && !isCathedral && !isBar && !isAquarium && !isMall && !isUniversity && !isArena && (layout === 'cafe' || layout === 'restaurant' || layout === 'bakery' || layout === 'shop')) {
+      if (!isBrasileira && !isOrienteGrill && !isCathedral && !isBar && !isAquarium && !isMall && !isUniversity && !isArena && (layout === 'cafe' || layout === 'restaurant' || layout === 'bakery' || layout === 'shop')) {
         const tiles = 12;
         for (let ti = 0; ti < tiles; ti += 1) {
           const u0 = ti / tiles;
@@ -412,6 +424,82 @@ class _Mixin {
               const bu0 = 0.09 + bIdx * 0.051;
               this.drawPoly3D(ctx, cam, [lerpW(bu0, sz + 3), lerpW(bu0 + 0.042, sz + 3), lerpW(bu0 + 0.042, sz + 16), lerpW(bu0, sz + 16)], bookColors[(bIdx + shelf) % bookColors.length]);
             }
+          }
+        } else if (layout === 'restaurant' && isOrienteGrill) {
+          // Oriente waterfront grill interior (IMG00146.jpg): 5 arched warm-oak wine alcoves, left glass partition, brass sconces & nautical prints!
+          // Continuous warm-oak upper wine gallery frame (u = 0.04..0.96, z = 78..120)
+          this.drawPoly3D(ctx, cam, [lerpW(0.04, 78), lerpW(0.96, 78), lerpW(0.96, 120), lerpW(0.04, 120)], '#9a6b3e', '#6b4423', 1.4);
+          const bays = 5;
+          const baySpan = 0.92 / bays;
+          for (let bi = 0; bi < bays; bi += 1) {
+            const bu0 = 0.04 + bi * baySpan + 0.014;
+            const bu1 = 0.04 + (bi + 1) * baySpan - 0.014;
+            const bMid = (bu0 + bu1) * 0.5;
+            // Lower rectangular backlit bottle shelf (z = 80..95)
+            this.drawPoly3D(ctx, cam, [lerpW(bu0, 80), lerpW(bu1, 80), lerpW(bu1, 95), lerpW(bu0, 95)], '#1f1512', '#6b4423', 0.9);
+            // Upper recessed semicircular arch bay (z = 98..116)
+            const archPts = [];
+            archPts.push(lerpW(bu0, 98));
+            archPts.push(lerpW(bu1, 98));
+            for (let ai = 0; ai <= 6; ai += 1) {
+              const ang = (ai / 6) * Math.PI;
+              archPts.push(lerpW(bMid + Math.cos(ang) * ((bu1 - bu0) * 0.5), 98 + Math.sin(ang) * 18));
+            }
+            this.drawPoly3D(ctx, cam, archPts, '#1f1512', '#6b4423', 0.9);
+            // Rows of standing dark-green wine bottles with cream labels inside lower & upper shelves
+            for (let row = 0; row < 2; row += 1) {
+              const rz0 = row === 0 ? 80.5 : 98.5;
+              const rz1 = row === 0 ? 92.5 : 109.5;
+              const bottles = row === 0 ? 6 : 5;
+              for (let k = 0; k < bottles; k += 1) {
+                const ku = bu0 + ((bu1 - bu0) * (k + 0.5)) / bottles;
+                const bw = (bu1 - bu0) / (bottles * 2.9);
+                this.drawPoly3D(ctx, cam, [lerpW(ku - bw, rz0), lerpW(ku + bw, rz0), lerpW(ku + bw, rz1), lerpW(ku - bw, rz1)], '#1e3322', '#2f4f36', 0.4);
+                this.drawPoly3D(ctx, cam, [lerpW(ku - bw * 0.9, rz0 + 2.8), lerpW(ku + bw * 0.9, rz0 + 2.8), lerpW(ku + bw * 0.9, rz0 + 7.6), lerpW(ku - bw * 0.9, rz0 + 7.6)], '#fef3c7');
+              }
+            }
+          }
+          // Left angled glass partition into warm backlit lounge (u = 0.04..0.34, z = 12..68) + crimson Bar neon mark
+          this.drawPoly3D(ctx, cam, [lerpW(0.04, 12), lerpW(0.34, 12), lerpW(0.34, 34), lerpW(0.04, 68)], 'rgba(255, 224, 150, 0.24)', '#2b211a', 2.0);
+          this.drawLine3D(ctx, cam, lerpW(0.19, 12), lerpW(0.19, 51), '#2b211a', 1.6);
+          const barNeonPt = this.projectWorldPt(cam, ...lerpW(0.09, 54));
+          if (barNeonPt && barNeonPt.cz > 24 && barNeonPt.cz < 620) {
+            ctx.save();
+            ctx.font = `italic 700 ${Math.max(8, Math.round((11 * this.focal) / barNeonPt.cz))}px Georgia, serif`;
+            ctx.fillStyle = '#fb7185';
+            ctx.shadowColor = '#e11d48';
+            ctx.shadowBlur = 8;
+            ctx.fillText('Bar', barNeonPt.x, barNeonPt.y);
+            ctx.restore();
+          }
+          // 2 warm brass wall sconces at u = 0.30 and u = 0.74, z = 68 casting glowing halos on burgundy planks
+          for (const su of [0.30, 0.74]) {
+            this.drawPoly3D(ctx, cam, [lerpW(su - 0.012, 62), lerpW(su + 0.012, 62), lerpW(su + 0.012, 67), lerpW(su - 0.012, 67)], '#d4a74a', '#785616', 0.8);
+            const sp = this.projectWorldPt(cam, ...lerpW(su, 70));
+            if (sp && sp.cz > 18 && sp.cz < 700) {
+              const sr = clamp((9 * this.focal) / sp.cz, 4, 22);
+              if (typeof ctx.createRadialGradient === 'function') {
+                const sg = ctx.createRadialGradient(sp.x, sp.y, 1, sp.x, sp.y, sr * 4.4);
+                sg.addColorStop(0, 'rgba(255, 248, 210, 0.78)');
+                sg.addColorStop(0.35, 'rgba(251, 191, 36, 0.28)');
+                sg.addColorStop(1, 'rgba(251, 191, 36, 0)');
+                ctx.fillStyle = sg;
+                ctx.beginPath();
+                ctx.arc(sp.x, sp.y, sr * 4.4, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.fillStyle = '#fffbeb';
+              ctx.beginPath();
+              ctx.arc(sp.x, sp.y, sr * 0.65, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          // 2 framed nautical sailboat prints at u = 0.44 and u = 0.84, z = 42..64
+          for (const pu of [0.44, 0.84]) {
+            this.drawPoly3D(ctx, cam, [lerpW(pu - 0.048, 42), lerpW(pu + 0.048, 42), lerpW(pu + 0.048, 64), lerpW(pu - 0.048, 64)], '#f8fafc', '#2b1710', 2.0);
+            this.drawPoly3D(ctx, cam, [lerpW(pu - 0.036, 45), lerpW(pu + 0.036, 45), lerpW(pu + 0.036, 61), lerpW(pu - 0.036, 61)], '#1e3a8a');
+            this.drawPoly3D(ctx, cam, [lerpW(pu - 0.018, 48), lerpW(pu + 0.022, 48), lerpW(pu + 0.002, 59)], '#fef3c7');
+            this.drawPoly3D(ctx, cam, [lerpW(pu - 0.036, 45), lerpW(pu + 0.036, 45), lerpW(pu + 0.036, 48.5), lerpW(pu - 0.036, 48.5)], '#0284c7');
           }
         } else if (layout === 'restaurant') {
           // Underlit frosted-white LED glass bar shelf with jewel-toned bottles, inverted glassware & carved dark-wood relief panel!
@@ -1271,6 +1359,27 @@ class _Mixin {
       }
     });
 
+    // Oriente grill foreground charcoal cast-iron pillar with twin brass coat hooks (IMG00146.jpg)
+    if (isOrienteGrill) {
+      items.push({
+        dist: Math.hypot(532 - cam.camX, 278 - cam.camY),
+        draw: () => {
+          this.drawBox3D(ctx, cam, 526, 272, 538, 284, 0, ceilZ, {
+            front: '#3f3d3a',
+            side: '#2c2a28',
+            top: '#4a4744',
+            stroke: '#1e1d1b',
+            lineWidth: 1
+          });
+          // Twin brass coat hooks mounted mid-height
+          for (const hx of [523, 541]) {
+            this.drawLine3D(ctx, cam, [hx, 278, 66], [hx, 278, 76], '#b48a3e', 2.4);
+            this.drawLine3D(ctx, cam, [hx < 532 ? 526 : 538, 278, 70], [hx, 278, 70], '#b48a3e', 2.0);
+          }
+        }
+      });
+    }
+
     // Right-Side 3D Dining Tables / Bistro Tables / Cathedral Pews (matches SOLID_INTERIOR_RECTS[1..2])
     for (const ty of [225, 325]) {
       const isActiveDiningTable = Boolean(seatedMeal && ty === 225);
@@ -1299,26 +1408,27 @@ class _Mixin {
         dist: Math.hypot(636 - cam.camX, ty + 27 - cam.camY),
         draw: () => {
           const topCol =
-            layout === 'restaurant' ? '#1e3a5f'
-              : isCathedral ? '#6b4628'
-                : isBar ? '#3b1c4a'
-                  : isAquarium ? '#0c4a6e'
-                    : isMall ? '#f8fafc'
-                      : isUniversity ? '#d6d3d1'
-                        : isTheatre ? '#991b1b'
-                          : isArena ? '#1e293b'
-                            : isLibrary ? '#78350f'
-                              : '#e7dcc8';
-          const bodyCol = layout === 'restaurant' ? '#162b47' : isAquarium ? '#082f49' : isMall ? '#94a3b8' : isUniversity || isArena ? '#334155' : isTheatre ? '#7f1d1d' : '#5c3a21';
+            isOrienteGrill ? '#3b2316'
+              : layout === 'restaurant' ? '#1e3a5f'
+                : isCathedral ? '#6b4628'
+                  : isBar ? '#3b1c4a'
+                    : isAquarium ? '#0c4a6e'
+                      : isMall ? '#f8fafc'
+                        : isUniversity ? '#d6d3d1'
+                          : isTheatre ? '#991b1b'
+                            : isArena ? '#1e293b'
+                              : isLibrary ? '#78350f'
+                                : '#e7dcc8';
+          const bodyCol = isOrienteGrill ? '#28170e' : layout === 'restaurant' ? '#162b47' : isAquarium ? '#082f49' : isMall ? '#94a3b8' : isUniversity || isArena ? '#334155' : isTheatre ? '#7f1d1d' : '#5c3a21';
           this.drawBox3D(ctx, cam, 590, ty, 682, ty + 54, 0, isCathedral || isAquarium || isTheatre ? 18 : 24, {
             front: bodyCol,
             side: shadeColor(bodyCol, 0.85),
             top: topCol,
-            stroke: isActiveDiningTable ? '#fde047' : layout === 'restaurant' ? '#e2e8f0' : '#3b2414',
+            stroke: isActiveDiningTable ? '#fde047' : isOrienteGrill ? '#6b4423' : layout === 'restaurant' ? '#e2e8f0' : '#3b2414',
             lineWidth: isActiveDiningTable ? 2.4 : 1.2
           });
-          // Draped navy-blue woven tablecloth overhang skirt for authentic Portuguese tasca dining
-          if (layout === 'restaurant') {
+          // Draped navy-blue woven tablecloth overhang skirt for authentic Portuguese tasca dining (skipped for Oriente dark walnut grill)
+          if (layout === 'restaurant' && !isOrienteGrill) {
             this.drawBox3D(ctx, cam, 588, ty - 1, 684, ty + 55, 13, 24.1, {
               front: '#1e3a5f',
               side: '#172e4c',
@@ -1344,102 +1454,55 @@ class _Mixin {
             const p = this.projectWorldPt(cam, 616, ty + 27, 25.5);
             if (p) {
               const pr = clamp((13 * this.focal) / p.cz, 6, 30);
-              const isGlass = seatedMeal.servingType === 'glass';
-              const idStr = seatedMeal.itemId || '';
-              ctx.save();
-              if (isGlass) {
-                // DRINK ORDER: Rendered strictly as a chilled / warm Drink Glass on a coaster (NO dinner plate, NO fork/knife!)
-                ctx.fillStyle = '#b45309';
-                ctx.beginPath();
-                ctx.ellipse(p.x, p.y + pr * 0.18, pr * 0.62, pr * 0.34, 0, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.strokeStyle = '#fde047';
-                ctx.lineWidth = 1.3;
-                ctx.stroke();
-
-                const liqCol =
-                  idStr.includes('ginjinha') || idStr.includes('sangria') || idStr.includes('tinto')
-                    ? '#be123c'
-                    : idStr.includes('imperial')
-                      ? '#f59e0b'
-                      : idStr.includes('caipirinha') || idStr.includes('verde') || idStr.includes('limonada')
-                        ? '#84cc16'
-                        : '#a16207';
-
-                // Tall translucent glass body filled with beverage
-                const gw = pr * 0.44;
-                const gh = pr * 1.15;
-                drawRoundedRect(ctx, p.x - gw, p.y - gh, gw * 2, gh + pr * 0.12, 3);
-                ctx.fillStyle = liqCol;
-                ctx.fill();
-                ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = Math.max(1.4, pr * 0.1);
-                ctx.stroke();
-
-                // Frothy beer head, lime wheel, or warm cream top
-                if (idStr.includes('imperial') || idStr.includes('galao')) {
-                  ctx.fillStyle = '#fffbeb';
-                  ctx.fillRect(p.x - gw, p.y - gh, gw * 2, gh * 0.25);
-                } else if (idStr.includes('caipirinha') || idStr.includes('limonada') || idStr.includes('sangria')) {
-                  ctx.fillStyle = '#fde047';
-                  ctx.beginPath();
-                  ctx.arc(p.x + gw * 0.85, p.y - gh, pr * 0.24, 0, Math.PI * 2);
-                  ctx.fill();
-                }
-                // Glass specular highlight
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-                ctx.lineWidth = Math.max(1.2, pr * 0.08);
-                ctx.beginPath();
-                ctx.moveTo(p.x - gw * 0.55, p.y - gh * 0.82);
-                ctx.lineTo(p.x - gw * 0.55, p.y - pr * 0.05);
-                ctx.stroke();
-              } else {
-                // FOOD ORDER: Rendered strictly as a Porcelain Dinner Plate with dish, folded napkin & cutlery (NO drink glass!)
-                ctx.fillStyle = '#fef3c7';
-                ctx.fillRect(p.x - pr * 1.45, p.y - pr * 0.45, pr * 0.35, pr * 0.9);
-                ctx.strokeStyle = '#cbd5e1';
-                ctx.lineWidth = Math.max(1.5, pr * 0.1);
-                ctx.beginPath();
-                ctx.moveTo(p.x - pr * 1.25, p.y - pr * 0.38);
-                ctx.lineTo(p.x - pr * 1.25, p.y + pr * 0.38);
-                ctx.moveTo(p.x + pr * 1.25, p.y - pr * 0.38);
-                ctx.lineTo(p.x + pr * 1.25, p.y + pr * 0.38);
-                ctx.stroke();
-                // Glazed white porcelain dinner plate with cobalt-blue rim
-                ctx.fillStyle = '#ffffff';
-                ctx.beginPath();
-                ctx.ellipse(p.x, p.y, pr, pr * 0.62, 0, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.strokeStyle = '#1d4ed8';
-                ctx.lineWidth = Math.max(1.4, pr * 0.12);
-                ctx.stroke();
-                // Served food dish tailored to ordered item
-                const dishCol =
-                  idStr.includes('caldo') ? '#4d7c0f'
-                    : idStr.includes('sardinha') ? '#94a3b8'
-                      : '#d97706';
-                ctx.fillStyle = dishCol;
-                ctx.beginPath();
-                ctx.ellipse(p.x, p.y, pr * 0.65, pr * 0.38, 0, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = '#fef08a';
-                ctx.beginPath();
-                ctx.arc(p.x + pr * 0.18, p.y - pr * 0.08, pr * 0.2, 0, Math.PI * 2);
-                ctx.fill();
-                // Animated rising steam wisps above hot food plate
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
-                ctx.lineWidth = 1.5;
-                const drift = Math.sin(animTime * 4.2) * 4;
-                ctx.beginPath();
-                ctx.moveTo(p.x - pr * 0.25, p.y - pr * 0.3);
-                ctx.quadraticCurveTo(p.x - pr * 0.25 + drift, p.y - pr * 0.9, p.x - pr * 0.1, p.y - pr * 1.45);
-                ctx.moveTo(p.x + pr * 0.22, p.y - pr * 0.3);
-                ctx.quadraticCurveTo(p.x + pr * 0.22 - drift, p.y - pr * 0.95, p.x + pr * 0.3, p.y - pr * 1.5);
-                ctx.stroke();
-              }
-              ctx.restore();
+              drawRealisticTabletopMeal3D(ctx, seatedMeal, p, pr, animTime, drawRoundedRect);
             }
-          } else if (layout === 'restaurant' || layout === 'cafe' || layout === 'bakery') {
+          } else if (isOrienteGrill || layout === 'restaurant') {
+            // Set dining tables across ALL Lisbon restaurants & tascas: porcelain/terracotta plates, folded napkins, crystal wine glasses & menu card / olive-oil cruet!
+            for (const px of [612, 658]) {
+              const p = this.projectWorldPt(cam, px, ty + 27, 25.5);
+              if (p) {
+                const pr = clamp((6.8 * this.focal) / p.cz, 3, 12);
+                ctx.fillStyle = isOrienteGrill ? '#f8fafc' : '#f1ebe0';
+                ctx.beginPath();
+                ctx.ellipse(p.x, p.y, pr, pr * 0.56, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = isOrienteGrill ? '#cbd5e1' : '#b8532a';
+                ctx.lineWidth = 0.85;
+                ctx.stroke();
+                // Folded white napkin beside plate
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(p.x - pr * 1.35, p.y - pr * 0.25, pr * 0.35, pr * 0.5);
+                // Stemmed crystal wine glass
+                ctx.strokeStyle = 'rgba(224, 242, 254, 0.88)';
+                ctx.lineWidth = Math.max(0.9, pr * 0.1);
+                ctx.beginPath();
+                ctx.moveTo(p.x + pr * 0.72, p.y - pr * 0.15);
+                ctx.lineTo(p.x + pr * 0.72, p.y - pr * 0.95);
+                ctx.stroke();
+                ctx.fillStyle = 'rgba(240, 249, 255, 0.45)';
+                ctx.beginPath();
+                ctx.arc(p.x + pr * 0.72, p.y - pr * 1.15, pr * 0.36, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+            const mc = this.projectWorldPt(cam, 635, ty + 16, 29);
+            if (mc && mc.cz > 24) {
+              const ms = clamp(this.focal / mc.cz, 0.4, 1.3);
+              if (isOrienteGrill) {
+                ctx.fillStyle = '#9f1239';
+                ctx.fillRect(mc.x - 3 * ms, mc.y - 6 * ms, 6 * ms, 10 * ms);
+                ctx.strokeStyle = '#fef3c7';
+                ctx.lineWidth = 0.7;
+                ctx.strokeRect(mc.x - 3 * ms, mc.y - 6 * ms, 6 * ms, 10 * ms);
+              } else {
+                // Classic golden Portuguese olive-oil cruet (azeite) & vinegar bottle
+                ctx.fillStyle = '#ca8a04';
+                ctx.fillRect(mc.x - 2.4 * ms, mc.y - 6 * ms, 4.8 * ms, 9 * ms);
+                ctx.fillStyle = '#15803d';
+                ctx.fillRect(mc.x + 3.4 * ms, mc.y - 5 * ms, 3.6 * ms, 8 * ms);
+              }
+            }
+          } else if (layout === 'cafe' || layout === 'bakery') {
             // Plated Portuguese dishes / porcelain cups on the table!
             for (const px of [614, 658]) {
               const p = this.projectWorldPt(cam, px, ty + 27, 25.5);
@@ -1769,272 +1832,48 @@ class _Mixin {
       const trayX = Math.round(w * 0.5 - trayW * 0.5);
       const trayY = h - trayH - bottomClearance;
 
-      // Warm oak dining table edge & woven Portuguese linen placemat
+      // Warm oak dining table edge & woven Portuguese linen placemat (tailored across ALL restaurants, cafes, bakeries & bars)
+      const isOrienteTray = Boolean(venue.interiorTheme?.orienteGrill || venue.id === 'oriente-marina-restaurante');
+      const vLayout = venue.interiorTheme?.layout || 'cafe';
       drawRoundedRect(ctx, trayX, trayY, trayW, trayH, 12);
-      ctx.fillStyle = 'rgba(58, 34, 18, 0.94)';
+      ctx.fillStyle = isOrienteTray ? 'rgba(42, 26, 16, 0.95)' : 'rgba(58, 34, 18, 0.94)';
       ctx.fill();
-      ctx.strokeStyle = '#fbbf24';
+      ctx.strokeStyle = isOrienteTray ? '#b48a3e' : '#fbbf24';
       ctx.lineWidth = 2.2;
       ctx.stroke();
 
       drawRoundedRect(ctx, trayX + 12, trayY + 12, trayW - 24, trayH - 24, 8);
-      ctx.fillStyle =
-        venue.interiorTheme?.layout === 'bar'
-          ? '#3b0764'
-          : venue.interiorTheme?.layout === 'restaurant'
-            ? '#1e3a5f'
-            : '#1e3a5f';
+      ctx.fillStyle = isOrienteTray
+        ? '#241c17'
+        : vLayout === 'bar'
+          ? '#2e1042'
+          : vLayout === 'restaurant'
+            ? '#1a3152'
+            : '#2d241e';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(254, 243, 199, 0.55)';
+      if (vLayout === 'restaurant' && !isOrienteTray) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.lineWidth = 1;
+        for (let lx = trayX + 24; lx < trayX + trayW - 18; lx += 16) {
+          ctx.beginPath();
+          ctx.moveTo(lx, trayY + 14);
+          ctx.lineTo(lx, trayY + trayH - 14);
+          ctx.stroke();
+        }
+      }
+      ctx.strokeStyle = isOrienteTray
+        ? 'rgba(180, 138, 62, 0.72)'
+        : vLayout === 'restaurant'
+          ? 'rgba(254, 243, 199, 0.62)'
+          : 'rgba(212, 175, 55, 0.58)';
       ctx.lineWidth = 1.2;
+      drawRoundedRect(ctx, trayX + 12, trayY + 12, trayW - 24, trayH - 24, 8);
       ctx.stroke();
 
       if (isGlass) {
-        // DRINK ORDER FOREGROUND: Crystal Glass on a Portuguese Cork/Azulejo Coaster (NO plate, NO fork/knife!)
-        const gx = w * 0.5 - 16;
-        const gy = trayY + 72;
-
-        // Small cocktail napkin to the left
-        ctx.fillStyle = '#fef3c7';
-        drawRoundedRect(ctx, gx - 78, gy - 14, 28, 28, 4);
-        ctx.fill();
-        ctx.strokeStyle = '#d97706';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        // Cork & cobalt azulejo drink coaster beneath the glass
-        ctx.fillStyle = '#b45309';
-        ctx.beginPath();
-        ctx.ellipse(gx, gy + 16, 38, 13, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-
-        if (
-          idStr.includes('tinto') ||
-          idStr.includes('sangria') ||
-          idStr.includes('verde') ||
-          idStr.includes('espumante') ||
-          idStr.includes('porto')
-        ) {
-          // Stemmed crystal wine / sparkling espumante / port / sangria goblet
-          const wineCol = idStr.includes('verde')
-            ? '#bef264'
-            : idStr.includes('espumante')
-              ? '#fef08a'
-              : idStr.includes('porto')
-                ? '#7f1d1d'
-                : '#9f1239';
-          // Foot & stem
-          ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
-          ctx.beginPath();
-          ctx.ellipse(gx, gy + 14, 18, 5.5, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillRect(gx - 2.5, gy - 4, 5, 18);
-          // Crystal bowl & liquid
-          ctx.fillStyle = wineCol;
-          ctx.beginPath();
-          ctx.arc(gx, gy - 16, 21, 0, Math.PI);
-          ctx.closePath();
-          ctx.fill();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.arc(gx, gy - 16, 22, -0.15 * Math.PI, 1.15 * Math.PI);
-          ctx.closePath();
-          ctx.stroke();
-          if (idStr.includes('sangria')) {
-            // Floating orange wheel & berries
-            ctx.fillStyle = '#f97316';
-            ctx.beginPath();
-            ctx.arc(gx + 8, gy - 14, 6, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        } else if (idStr.includes('imperial')) {
-          // Tall frosted Lisbon Imperial draft beer pilsner glass with rising bubbles & creamy foam head
-          drawRoundedRect(ctx, gx - 18, gy - 36, 36, 50, 5);
-          ctx.fillStyle = '#f59e0b';
-          ctx.fill();
-          // Creamy foam head
-          drawRoundedRect(ctx, gx - 19, gy - 38, 38, 13, 4);
-          ctx.fillStyle = '#fffbeb';
-          ctx.fill();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 2.2;
-          drawRoundedRect(ctx, gx - 18, gy - 36, 36, 50, 5);
-          ctx.stroke();
-          // Rising carbonation bubbles
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-          for (const [bx, by] of [[-7, -8], [4, -15], [-2, -22], [8, -5]]) {
-            ctx.beginPath();
-            ctx.arc(gx + bx, gy + by, 1.8, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        } else if (idStr.includes('ginjinha')) {
-          // Dark chocolate shot cup brimming with ruby Ginjinha cherry liqueur & whole sour cherry
-          drawRoundedRect(ctx, gx - 16, gy - 24, 32, 36, 4);
-          ctx.fillStyle = '#451a03';
-          ctx.fill();
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 1.6;
-          ctx.stroke();
-          ctx.fillStyle = '#be123c';
-          ctx.beginPath();
-          ctx.ellipse(gx, gy - 22, 14, 6, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#881337';
-          ctx.beginPath();
-          ctx.arc(gx + 3, gy - 23, 5, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          // Chilled Caipirinha / Limonada / Galao / Tea tall crystal tumbler glass
-          const isWarm = idStr.includes('galao') || idStr.includes('cha');
-          drawRoundedRect(ctx, gx - 18, gy - 34, 36, 48, 5);
-          ctx.fillStyle = isWarm ? '#d97706' : '#84cc16';
-          ctx.fill();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 2.2;
-          ctx.stroke();
-          if (isWarm) {
-            ctx.fillStyle = '#fffbeb';
-            ctx.fillRect(gx - 16, gy - 32, 32, 10);
-          } else {
-            // Translucent ice cubes & fresh lime/lemon wheel on rim
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-            ctx.fillRect(gx - 10, gy - 20, 9, 9);
-            ctx.fillRect(gx + 2, gy - 12, 9, 9);
-            ctx.fillStyle = '#fde047';
-            ctx.beginPath();
-            ctx.arc(gx + 17, gy - 32, 8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#15803d';
-            ctx.lineWidth = 1.5;
-            ctx.stroke();
-          }
-        }
-
-        // Glass specular reflection bar
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(gx - 11, gy - 26);
-        ctx.lineTo(gx - 11, gy + 4);
-        ctx.stroke();
+        drawRealisticDrinkForeground(ctx, seatedMeal, w * 0.5 - 16, trayY + 72, animTime, drawRoundedRect);
       } else {
-        // FOOD ORDER FOREGROUND: Glazed Porcelain Dinner Plate, Dish, Napkin & Fork/Knife (NO drink glass!)
-        const px = w * 0.5 - 16;
-        const py = trayY + 68;
-        ctx.fillStyle = '#fef3c7';
-        drawRoundedRect(ctx, px - 86, py - 24, 22, 48, 3);
-        ctx.fill();
-        ctx.strokeStyle = '#e2e8f0';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.moveTo(px - 75, py - 18);
-        ctx.lineTo(px - 75, py + 18);
-        ctx.moveTo(px + 68, py - 18);
-        ctx.lineTo(px + 68, py + 18);
-        ctx.stroke();
-
-        // Glazed Portuguese terracotta earthenware clay plate (tasca restaurants) or porcelain plate with cobalt rim
-        const isTascaPlate = venue.interiorTheme?.layout === 'restaurant';
-        ctx.fillStyle = isTascaPlate ? '#b8532a' : '#ffffff';
-        ctx.beginPath();
-        ctx.ellipse(px, py, 54, 31, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = isTascaPlate ? '#7c2d12' : '#1d4ed8';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-        ctx.strokeStyle = isTascaPlate ? 'rgba(255, 224, 190, 0.52)' : '#93c5fd';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.ellipse(px, py, 43, 23, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        if (isTascaPlate) {
-          // Shredded orange carrot garnish & crisp yellow lemon wedges (Avenida tasca photo)
-          ctx.fillStyle = '#f97316';
-          ctx.beginPath();
-          ctx.ellipse(px + 26, py - 8, 12, 6, -0.25, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#fde047';
-          ctx.beginPath();
-          ctx.arc(px - 28, py + 8, 7.5, 0, Math.PI);
-          ctx.fill();
-        }
-
-        // Dish-specific food geometry on the plate
-        if (idStr.includes('caldo')) {
-          ctx.fillStyle = '#9a3412';
-          ctx.beginPath();
-          ctx.ellipse(px - 6, py, 27, 17, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#4d7c0f';
-          ctx.beginPath();
-          ctx.ellipse(px - 6, py, 22, 13, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#dc2626';
-          ctx.beginPath();
-          ctx.arc(px - 5, py, 5.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#d97706';
-          ctx.beginPath();
-          ctx.ellipse(px + 26, py + 4, 12, 7, 0.3, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (idStr.includes('sardinha')) {
-          for (const sy of [-9, 0, 9]) {
-            ctx.fillStyle = '#94a3b8';
-            ctx.beginPath();
-            ctx.ellipse(px - 4, py + sy, 23, 4.2, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(px - 10, py + sy - 3, 2.2, 6);
-            ctx.fillRect(px + 2, py + sy - 3, 2.2, 6);
-          }
-          ctx.fillStyle = '#facc15';
-          ctx.beginPath();
-          ctx.arc(px + 28, py + 5, 6.5, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (idStr.includes('bacalhau')) {
-          ctx.fillStyle = '#eab308';
-          ctx.beginPath();
-          ctx.ellipse(px, py, 31, 16, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#1e293b';
-          for (const ox of [-12, 2, 14]) {
-            ctx.beginPath();
-            ctx.arc(px + ox, py, 3.2, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.fillStyle = '#16a34a';
-          ctx.fillRect(px - 4, py - 8, 8, 4);
-        } else {
-          for (const ox of [-14, 12]) {
-            ctx.fillStyle = '#b45309';
-            ctx.beginPath();
-            ctx.arc(px + ox, py, 12, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#facc15';
-            ctx.beginPath();
-            ctx.arc(px + ox, py, 8.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#78350f';
-            ctx.beginPath();
-            ctx.arc(px + ox - 2, py - 1, 3.2, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-
-        // Animated rising steam wisps above hot plated food
-        const sShift = Math.sin(animTime * 4.2) * 5;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-        ctx.lineWidth = 1.8;
-        for (const sx of [px - 14, px + 10]) {
-          ctx.beginPath();
-          ctx.moveTo(sx, py - 12);
-          ctx.quadraticCurveTo(sx + sShift, py - 26, sx - sShift * 0.5, py - 38);
-          ctx.stroke();
-        }
+        drawRealisticFoodForeground(ctx, venue, seatedMeal, w * 0.5 - 16, trayY + 68, animTime, drawRoundedRect);
       }
 
       ctx.restore();
