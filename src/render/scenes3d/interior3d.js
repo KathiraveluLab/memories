@@ -139,6 +139,8 @@ class _Mixin {
     const isCozy = layout === 'cafe' || layout === 'restaurant' || layout === 'bakery' || layout === 'bar' || layout === 'bookshop';
     const isBrasileira = venue.id === 'cafe-a-brasileira' || venue.archStyle === 'brasileira';
     const isOrienteGrill = Boolean(theme.orienteGrill || venue.id === 'oriente-marina-restaurante');
+    const isCasteloMuseum = Boolean(theme.casteloMuseum || venue.id === 'site-castelo-sao-jorge');
+    const isCampoPequeno = venue.id === 'campo-pequeno-dome';
     const cam = this.buildCamera(state);
 
     const xMin = 56;
@@ -182,6 +184,21 @@ class _Mixin {
           [[xMin, by - 5, ceilZ - 6], [xMax, by - 5, ceilZ - 6], [xMax, by + 5, ceilZ - 6], [xMin, by + 5, ceilZ - 6]],
           isCathedral ? '#8c8376' : '#5e3c23'
         );
+      }
+    } else if (isCasteloMuseum) {
+      // Vaulted raw-brick barrel-arch ceiling courses with warm springline cove uplighting (DSCF1038, DSCF1045)
+      const brickCols = ['#b59a84', '#8f7560', '#755e4c'];
+      const ribs = 10;
+      for (let i = 0; i < ribs; i += 1) {
+        const y0 = yMin + ((yMax - yMin) * i) / ribs;
+        const y1 = yMin + ((yMax - yMin) * (i + 1)) / ribs;
+        this.drawPoly3D(ctx, cam, [[xMin, y0, ceilZ - 26], [xMin + 95, y0, ceilZ - 8], [xMin + 95, y1, ceilZ - 8], [xMin, y1, ceilZ - 26]], brickCols[i % 3], '#5c4b3e', 0.6);
+        this.drawPoly3D(ctx, cam, [[xMin + 95, y0, ceilZ - 8], [xMax - 95, y0, ceilZ - 8], [xMax - 95, y1, ceilZ - 8], [xMin + 95, y1, ceilZ - 8]], brickCols[(i + 1) % 3], '#5c4b3e', 0.6);
+        this.drawPoly3D(ctx, cam, [[xMax - 95, y0, ceilZ - 8], [xMax, y0, ceilZ - 26], [xMax, y1, ceilZ - 26], [xMax - 95, y1, ceilZ - 8]], brickCols[(i + 2) % 3], '#5c4b3e', 0.6);
+      }
+      // Hidden warm cove uplight strips along barrel springlines
+      for (const sx of [xMin + 14, xMax - 14]) {
+        this.drawLine3D(ctx, cam, [sx, yMin + 18, ceilZ - 29], [sx, yMax - 18, ceilZ - 29], 'rgba(255, 244, 200, 0.72)', 3.2);
       }
     } else if (isArena) {
       // Concert arena steel lighting trusses
@@ -239,6 +256,13 @@ class _Mixin {
         ctx.arc(0, 0, pr, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
+      }
+    }
+
+    // Campo Pequeno sweeping black-basalt ribbon bands framing cream calcada gallery floor (DSCF0252.JPG)
+    if (isCampoPequeno) {
+      for (const rx of [165, 585]) {
+        this.drawPoly3D(ctx, cam, [[rx - 14, yMin + 8, 0.5], [rx + 14, yMin + 8, 0.5], [rx + 28, yMax - 8, 0.5], [rx, yMax - 8, 0.5]], '#27272a');
       }
     }
 
@@ -338,6 +362,15 @@ class _Mixin {
         // Horizontal burgundy timber plank grooves across the dining hall walls (IMG00146.jpg)
         for (let gzLine = wainscotH + 10; gzLine < ceilZ - 12; gzLine += 11) {
           this.drawLine3D(ctx, cam, lerpW(0, gzLine), lerpW(1, gzLine), 'rgba(40, 10, 12, 0.36)', 0.9);
+        }
+      }
+      if (isCasteloMuseum) {
+        // Irregular medieval rubble-limestone masonry blocks along Castelo chamber walls (DSCF1038, DSCF1045)
+        for (let rz = wainscotH + 8; rz < ceilZ - 16; rz += 18) {
+          const shift = ((rz / 18) % 2) * 0.05;
+          for (let pu = 0.06 + shift; pu < 0.90; pu += 0.14) {
+            this.drawPoly3D(ctx, cam, [lerpW(pu, rz), lerpW(pu + 0.11, rz), lerpW(pu + 0.11, rz + 12), lerpW(pu, rz + 12)], 'rgba(92, 82, 70, 0.14)', 'rgba(68, 60, 52, 0.25)', 0.7);
+          }
         }
       }
       if (isUniversity) {
@@ -843,6 +876,33 @@ class _Mixin {
           for (let lu = 0.22; lu <= 0.78; lu += 0.08) {
             this.drawPoly3D(ctx, cam, [lerpW(lu - 0.015, 38), lerpW(lu + 0.015, 38), lerpW(lu + 0.01, 44), lerpW(lu - 0.01, 44)], '#fde047');
           }
+        } else if (isArena && isCampoPequeno) {
+          // Campo Pequeno golden-ochre vaulted gallery bays, crimson-burgundy shop portals & circular red dining disc sign (DSCF0252.JPG)
+          this.drawPoly3D(ctx, cam, [lerpW(0.04, 38), lerpW(0.96, 38), lerpW(0.96, 152), lerpW(0.04, 152)], '#e0c97f', '#9a6b3e', 1.4);
+          // Dark crimson-burgundy gallery fascia band
+          this.drawPoly3D(ctx, cam, [lerpW(0.04, 96), lerpW(0.96, 96), lerpW(0.96, 112), lerpW(0.04, 112)], '#271a18', '#7f1d1d', 1.2);
+          for (const bu of [0.18, 0.50, 0.82]) {
+            // Crimson-burgundy arched shop portals
+            this.drawPoly3D(ctx, cam, [lerpW(bu - 0.11, 0), lerpW(bu + 0.11, 0), lerpW(bu + 0.11, 78), lerpW(bu, 92), lerpW(bu - 0.11, 78)], '#2b1d1b', '#7f1d1d', 2.4);
+            this.drawPoly3D(ctx, cam, [lerpW(bu - 0.08, 6), lerpW(bu + 0.08, 6), lerpW(bu + 0.08, 70), lerpW(bu - 0.08, 70)], 'rgba(255, 224, 150, 0.34)', '#9f1239', 1.2);
+          }
+          // Circular hanging red dining disc sign
+          const discPt = this.projectWorldPt(cam, a[0] + (b[0] - a[0]) * 0.28, a[1] + 6, 128);
+          if (discPt && discPt.cz > 24 && discPt.cz < 580) {
+            const dr = clamp((10 * this.focal) / discPt.cz, 5, 20);
+            ctx.fillStyle = '#b91c1c';
+            ctx.beginPath();
+            ctx.arc(discPt.x, discPt.y, dr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = Math.max(1.2, dr * 0.14);
+            ctx.beginPath();
+            ctx.moveTo(discPt.x - dr * 0.25, discPt.y - dr * 0.4);
+            ctx.lineTo(discPt.x - dr * 0.25, discPt.y + dr * 0.4);
+            ctx.moveTo(discPt.x + dr * 0.25, discPt.y - dr * 0.4);
+            ctx.lineTo(discPt.x + dr * 0.25, discPt.y + dr * 0.4);
+            ctx.stroke();
+          }
         } else if (isArena) {
           // MEO Arena / Campo Pequeno: Pulsing Concert LED Stage Wall, Equalizer Bars & Sweeping Laser Beams!
           this.drawPoly3D(ctx, cam, [lerpW(0.08, 38), lerpW(0.92, 38), lerpW(0.92, 138), lerpW(0.08, 138)], '#090d16', '#a855f7', 2.4);
@@ -932,6 +992,27 @@ class _Mixin {
           for (const u of [0.18, 0.5, 0.82]) {
             this.drawPoly3D(ctx, cam, [lerpW(u - 0.11, 44), lerpW(u + 0.11, 44), lerpW(u + 0.11, 108), lerpW(u - 0.11, 108)], '#dbeafe', '#d97706', 2.4);
             this.drawPoly3D(ctx, cam, [lerpW(u - 0.08, 52), lerpW(u + 0.08, 52), lerpW(u + 0.08, 98), lerpW(u - 0.08, 98)], '#1d4ed8');
+          }
+        } else if (isMuseum && isCasteloMuseum) {
+          // Castelo de Sao Jorge Nucleo Museologico: illuminated white archaeological vitrines + 17th c. cobalt-blue azulejo panel (DSCF1038, DSCF1045, DSCF1048)
+          for (const vu of [0.22, 0.50]) {
+            this.drawPoly3D(ctx, cam, [lerpW(vu - 0.12, 34), lerpW(vu + 0.12, 34), lerpW(vu + 0.12, 92), lerpW(vu - 0.12, 92)], '#f8fafc', '#94a3b8', 1.6);
+            this.drawPoly3D(ctx, cam, [lerpW(vu - 0.10, 42), lerpW(vu + 0.10, 42), lerpW(vu + 0.10, 86), lerpW(vu - 0.10, 86)], 'rgba(224, 242, 254, 0.65)', '#cbd5e1', 1.0);
+            // Illuminated Islamic pottery bowls & ceramic shards
+            for (const sox of [-0.055, 0, 0.055]) {
+              this.drawPoly3D(ctx, cam, [lerpW(vu + sox - 0.018, 48), lerpW(vu + sox + 0.018, 48), lerpW(vu + sox + 0.012, 60), lerpW(vu + sox - 0.012, 60)], '#b48a5c', '#5c4033', 0.7);
+              this.drawPoly3D(ctx, cam, [lerpW(vu + sox - 0.016, 68), lerpW(vu + sox + 0.016, 68), lerpW(vu + sox + 0.012, 78), lerpW(vu + sox - 0.012, 78)], '#9e7f5a', '#4a3525', 0.7);
+            }
+          }
+          // Framed 17th-century cobalt-blue & white antique azulejo panel with scalloped border & bird/floral tiles (DSCF1048)
+          this.drawPoly3D(ctx, cam, [lerpW(0.68, 42), lerpW(0.94, 42), lerpW(0.94, 98), lerpW(0.68, 98)], '#ffffff', '#64748b', 1.6);
+          for (let row = 0; row < 3; row += 1) {
+            const tz0 = 48 + row * 15;
+            for (let col = 0; col < 5; col += 1) {
+              const tu0 = 0.70 + col * 0.044;
+              this.drawPoly3D(ctx, cam, [lerpW(tu0, tz0), lerpW(tu0 + 0.038, tz0), lerpW(tu0 + 0.038, tz0 + 13), lerpW(tu0, tz0 + 13)], '#f8fafc', '#1e3a8a', 0.9);
+              this.drawPoly3D(ctx, cam, [lerpW(tu0 + 0.008, tz0 + 3), lerpW(tu0 + 0.030, tz0 + 3), lerpW(tu0 + 0.019, tz0 + 10)], '#1d4ed8');
+            }
           }
         } else if (isMuseum) {
           // Spotlit Museum Gallery Wall with Large Framed Modernist & Maritime Canvases

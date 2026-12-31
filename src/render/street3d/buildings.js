@@ -1823,38 +1823,127 @@ class _Mixin {
         // Bronze sculpture of Marques de Pombal and lion crowning the column
         drawRectBox(cx - 12, cy - 12, cx + 12, cy + 12, gz + 126, gz + 148, '#365314', '#1a2e05', '#4d7c0f', '#14532d');
       } else if (style === 'campo-pequeno') {
-        // Elaborate 1892 Neo-Moorish Red-Brick Campo Pequeno Rotunda Complex: central arena, 4 golden-domed minaret towers, horseshoe arcades & plaza terrace
-        drawRectBox(x0 - 4, y0 + 6, x1 + 4, y1 + 4, gz, gz + 18, '#dfd6c5', '#c7beae', '#e8e0d2', '#78716c');
-        drawRectBox(x0 + 4, y0 + 10, x1 - 4, y1, gz + 18, gz + 96, '#b44123', '#8c2d17', '#7c2d12', highlighted ? '#facc15' : '#451a03');
-        // Central domed copper arena lantern
-        drawRectBox(cx - 28, cy - 24, cx + 28, cy + 24, gz + 96, gz + 122, '#9a3412', '#7c2d12', '#d97706', '#451a03');
-        // Four signature corner Moorish minaret towers with golden onion domes
-        for (const [tx, ty] of [[x0 + 10, y0 + 14], [x1 - 36, y0 + 14], [x0 + 10, y1 - 36], [x1 - 36, y1 - 36]]) {
-          drawRectBox(tx, ty, tx + 26, ty + 26, gz + 96, gz + 132, '#c2410c', '#9a3412', '#facc15', '#451a03');
-          drawRectBox(tx + 5, ty + 5, tx + 21, ty + 21, gz + 132, gz + 146, '#facc15', '#ca8a04', '#fef08a', '#78350f');
-        }
-        // Horseshoe arched colonnade windows across the front facade
+        // 1892 Neo-Mudejar terracotta-red brick Campo Pequeno rotunda & pale silver-slate bulbous onion domes (DSCF0249.JPG)
+        // Broad pale limestone plaza apron & sunken entrance wall with dark bollards
+        drawRectBox(x0 - 10, y0 + 2, x1 + 10, y1 + 16, gz, gz + 6, '#e5dfd3', '#cbc3b4', '#efe9dd', '#78716c');
         if (cam.camY > y1) {
-          for (const ox of [-58, -28, 0, 28, 58]) {
-            this.drawPoly3D(ctx, cam, [[cx + ox - 9, y1 + 0.6, gz + 26], [cx + ox + 9, y1 + 0.6, gz + 26], [cx + ox + 9, y1 + 0.6, gz + 64], [cx + ox - 9, y1 + 0.6, gz + 64]], isEvening ? '#fde68a' : '#291711', '#facc15', 1.2);
+          for (let bx = x0 - 4; bx <= x1 + 4; bx += 22) {
+            this.drawLine3D(ctx, cam, [bx, y1 + 15, gz + 6], [bx, y1 + 15, gz + 16], '#1e293b', 2.4);
+          }
+          // Sunken stair wall reading CAMPO PEQUENO
+          drawRectBox(cx - 46, y1 + 4, cx + 46, y1 + 12, gz + 6, gz + 17, '#dcd5c7', '#c2baa9', '#ede7dc', '#64748b');
+          const cpWallPt = this.projectWorldPt(cam, cx, y1 + 12.6, gz + 11.5);
+          if (cpWallPt && cpWallPt.cz > 24 && cpWallPt.cz < 680) {
+            const cps = clamp(this.focal / cpWallPt.cz, 0.35, 1.15);
+            ctx.save();
+            ctx.font = `800 ${Math.max(6, Math.round(8.2 * cps))}px Georgia, serif`;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#334155';
+            ctx.fillText('CAMPO PEQUENO', cpWallPt.x, cpWallPt.y + 2 * cps);
+            ctx.restore();
           }
         }
+        // Main terracotta-red brick Neo-Mudejar rotunda body
+        drawRectBox(x0 + 4, y0 + 10, x1 - 4, y1, gz + 6, gz + 94, '#b84d35', '#943925', '#7f2f1e', highlighted ? '#facc15' : '#4a1d14');
+        // Central protruding entrance portal bay
+        drawRectBox(cx - 26, y1 - 8, cx + 26, y1 + 4, gz + 6, gz + 104, '#be5239', '#983d27', '#80301e', '#4a1d14');
+        // Helper to draw pale silver-slate bulbous onion dome + slender spire
+        const drawOnionDome = (dx, dy, baseZ, r, h) => {
+          const baseP = this.projectWorldPt(cam, dx, dy, baseZ);
+          const midP = this.projectWorldPt(cam, dx, dy, baseZ + h * 0.48);
+          const tipP = this.projectWorldPt(cam, dx, dy, baseZ + h);
+          if (!baseP || !midP || !tipP || baseP.cz < 18) return;
+          const sr = clamp((r * this.focal) / baseP.cz, 4, 48);
+          ctx.save();
+          const domeGrad = typeof ctx.createLinearGradient === 'function'
+            ? ctx.createLinearGradient(midP.x - sr, midP.y, midP.x + sr, midP.y)
+            : null;
+          if (domeGrad) {
+            domeGrad.addColorStop(0, isEvening ? '#475569' : '#94a3b8');
+            domeGrad.addColorStop(0.38, isEvening ? '#cbd5e1' : '#f1f5f9');
+            domeGrad.addColorStop(1, isEvening ? '#334155' : '#64748b');
+            ctx.fillStyle = domeGrad;
+          } else {
+            ctx.fillStyle = isEvening ? '#64748b' : '#cbd5e1';
+          }
+          ctx.beginPath();
+          ctx.moveTo(baseP.x - sr * 0.58, baseP.y);
+          ctx.bezierCurveTo(midP.x - sr * 1.18, midP.y + sr * 0.12, midP.x - sr * 0.65, midP.y - sr * 0.65, tipP.x, tipP.y + sr * 0.25);
+          ctx.bezierCurveTo(midP.x + sr * 0.65, midP.y - sr * 0.65, midP.x + sr * 1.18, midP.y + sr * 0.12, baseP.x + sr * 0.58, baseP.y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = isEvening ? '#1e293b' : '#475569';
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+          // Slender finial spire
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = Math.max(1.0, sr * 0.08);
+          ctx.beginPath();
+          ctx.moveTo(tipP.x, tipP.y + sr * 0.28);
+          ctx.lineTo(tipP.x, tipP.y - sr * 0.55);
+          ctx.stroke();
+          ctx.restore();
+        };
+        // Central drum & towering silver onion dome (gz+94..158)
+        drawRectBox(cx - 24, cy - 22, cx + 24, cy + 22, gz + 94, gz + 112, '#c8d0da', '#94a3b8', '#cbd5e1', '#475569');
+        drawOnionDome(cx, cy, gz + 110, 26, 50);
+        // 4 corner brick turrets topped by smaller silver bulbous onion domes
+        for (const [tx, ty] of [[x0 + 8, y0 + 14], [x1 - 30, y0 + 14], [x0 + 8, y1 - 24], [x1 - 30, y1 - 24]]) {
+          drawRectBox(tx, ty, tx + 22, ty + 22, gz + 94, gz + 118, '#c05338', '#963b25', '#cbd5e1', '#4a1d14');
+          drawOnionDome(tx + 11, ty + 11, gz + 118, 12.5, 28);
+        }
+        // 3 rhythmic tiers of dark Moorish horseshoe-arch windows + central portal & vertical banners
+        if (cam.camY > y1 - 4) {
+          for (const rz of [gz + 24, gz + 48, gz + 70]) {
+            for (const ox of [-68, -46, 46, 68]) {
+              this.drawPoly3D(ctx, cam, [[cx + ox - 5.5, y1 + 0.5, rz], [cx + ox + 5.5, y1 + 0.5, rz], [cx + ox + 5.5, y1 + 0.5, rz + 14], [cx + ox, y1 + 0.5, rz + 18], [cx + ox - 5.5, y1 + 0.5, rz + 14]], isEvening ? '#fde68a' : '#26140f', '#f1ece2', 0.8);
+            }
+          }
+          // Dark Moorish keyhole portal arch
+          this.drawPoly3D(ctx, cam, [[cx - 12, y1 + 4.5, gz + 6], [cx + 12, y1 + 4.5, gz + 6], [cx + 12, y1 + 4.5, gz + 38], [cx, y1 + 4.5, gz + 48], [cx - 12, y1 + 4.5, gz + 38]], isEvening ? '#fef08a' : '#1f120e', '#cbd5e1', 1.3);
+          // Flanking vertical event banners (dark navy left, crimson right)
+          this.drawPoly3D(ctx, cam, [[cx - 23, y1 + 4.6, gz + 54], [cx - 11, y1 + 4.6, gz + 54], [cx - 11, y1 + 4.6, gz + 94], [cx - 23, y1 + 4.6, gz + 94]], '#1e293b', '#e2e8f0', 0.8);
+          this.drawPoly3D(ctx, cam, [[cx + 11, y1 + 4.6, gz + 54], [cx + 23, y1 + 4.6, gz + 54], [cx + 23, y1 + 4.6, gz + 94], [cx + 11, y1 + 4.6, gz + 94]], '#9f1239', '#fef08a', 0.8);
+        }
       } else if (style === 'alameda-fountain') {
-        // 1948 Monumental Fonte Luminosa limestone colonnade with arched recesses, bronze sculptures, cascading water domes & dramatic night uplighting
-        drawRectBox(x0 + 4, y0 + 8, x1 - 4, y0 + 62, gz, gz + 96, isEvening ? '#d8dee8' : '#f1f5f9', '#cbd5e1', '#94a3b8', highlighted ? '#facc15' : '#475569');
-        drawRectBox(x0 + 8, y0 + 62, x1 - 8, y1, gz, gz + 22, '#e2e8f0', '#cbd5e1', isEvening ? '#0f2c4c' : '#0284c7', '#475569');
-        // 5 dark arched recesses & dramatic upward warm-white/golden floodlight beams at night
+        // 1948 Monumental Fonte Luminosa pale ashlar Lioz limestone colonnade, parapet balustrade, 3 cascading curtain waterfalls & curved jet basin (DSCF0282, DSCF0286, DSCF0292)
+        drawRectBox(x0 + 4, y0 + 8, x1 - 4, y0 + 62, gz, gz + 92, isEvening ? '#cbd5e1' : '#e8e6e1', isEvening ? '#94a3b8' : '#d4d1ca', '#f1f5f9', highlighted ? '#facc15' : '#64748b');
+        // Continuous carved white stone parapet balustrade crowning the colonnade
+        drawRectBox(x0 + 4, y0 + 54, x1 - 4, y0 + 62, gz + 92, gz + 104, '#f8fafc', '#cbd5e1', '#ffffff', '#64748b');
+        if (cam.camY > y0 + 56) {
+          for (let bx = x0 + 12; bx <= x1 - 12; bx += 9) {
+            this.drawLine3D(ctx, cam, [bx, y0 + 62.5, gz + 93], [bx, y0 + 62.5, gz + 102], '#94a3b8', 1.3);
+          }
+          // Flanking left & right bas-relief limestone wing panels
+          for (const px of [x0 + 10, x1 - 28]) {
+            this.drawPoly3D(ctx, cam, [[px, y0 + 62.5, gz + 26], [px + 18, y0 + 62.5, gz + 26], [px + 18, y0 + 62.5, gz + 80], [px, y0 + 62.5, gz + 80]], '#dcd9d2', '#94a3b8', 1.0);
+          }
+        }
+        // Stepped semicircular reflecting basin rim
+        drawRectBox(x0 + 6, y0 + 62, x1 - 6, y1, gz, gz + 20, '#dcd9d2', '#c8c4bc', isEvening ? '#0f2c4c' : '#0284c7', '#475569');
+        // 3 monumental recessed colonnade water-alcoves (left, wide twin-pier center, right)
         if (cam.camY > y0 + 60) {
-          for (const ox of [-56, -28, 0, 28, 56]) {
-            const ax = cx + ox;
-            this.drawPoly3D(ctx, cam, [[ax - 9, y0 + 62.6, gz + 22], [ax + 9, y0 + 62.6, gz + 22], [ax + 9, y0 + 62.6, gz + 66], [ax, y0 + 62.6, gz + 76], [ax - 9, y0 + 62.6, gz + 66]], isEvening ? '#3c3224' : '#64748b', '#94a3b8', 1);
+          const alcoves = [
+            { ax: cx - 56, aw: 26 },
+            { ax: cx, aw: 46 },
+            { ax: cx + 56, aw: 26 }
+          ];
+          for (const al of alcoves) {
+            this.drawPoly3D(ctx, cam, [[al.ax - al.aw * 0.5, y0 + 62.6, gz + 20], [al.ax + al.aw * 0.5, y0 + 62.6, gz + 20], [al.ax + al.aw * 0.5, y0 + 62.6, gz + 76], [al.ax - al.aw * 0.5, y0 + 62.6, gz + 76]], isEvening ? '#3c3224' : '#475569', '#94a3b8', 1.1);
+            // Thick foaming white cascading curtain waterfall pouring into basin
+            const pulse = Math.sin(animTime * 4.5 + al.ax) * 3;
+            this.drawPoly3D(ctx, cam, [[al.ax - al.aw * 0.44, y0 + 63.2, gz + 64], [al.ax + al.aw * 0.44, y0 + 63.2, gz + 64], [al.ax + al.aw * 0.52, y1 - 14, gz + 20.5], [al.ax - al.aw * 0.52, y1 - 14, gz + 20.5]], isEvening ? 'rgba(255, 248, 214, 0.72)' : 'rgba(240, 249, 255, 0.84)');
+            for (let si = -2; si <= 2; si += 1) {
+              const sx = al.ax + si * (al.aw * 0.16);
+              this.drawLine3D(ctx, cam, [sx, y0 + 63.4, gz + 64], [sx + pulse * 0.3, y1 - 12, gz + 20.6], '#ffffff', 1.7);
+            }
             if (isEvening && typeof ctx.createRadialGradient === 'function') {
-              const upPt = this.projectWorldPt(cam, ax, y0 + 64, gz + 48);
+              const upPt = this.projectWorldPt(cam, al.ax, y0 + 64, gz + 48);
               if (upPt && upPt.cz > 20) {
-                const ur = clamp((36 * this.focal) / upPt.cz, 14, 96);
+                const ur = clamp((42 * this.focal) / upPt.cz, 16, 110);
                 const ug = ctx.createRadialGradient(upPt.x, upPt.y + ur * 0.3, 2, upPt.x, upPt.y, ur);
-                ug.addColorStop(0, 'rgba(255, 240, 188, 0.48)');
-                ug.addColorStop(0.5, 'rgba(254, 215, 118, 0.20)');
+                ug.addColorStop(0, 'rgba(255, 240, 188, 0.5)');
+                ug.addColorStop(0.55, 'rgba(254, 215, 118, 0.2)');
                 ug.addColorStop(1, 'rgba(254, 215, 118, 0)');
                 ctx.fillStyle = ug;
                 ctx.beginPath();
@@ -1863,24 +1952,218 @@ class _Mixin {
               }
             }
           }
-        }
-        // Dark bronze sculpted sea-horse / triton silhouette figures flanking central cascade
-        for (const ox of [-38, 38]) {
-          drawRectBox(cx + ox - 6, y1 - 30, cx + ox + 6, y1 - 18, gz + 22, gz + 44, '#2f2923', '#1f1a16', '#3d352d', '#181410');
-        }
-        // Stepped foaming cascading white-gold water domes & illuminated arcs
-        for (const ox of [-52, -26, 0, 26, 52]) {
-          const jh = (ox === 0 ? 112 : 84) + Math.sin(animTime * 5 + ox) * 8;
-          this.drawLine3D(ctx, cam, [cx + ox, y1 - 24, gz + 22], [cx + ox, y1 - 24, gz + jh], isEvening ? '#fff8d6' : '#e0f2fe', isEvening ? 4.2 : 3.4);
-          this.drawPoly3D(
-            ctx,
-            cam,
-            [[cx + ox - 14, y1 - 22, gz + 22], [cx + ox + 14, y1 - 22, gz + 22], [cx + ox + 8, y1 - 22, gz + jh * 0.62], [cx + ox - 8, y1 - 22, gz + jh * 0.62]],
-            isEvening ? 'rgba(255, 244, 200, 0.36)' : 'rgba(224, 242, 254, 0.38)'
-          );
+          // 3 sculpted dark-bronze triton/seahorse silhouette figures & taller arcing perimeter fountain jets
+          for (const ox of [-38, 0, 38]) {
+            this.drawLine3D(ctx, cam, [cx + ox, y1 - 19, gz + 20], [cx + ox, y1 - 19, gz + 38], '#2b2520', 5.0);
+            this.drawLine3D(ctx, cam, [cx + ox - 5, y1 - 19, gz + 28], [cx + ox + 5, y1 - 19, gz + 35], '#3a322a', 2.8);
+          }
+          for (let ji = -5; ji <= 5; ji += 1) {
+            const jx = cx + ji * 14;
+            const arcH = 52 + Math.sin(animTime * 5 + ji * 0.8) * 6;
+            this.drawLine3D(ctx, cam, [jx, y1 - 2, gz + 20.5], [jx * 0.996 + cx * 0.004, y1 - 16, gz + arcH], 'rgba(240, 249, 255, 0.92)', 1.7);
+          }
         }
         if (isEvening) {
           this.drawGroundGlowPool3D?.(ctx, cam, cx, y1 + 12, gz + 0.5, 96, 46, 'rgba(255, 232, 168, 0.32)', 'rgba(255, 232, 168, 0)');
+        }
+      } else if (style === 'castelo-sao-jorge') {
+        // 11th-century Moorish Castelo de Sao Jorge hilltop citadel (DSCF0950, DSCF0958, DSCF0967, DSCF0980, DSCF0985, DSCF0995, DSCF1005, DSCF1014)
+        // Lower weathered limestone rubble curtain wall + dry-moat terrace apron
+        drawRectBox(x0 + 4, y0 + 24, x1 - 4, y1 - 18, gz, gz + 64, '#cfc5b2', '#b4a895', '#ded6c5', highlighted ? '#facc15' : '#57534e');
+        // Upper inner keep curtain wall
+        drawRectBox(x0 + 22, y0 + 8, x1 - 22, y0 + 52, gz + 64, gz + 112, '#c5ba9e', '#a99d83', '#d6cbb5', '#57534e');
+        // 4 crenellated square keep towers (left, tall central Torre de Ulisses, right, rear)
+        const towers = [
+          [x0 + 2, y0 + 20, x0 + 40, y0 + 62, gz + 128],
+          [cx - 24, y0 + 6, cx + 24, y0 + 48, gz + 156],
+          [x1 - 40, y0 + 20, x1 - 2, y0 + 62, gz + 128],
+          [x0 + 44, y0 + 4, x0 + 78, y0 + 36, gz + 120]
+        ];
+        for (const [tx0, ty0, tx1, ty1, th] of towers) {
+          drawRectBox(tx0, ty0, tx1, ty1, gz, th, '#d4cab6', '#b8ad96', '#c8bea8', '#57534e');
+          for (let mx = tx0 + 2; mx < tx1 - 4; mx += 11) {
+            drawRectBox(mx, ty1 - 6, mx + 6, ty1, th, th + 9, '#d8d0c0', '#bfb5a2', '#e4dccb', '#57534e');
+          }
+          if (cam.camY > ty1 - 4) {
+            // Narrow medieval arrow slits
+            this.drawPoly3D(ctx, cam, [[(tx0 + tx1) * 0.5 - 1.8, ty1 + 0.5, th - 36], [(tx0 + tx1) * 0.5 + 1.8, ty1 + 0.5, th - 36], [(tx0 + tx1) * 0.5 + 1.8, ty1 + 0.5, th - 14], [(tx0 + tx1) * 0.5 - 1.8, ty1 + 0.5, th - 14]], '#292524');
+          }
+        }
+        // Crenellated merlons along lower curtain wall
+        for (let mx = x0 + 14; mx < x1 - 14; mx += 14) {
+          drawRectBox(mx, y1 - 24, mx + 7, y1 - 18, gz + 64, gz + 73, '#d4cab6', '#b4a895', '#e4dccb', '#57534e');
+        }
+        // Fluttering Portuguese green-and-red flag crowning Torre de Ulisses
+        this.drawLine3D(ctx, cam, [cx, y0 + 28, gz + 156], [cx, y0 + 28, gz + 198], '#cbd5e1', 2.2);
+        const fWave = Math.sin(animTime * 4) * 3;
+        this.drawPoly3D(ctx, cam, [[cx, y0 + 28, gz + 180], [cx + 12, y0 + 28, gz + 180 + fWave * 0.3], [cx + 12, y0 + 28, gz + 196 + fWave * 0.3], [cx, y0 + 28, gz + 196]], '#006600');
+        this.drawPoly3D(ctx, cam, [[cx + 12, y0 + 28, gz + 180 + fWave * 0.3], [cx + 30, y0 + 28, gz + 180 + fWave], [cx + 30, y0 + 28, gz + 196 + fWave], [cx + 12, y0 + 28, gz + 196 + fWave * 0.3]], '#dc2626');
+        // Arched medieval stone gateway + dry-moat footbridge & timber stakes (DSCF0995.JPG)
+        if (cam.camY > y1 - 24) {
+          this.drawPoly3D(ctx, cam, [[cx - 16, y1 - 17.4, gz + 2], [cx + 16, y1 - 17.4, gz + 2], [cx + 16, y1 - 17.4, gz + 34], [cx, y1 - 17.4, gz + 44], [cx - 16, y1 - 17.4, gz + 34]], '#1c1917', '#78716c', 1.2);
+          drawRectBox(cx - 18, y1 - 18, cx + 18, y1 + 4, gz, gz + 4, '#c7beae', '#a89f90', '#e5ded0', '#57534e');
+          for (const sx of [cx + 26, cx + 38, cx + 50, cx + 62]) {
+            this.drawLine3D(ctx, cam, [sx, y1 - 12, gz], [sx + 3, y1 - 2, gz + 22], '#5c4033', 2.4);
+          }
+          // Bronze Statue of Dom Afonso Henriques on tall cylindrical granite pedestal (DSCF0950.JPG)
+          const stX = x0 + 44;
+          const stY = y1 - 6;
+          drawRectBox(stX - 9, stY - 9, stX + 9, stY + 9, gz, gz + 8, '#a8a29e', '#78716c', '#d6d3d1', '#44403c');
+          drawRectBox(stX - 5.5, stY - 5.5, stX + 5.5, stY + 5.5, gz + 8, gz + 36, '#d6d3d1', '#a8a29e', '#e7e5e4', '#57534e');
+          this.drawLine3D(ctx, cam, [stX, stY, gz + 36], [stX, stY, gz + 54], '#292524', 5.0);
+          // 2 black cast-iron Miradouro cannons on rough granite boulders (DSCF0958.JPG)
+          for (const cnX of [x1 - 48, x1 - 24]) {
+            drawRectBox(cnX - 5, y1 - 10, cnX + 5, y1 - 2, gz, gz + 8, '#78716c', '#57534e', '#a8a29e', '#292524');
+            this.drawLine3D(ctx, cam, [cnX, y1 - 6, gz + 8], [cnX - 10, y1 + 4, gz + 13], '#18181b', 4.6);
+          }
+          // Carved stone well with scrolled wrought-iron pulley arch (DSCF1005.JPG)
+          const wlX = x0 + 82;
+          const wlY = y1 - 8;
+          drawRectBox(wlX - 7, wlY - 7, wlX + 7, wlY + 7, gz, gz + 11, '#d6cbb5', '#b4a895', '#475569', '#57534e');
+          this.drawLine3D(ctx, cam, [wlX - 6, wlY, gz + 11], [wlX - 6, wlY, gz + 25], '#18181b', 1.6);
+          this.drawLine3D(ctx, cam, [wlX + 6, wlY, gz + 11], [wlX + 6, wlY, gz + 25], '#18181b', 1.6);
+          this.drawLine3D(ctx, cam, [wlX - 6, wlY, gz + 25], [wlX + 6, wlY, gz + 25], '#18181b', 1.6);
+          // 1963 polychrome azulejo rooftop panorama mural plaque positioned clear of Dom Afonso Henriques (DSCF0967.JPG)
+          this.drawPoly3D(ctx, cam, [[x0 + 58, y1 - 17.3, gz + 12], [x0 + 98, y1 - 17.3, gz + 12], [x0 + 98, y1 - 17.3, gz + 28], [x0 + 58, y1 - 17.3, gz + 28]], '#e0f2fe', '#1e3a8a', 1.3);
+          this.drawPoly3D(ctx, cam, [[x0 + 58, y1 - 17.1, gz + 12], [x0 + 98, y1 - 17.1, gz + 12], [x0 + 98, y1 - 17.1, gz + 15], [x0 + 58, y1 - 17.1, gz + 15]], '#1e3a8a');
+          for (let mx = x0 + 62; mx <= x0 + 92; mx += 6) {
+            this.drawPoly3D(ctx, cam, [[mx, y1 - 17.0, gz + 16], [mx + 4.5, y1 - 17.0, gz + 16], [mx + 4.5, y1 - 17.0, gz + 21], [mx, y1 - 17.0, gz + 21]], mx % 12 === 0 ? '#b91c1c' : '#334155');
+            this.drawPoly3D(ctx, cam, [[mx, y1 - 17.0, gz + 22], [mx + 4.5, y1 - 17.0, gz + 22], [mx + 4.5, y1 - 17.0, gz + 25.5], [mx, y1 - 17.0, gz + 25.5]], mx % 12 === 0 ? '#0284c7' : '#d97706');
+          }
+          // Seated tuxedo cat by wall (DSCF0985.JPG) & tabby cat peeking between merlons (DSCF1014.JPG)
+          const cat1 = this.projectWorldPt(cam, cx - 28, y1 - 10, gz + 6);
+          if (cat1 && cat1.cz > 18 && cat1.cz < 480) {
+            const cs = clamp(this.focal / cat1.cz, 0.35, 1.3);
+            ctx.fillStyle = '#18181b';
+            ctx.beginPath();
+            ctx.ellipse(cat1.x, cat1.y, 4 * cs, 5 * cs, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.arc(cat1.x, cat1.y - 4.5 * cs, 2.5 * cs, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          const cat2 = this.projectWorldPt(cam, x0 + 62, y1 - 21, gz + 67);
+          if (cat2 && cat2.cz > 18 && cat2.cz < 520) {
+            const cs = clamp(this.focal / cat2.cz, 0.35, 1.2);
+            ctx.fillStyle = '#5c4b3c';
+            ctx.beginPath();
+            ctx.arc(cat2.x, cat2.y, 2.8 * cs, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else if (style === 'areeiro-tower') {
+        // 1943 dusty-rose Estado Novo Torre do Areeiro arcade block, stepped tower, triple arched loggia, hipped roof & star finial (DSCF0297, DSCF0298)
+        drawRectBox(x0 + 4, y0 + 14, x1 - 4, y1, gz, gz + 86, '#b89e98', '#9c837d', '#b84a32', highlighted ? '#facc15' : '#574a47');
+        // Stepped central Torre do Areeiro rising to gz + 150
+        drawRectBox(cx - 32, y0 + 10, cx + 32, y1 - 8, gz + 86, gz + 142, '#c5aca6', '#a8908a', '#9c837d', '#574a47');
+        // Steep terracotta hipped roof & dormer attic windows
+        this.drawPoly3D(ctx, cam, [[cx - 34, y1 - 6, gz + 142], [cx + 34, y1 - 6, gz + 142], [cx + 16, cy, gz + 166], [cx - 16, cy, gz + 166]], '#b84a32', '#7c2d12', 1.2);
+        this.drawPoly3D(ctx, cam, [[cx - 34, y0 + 8, gz + 142], [cx + 34, y0 + 8, gz + 142], [cx + 16, cy, gz + 166], [cx - 16, cy, gz + 166]], '#9a3412', '#7c2d12', 1.0);
+        // Wrought-iron star/armillary finial at apex
+        this.drawLine3D(ctx, cam, [cx, cy, gz + 166], [cx, cy, gz + 184], '#1e293b', 2.0);
+        const stPt = this.projectWorldPt(cam, cx, cy, gz + 182);
+        if (stPt && stPt.cz > 24 && stPt.cz < 840) {
+          const ss = clamp(this.focal / stPt.cz, 0.35, 1.3);
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = Math.max(1.2, 1.8 * ss);
+          for (let ri = 0; ri < 4; ri += 1) {
+            const ang = (ri / 4) * Math.PI;
+            ctx.beginPath();
+            ctx.moveTo(stPt.x - Math.cos(ang) * 7 * ss, stPt.y - Math.sin(ang) * 7 * ss);
+            ctx.lineTo(stPt.x + Math.cos(ang) * 7 * ss, stPt.y + Math.sin(ang) * 7 * ss);
+            ctx.stroke();
+          }
+        }
+        if (cam.camY > y1 - 8) {
+          // Ground-level arched colonnade
+          for (let ax = x0 + 24; ax < x1 - 18; ax += 32) {
+            this.drawPoly3D(ctx, cam, [[ax - 9, y1 + 0.5, gz], [ax + 9, y1 + 0.5, gz], [ax + 9, y1 + 0.5, gz + 24], [ax, y1 + 0.5, gz + 30], [ax - 9, y1 + 0.5, gz + 24]], isEvening ? '#fde68a' : '#2f2624', '#e8e0d8', 1.0);
+          }
+          // Rhythmic white-trimmed windows
+          for (const rz of [gz + 44, gz + 64]) {
+            for (let wx = x0 + 20; wx < x1 - 22; wx += 26) {
+              this.drawPoly3D(ctx, cam, [[wx, y1 + 0.5, rz], [wx + 12, y1 + 0.5, rz], [wx + 12, y1 + 0.5, rz + 12], [wx, y1 + 0.5, rz + 12]], isEvening ? '#fef08a' : '#334155', '#f8fafc', 1.0);
+            }
+          }
+          // Triple white-framed arched belvedere loggia windows on tower
+          for (const ox of [-18, 0, 18]) {
+            this.drawPoly3D(ctx, cam, [[cx + ox - 5.5, y1 - 7.4, gz + 114], [cx + ox + 5.5, y1 - 7.4, gz + 114], [cx + ox + 5.5, y1 - 7.4, gz + 132], [cx + ox, y1 - 7.4, gz + 137], [cx + ox - 5.5, y1 - 7.4, gz + 132]], isEvening ? '#fde68a' : '#334155', '#f8fafc', 1.2);
+          }
+        }
+      } else if (style === 'areeiro-arcade') {
+        // Praca Francisco Sa Carneiro dusty-rose Estado Novo colonnade block
+        drawRectBox(x0 + 4, y0 + 12, x1 - 4, y1, gz, gz + 82, '#bca29c', '#9e8580', '#b84a32', highlighted ? '#facc15' : '#574a47');
+        if (cam.camY > y1 - 2) {
+          for (let ax = x0 + 24; ax < x1 - 20; ax += 32) {
+            this.drawPoly3D(ctx, cam, [[ax - 9, y1 + 0.5, gz], [ax + 9, y1 + 0.5, gz], [ax + 9, y1 + 0.5, gz + 24], [ax, y1 + 0.5, gz + 30], [ax - 9, y1 + 0.5, gz + 24]], isEvening ? '#fde68a' : '#2f2624', '#e8e0d8', 1.0);
+          }
+          for (const rz of [gz + 44, gz + 64]) {
+            for (let wx = x0 + 22; wx < x1 - 24; wx += 28) {
+              this.drawPoly3D(ctx, cam, [[wx, y1 + 0.5, rz], [wx + 12, y1 + 0.5, rz], [wx + 12, y1 + 0.5, rz + 12], [wx, y1 + 0.5, rz + 12]], isEvening ? '#fef08a' : '#334155', '#f8fafc', 1.0);
+            }
+          }
+        }
+      } else if (style === 'arco-rua-augusta') {
+        // 1775 Triumphal Arco da Rua Augusta pale Lioz limestone Corinthian arch (IMG00118, IMG00119)
+        const stone = isEvening ? '#e5dfd3' : '#f2ece0';
+        const sideS = isEvening ? '#c8c0b2' : '#dcd4c4';
+        // Left & right monumental piers flanking open vaulted archway
+        drawRectBox(x0 + 4, y0 + 18, cx - 22, y1, gz, gz + 114, stone, sideS, '#e8e0d2', highlighted ? '#facc15' : '#64748b');
+        drawRectBox(cx + 22, y0 + 18, x1 - 4, y1, gz, gz + 114, stone, sideS, '#e8e0d2', highlighted ? '#facc15' : '#64748b');
+        // Upper entablature, frieze & sculpted coat-of-arms attic
+        drawRectBox(x0 + 2, y0 + 16, x1 - 2, y1 + 2, gz + 76, gz + 128, stone, sideS, '#f5efe2', '#64748b');
+        // Warm recessed evening archway glow looking down Rua Augusta
+        if (cam.camY > y1 - 4) {
+          this.drawPoly3D(ctx, cam, [[cx - 22, y1 - 8, gz], [cx + 22, y1 - 8, gz], [cx + 22, y1 - 8, gz + 62], [cx, y1 - 8, gz + 76], [cx - 22, y1 - 8, gz + 62]], isEvening ? '#2b241d' : '#334155', '#d6cfc2', 1.2);
+          if (isEvening && typeof ctx.createRadialGradient === 'function') {
+            const agPt = this.projectWorldPt(cam, cx, y1 - 2, gz + 38);
+            if (agPt && agPt.cz > 24) {
+              const ar = clamp((48 * this.focal) / agPt.cz, 18, 120);
+              const ag = ctx.createRadialGradient(agPt.x, agPt.y, 4, agPt.x, agPt.y, ar);
+              ag.addColorStop(0, 'rgba(255, 224, 150, 0.45)');
+              ag.addColorStop(1, 'rgba(255, 210, 120, 0)');
+              ctx.fillStyle = ag;
+              ctx.beginPath();
+              ctx.arc(agPt.x, agPt.y, ar, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          // 6 fluted twin Corinthian columns across front face
+          for (const colX of [x0 + 14, x0 + 28, cx - 26, cx + 26, x1 - 28, x1 - 14]) {
+            this.drawLine3D(ctx, cam, [colX, y1 + 1.5, gz + 2], [colX, y1 + 1.5, gz + 76], '#faf7f0', 4.6);
+            this.drawLine3D(ctx, cam, [colX - 3, y1 + 1.5, gz + 75], [colX + 3, y1 + 1.5, gz + 75], '#d6cbb5', 2.8);
+          }
+          // Sculpted central Portuguese coat-of-arms oval & classical statues
+          this.drawPoly3D(ctx, cam, [[cx - 10, y1 + 2.6, gz + 86], [cx + 10, y1 + 2.6, gz + 86], [cx + 10, y1 + 2.6, gz + 110], [cx - 10, y1 + 2.6, gz + 110]], '#d6cbb5', '#78716c', 1.1);
+          for (const sx of [cx - 32, cx + 32]) {
+            this.drawLine3D(ctx, cam, [sx, y1 + 2.6, gz + 84], [sx, y1 + 2.6, gz + 108], '#e7e0d2', 4.2);
+          }
+        }
+        // Crowning allegorical Glory statue group silhouetted atop arch
+        for (const [sx, sh] of [[cx - 14, 146], [cx, 158], [cx + 14, 146]]) {
+          this.drawLine3D(ctx, cam, [sx, cy + 16, gz + 128], [sx, cy + 16, gz + sh], isEvening ? '#fff8dc' : '#dcd4c4', 4.8);
+        }
+      } else if (style === 'rossio-santa-justa') {
+        // 1890 Neo-Manueline Estacao do Rossio twin horseshoe portals & carved balustrade (IMG00122.jpg)
+        drawRectBox(x0 + 4, y0 + 12, x1 - 4, y1, gz, gz + 86, '#efe9dd', '#d6cec0', '#cbd5e1', highlighted ? '#facc15' : '#64748b');
+        drawRectBox(cx - 20, y0 + 18, cx + 20, y1 - 8, gz + 86, gz + 126, '#e7dfd0', '#cfc6b5', '#b84a32', '#57534e');
+        if (cam.camY > y1 - 2) {
+          for (const hx of [cx - 34, cx + 34]) {
+            this.drawPoly3D(ctx, cam, [[hx - 20, y1 + 0.6, gz + 2], [hx + 20, y1 + 0.6, gz + 2], [hx + 22, y1 + 0.6, gz + 44], [hx, y1 + 0.6, gz + 58], [hx - 22, y1 + 0.6, gz + 44]], isEvening ? '#fde68a' : '#26201b', '#d6cbb5', 1.4);
+          }
+          // Carved clock medallion on central turret
+          const clk = this.projectWorldPt(cam, cx, y1 - 7.4, gz + 106);
+          if (clk && clk.cz > 24 && clk.cz < 720) {
+            const cr = clamp((7.5 * this.focal) / clk.cz, 3.5, 16);
+            ctx.fillStyle = '#fef9c3';
+            ctx.beginPath();
+            ctx.arc(clk.x, clk.y, cr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          }
         }
       } else if (style === 'oriente-calatrava') {
         // Santiago Calatrava soaring white steel gothic tree-arches at Gare do Oriente + Oceanario pavilion

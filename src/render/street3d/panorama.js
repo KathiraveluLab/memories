@@ -814,10 +814,34 @@ class _Mixin {
       for (const [tx, tw, th] of [[-58, 22, 34], [-12, 26, 38], [38, 22, 32]]) {
         ctx.fillStyle = towerCol;
         ctx.fillRect(cx + tx, hy - 24 - th, tw, th);
+        // Narrow dark medieval arrow slits on towers
+        ctx.fillStyle = isEvening ? '#0f172a' : '#292524';
+        ctx.fillRect(cx + tx + tw * 0.5 - 1.2, hy - 14 - th, 2.4, 9);
         // Crenellated merlons along each tower top
+        ctx.fillStyle = towerCol;
         for (let m = 0; m < tw - 3; m += 6) {
           ctx.fillRect(cx + tx + m, hy - 28 - th, 3.8, 4);
         }
+      }
+      // Fluttering Portuguese green-and-red flag crowning central keep tower
+      ctx.strokeStyle = isEvening ? '#94a3b8' : '#e2e8f0';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx + 1, hy - 66);
+      ctx.lineTo(cx + 1, hy - 86);
+      ctx.stroke();
+      ctx.fillStyle = '#006600';
+      ctx.fillRect(cx + 1, hy - 86, 6, 9);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(cx + 7, hy - 86, 9, 9);
+      if (isEvening && typeof ctx.createRadialGradient === 'function') {
+        const cGlow = ctx.createRadialGradient(cx, hy - 42, 8, cx, hy - 42, 92);
+        cGlow.addColorStop(0, 'rgba(255, 226, 150, 0.32)');
+        cGlow.addColorStop(1, 'rgba(255, 210, 120, 0)');
+        ctx.fillStyle = cGlow;
+        ctx.beginPath();
+        ctx.arc(cx, hy - 42, 92, 0, Math.PI * 2);
+        ctx.fill();
       }
       for (let m = -52; m <= 50; m += 9) {
         ctx.fillStyle = wallCol;
@@ -1498,6 +1522,22 @@ class _Mixin {
       this.drawLine3D(ctx, cam, [vp.x, vp.y, gz], [vp.x, vp.y, gz + railH + 7], '#d6cfc2', 6.5);
       this.drawPoly3D(ctx, cam, [[vp.x - 16, vp.y - 4, gz + railH + 7], [vp.x + 16, vp.y - 4, gz + railH + 7], [vp.x + 16, vp.y + 4, gz + railH + 9], [vp.x - 16, vp.y + 4, gz + railH + 9]], '#b45309', '#fef08a', 1.4);
 
+      if (vp.id === 'miradouro-castelo-graca') {
+        // 2 black cast-iron Castelo cannons on rough granite boulders facing SW toward Tagus (DSCF0958)
+        for (const cxOff of [-38, 38]) {
+          const bx = vp.x + cxOff;
+          this.drawPoly3D(ctx, cam, [[bx - 7, vp.y - 6, gz], [bx + 7, vp.y - 6, gz], [bx + 5, vp.y - 6, gz + 9], [bx - 5, vp.y - 6, gz + 9]], '#78716c', '#292524', 0.9);
+          this.drawLine3D(ctx, cam, [bx, vp.y - 6, gz + 9], [bx - 11, vp.y + 6, gz + 15], '#18181b', 4.8);
+        }
+        // 1963 polychrome azulejo rooftop panorama tile plaque with tiny terracotta roofs & cobalt border (DSCF0967)
+        this.drawPoly3D(ctx, cam, [[vp.x - 24, vp.y - 2, gz + 2], [vp.x + 24, vp.y - 2, gz + 2], [vp.x + 24, vp.y - 2, gz + 17], [vp.x - 24, vp.y - 2, gz + 17]], '#e0f2fe', '#1e3a8a', 1.3);
+        this.drawPoly3D(ctx, cam, [[vp.x - 24, vp.y - 1.8, gz + 2], [vp.x + 24, vp.y - 1.8, gz + 2], [vp.x + 24, vp.y - 1.8, gz + 4.8], [vp.x - 24, vp.y - 1.8, gz + 4.8]], '#1e3a8a');
+        for (let tx = vp.x - 20; tx <= vp.x + 16; tx += 7.5) {
+          this.drawPoly3D(ctx, cam, [[tx, vp.y - 1.7, gz + 6], [tx + 5.5, vp.y - 1.7, gz + 6], [tx + 5.5, vp.y - 1.7, gz + 10.5], [tx, vp.y - 1.7, gz + 10.5]], Math.round(tx) % 2 === 0 ? '#b91c1c' : '#475569');
+          this.drawPoly3D(ctx, cam, [[tx, vp.y - 1.7, gz + 11.5], [tx + 5.5, vp.y - 1.7, gz + 11.5], [tx + 5.5, vp.y - 1.7, gz + 15], [tx, vp.y - 1.7, gz + 15]], Math.round(tx) % 2 === 0 ? '#0284c7' : '#d97706');
+        }
+      }
+
       const sp = this.projectWorldPt(cam, vp.x, vp.y, gz + railH + 14);
       if (sp && sp.cz < 620 && sp.y > 54) {
         const sc = clamp(this.focal / sp.cz, 0.5, 1.15);
@@ -1540,6 +1580,80 @@ class _Mixin {
           });
         }
         ctx.restore();
+      }
+    }
+
+    // Alameda Dom Afonso Henriques broad manicured emerald lawn & white floodlight masts on terracotta granite bases (DSCF0272, DSCF0276)
+    if (cam.camX >= 1550 && cam.camX <= 2850 && cam.camY >= -1100 && cam.camY <= 120) {
+      for (let ly = -610; ly < -475; ly += 45) {
+        const ly2 = Math.min(-475, ly + 45);
+        const z00 = getTerrainElevation(2085, ly) + 0.35;
+        const z10 = getTerrainElevation(2295, ly) + 0.35;
+        const z11 = getTerrainElevation(2295, ly2) + 0.35;
+        const z01 = getTerrainElevation(2085, ly2) + 0.35;
+        this.drawPoly3D(ctx, cam, [[2085, ly, z00], [2295, ly, z10], [2295, ly2, z11], [2085, ly2, z01]], isEvening ? '#1d4029' : '#3a7d44', '#dfd8c8', 1.0);
+      }
+      for (const mx of [2115, 2190, 2265]) {
+        const mz = getTerrainElevation(mx, -482) + 0.4;
+        this.drawPoly3D(ctx, cam, [[mx - 4, -480, mz], [mx + 4, -480, mz], [mx + 2, -480, mz + 10], [mx - 2, -480, mz + 10]], '#9e554d', '#5c2f29', 0.8);
+        this.drawLine3D(ctx, cam, [mx, -482, mz + 10], [mx, -482, mz + 98], '#f1f5f9', 2.4);
+        this.drawLine3D(ctx, cam, [mx - 7, -482, mz + 98], [mx + 7, -482, mz + 98], isEvening ? '#fef08a' : '#cbd5e1', 3.0);
+      }
+    }
+
+    // Rossio December giant glowing crimson-and-white Christmas star bauble & wooden market chalets (IMG00115, IMG00122)
+    if (state?.month === 12 && cam.camX >= 600 && cam.camX <= 1500 && cam.camY >= -750 && cam.camY <= 50) {
+      const bz = getTerrainElevation(1005, -445) + 0.4;
+      const bPt = this.projectWorldPt(cam, 1005, -445, bz + 34);
+      if (bPt && bPt.cz > 24 && bPt.cz < 840) {
+        const br = clamp((28 * this.focal) / bPt.cz, 10, 74);
+        ctx.save();
+        if (isEvening && typeof ctx.createRadialGradient === 'function') {
+          const rg = ctx.createRadialGradient(bPt.x, bPt.y, 4, bPt.x, bPt.y, br * 2.1);
+          rg.addColorStop(0, 'rgba(239, 68, 68, 0.52)');
+          rg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.arc(bPt.x, bPt.y, br * 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Crimson bauble sphere
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(bPt.x, bPt.y, br, 0, Math.PI * 2);
+        ctx.fill();
+        // Golden crown cap & white hanging loop
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(bPt.x - br * 0.28, bPt.y - br * 1.18, br * 0.56, br * 0.22);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1.4, br * 0.08);
+        ctx.beginPath();
+        ctx.arc(bPt.x, bPt.y - br * 1.32, br * 0.22, 0, Math.PI * 2);
+        ctx.stroke();
+        // Crisp glowing white star outlines across sphere
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1.0, br * 0.055);
+        for (const [ox, oy, sr] of [[-0.4, -0.15, 0.22], [0.32, 0.1, 0.24], [0.05, 0.48, 0.18], [-0.08, -0.45, 0.16]]) {
+          ctx.beginPath();
+          for (let k = 0; k < 10; k += 1) {
+            const ang = (k / 10) * Math.PI * 2 - Math.PI * 0.5;
+            const rad = (k % 2 === 0 ? sr : sr * 0.42) * br;
+            const px = bPt.x + ox * br + Math.cos(ang) * rad;
+            const py = bPt.y + oy * br + Math.sin(ang) * rad;
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      // Row of 3 warm timber December market chalets with white scalloped eaves
+      for (const chX of [1075, 1125, 1175]) {
+        const cz = getTerrainElevation(chX, -455) + 0.4;
+        this.drawPoly3D(ctx, cam, [[chX - 18, -445, cz], [chX + 18, -445, cz], [chX + 18, -445, cz + 30], [chX - 18, -445, cz + 30]], '#78350f', '#451a03', 1.0);
+        this.drawPoly3D(ctx, cam, [[chX - 21, -444, cz + 30], [chX + 21, -444, cz + 30], [chX, -455, cz + 44]], '#5c280b', '#fef3c7', 1.1);
+        this.drawLine3D(ctx, cam, [chX - 20, -444, cz + 30], [chX + 20, -444, cz + 30], '#f8fafc', 2.4);
       }
     }
 

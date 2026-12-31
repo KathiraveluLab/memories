@@ -621,7 +621,7 @@ export const LISBOA_CORRIDOR_LANDMARKS = [
     w: 205,
     h: 140,
     accentColor: '#16a34a',
-    skylineStyle: 'obelisco-restauradores',
+    skylineStyle: 'areeiro-tower',
     note: 'Monumental 1943 stone-arcade Art Deco clock tower designed by Luis Cristino da Silva immediately beside Metro Areeiro.'
   },
   {
@@ -635,7 +635,7 @@ export const LISBOA_CORRIDOR_LANDMARKS = [
     h: 140,
     doorSide: 'north',
     accentColor: '#16a34a',
-    skylineStyle: 'historic-manor',
+    skylineStyle: 'areeiro-arcade',
     note: 'Grand 1940s Art Deco limestone arcades and terraced roundabout directly opposite Metro Areeiro.'
   },
   {
@@ -1103,6 +1103,20 @@ export const LISBOA_CORRIDOR_LANDMARKS = [
     note: 'Bustling cosmopolitan plaza at the foot of Castelo de Sao Jorge and Mouraria right across from Metro Martim Moniz.'
   },
   {
+    id: 'site-castelo-sao-jorge',
+    kind: 'landmark',
+    name: 'Castelo de Sao Jorge (11th c. Citadel)',
+    badge: '[ROYAL CITADEL]',
+    worldX: 2310,
+    worldY: -105,
+    w: 255,
+    h: 145,
+    doorSide: 'south',
+    accentColor: '#b45309',
+    skylineStyle: 'castelo-sao-jorge',
+    note: '11th-century Moorish hilltop fortress crowning Alfama with crenellated limestone keep towers, dry-moat bridge, Dom Afonso Henriques statue, miradouro cannons, stone umbrella pines, and the vaulted-brick Nucleo Museologico.'
+  },
+  {
     id: 'site-casino-teatro-camoes',
     kind: 'landmark',
     name: 'Casino Lisboa & Teatro Camoes',
@@ -1287,7 +1301,7 @@ export const LISBOA_CORRIDOR_LANDMARKS = [
     w: 125,
     h: 140,
     accentColor: '#ca8a04',
-    skylineStyle: 'obelisco-restauradores',
+    skylineStyle: 'arco-rua-augusta',
     note: 'Triumphal 18th-century Pombaline limestone arch and royal riverfront arcade linking Metro Terreiro do Paco and Baixa.'
   },
   {
@@ -1339,6 +1353,7 @@ const EXPERIENCE_BY_ID = {
   'site-oceanario-de-lisboa': 'aquarium',
   'oriente-oceanario-loja': 'aquarium',
   'oriente-marina-restaurante': 'oriente_grill',
+  'site-castelo-sao-jorge': 'castelo_museum',
   'site-cc-vasco-da-gama': 'mall',
   'site-centro-colombo-benfica': 'mall',
   'site-atrium-saldanha': 'mall',
@@ -1384,6 +1399,31 @@ const EXPERIENCE_BY_ID = {
 };
 
 export const INTERIOR_EXPERIENCE_PROFILES = {
+  castelo_museum: {
+    theme: {
+      floorPrimary: '#47433e',
+      floorSecondary: '#3b3733',
+      wall: '#b8b0a2',
+      trim: '#8b705c',
+      counter: '#f1f5f9',
+      ceiling: '#9e8470',
+      backdrop: '#5c4b3e',
+      layout: 'museum',
+      noBeams: true,
+      casteloMuseum: true
+    },
+    host: 'Curadora Beatriz',
+    role: 'Castle Archaeologist',
+    displayLabel: 'Nucleo Museologico da Alcacova',
+    displayNote: 'Beneath vaulted raw-brick barrel arches and medieval limestone walls, illuminated white vitrines preserve 11th-century Islamic ceramics and 17th-century cobalt-blue Lisbon azulejos.',
+    tagline: 'Vaulted Brick Arches  |  Islamic Ceramics  |  17th c. Azulejos  |  Alcacova',
+    memoryTitle: (n) => `Inside the Vaults of ${n}`,
+    memoryCaption: (n) => `Explored the vaulted brick archaeological chambers and medieval battlements of ${n} high above Baixa and the Tagus.`,
+    items: [
+      { key: 'castelo-azulejo', name: '17th c. Castelo Azulejo Replica', kind: 'souvenir', costEur: 14.0, energyDelta: 12, description: 'Cobalt-and-white floral bird tile inspired by the Castelo de Sao Jorge museum collection.' },
+      { key: 'castelo-vinho-tinto', name: 'Copo de Vinho Tinto do Miradouro', kind: 'food', servingType: 'glass', glassStyle: 'wine-red', costEur: 4.5, fullnessDelta: 8, energyDelta: 22, description: 'Chilled Portuguese red wine enjoyed overlooking Baixa and the Tagus from the Castelo terrace.' }
+    ]
+  },
   oriente_grill: {
     theme: {
       floorPrimary: '#3e271c',
