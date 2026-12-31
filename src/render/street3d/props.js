@@ -2004,10 +2004,11 @@ class _Mixin {
         this.drawLine3D(ctx, cam, [cx, cy, gz + z0], [cx + xMid, cy, gz + zMid], steel, 3.0);
         this.drawLine3D(ctx, cam, [cx + xMid, cy, gz + zMid], [cx + xTip, cy, gz + zTip], rim, 2.0);
       }
-      // 8-ray starburst sun crown at gz + 98
+      // 8-ray starburst sun crown at gz + 98 (true 3D projected scale so it grows naturally as you approach!)
       const crownP = this.projectWorldPt(cam, cx, cy, gz + 98);
-      if (crownP && crownP.cz > 18 && crownP.cz < 960) {
-        const sc = clamp(this.focal / crownP.cz, 0.3, 1.35);
+      const crownTopP = this.projectWorldPt(cam, cx, cy, gz + 116);
+      if (crownP && crownTopP && crownP.cz > 16 && crownP.cz < 960) {
+        const sc = clamp((crownP.y - crownTopP.y) / 18, 0.08, 12);
         ctx.save();
         ctx.strokeStyle = steel;
         ctx.lineWidth = Math.max(1.4, 2.4 * sc);
@@ -2034,8 +2035,10 @@ class _Mixin {
       const cy = struct.y;
       this.drawPoly3D(ctx, cam, [[cx - 14, cy - 8, gz + 0.55], [cx + 14, cy - 8, gz + 0.55], [cx + 14, cy + 8, gz + 0.55], [cx - 14, cy + 8, gz + 0.55]], '#64748b', '#cbd5e1', 0.9);
       const bp = this.projectWorldPt(cam, cx, cy, gz + 1);
-      if (bp && bp.cz > 18 && bp.cz < 760) {
-        const sc = clamp(this.focal / bp.cz, 0.3, 1.45);
+      const tp = this.projectWorldPt(cam, cx, cy, gz + 51);
+      if (bp && tp && bp.cz > 16 && bp.cz < 860) {
+        // True 3D projected height scaling so Gil grows strictly proportionally to his footplate as you walk closer
+        const sc = clamp((bp.y - tp.y) / 50, 0.08, 12);
         ctx.save();
         // Red & white sneakers
         ctx.fillStyle = '#dc2626';
@@ -2188,8 +2191,8 @@ class _Mixin {
       this.drawPoly3D(ctx, cam, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], plinthTop, '#475569', 0.8);
       const baseP = this.projectWorldPt(cam, cx, cy, gz + 8);
       const headP = this.projectWorldPt(cam, cx, cy, gz + 44);
-      if (baseP && headP && baseP.cz < 840) {
-        const sc = clamp(this.focal / baseP.cz, 0.35, 1.5);
+      if (baseP && headP && baseP.cz > 16 && baseP.cz < 840) {
+        const sc = clamp((baseP.y - headP.y) / 36, 0.08, 12);
         ctx.save();
         // Multi-colored geometric upcycled-art torso (orange, teal, magenta, gold)
         ctx.fillStyle = shadeColor('#f97316', 1, isEvening);
@@ -2241,12 +2244,13 @@ class _Mixin {
       // Three stone Tagus nymph figures + shimmering water arcs
       for (const [ox, oy, h] of [[-7, -4, 28], [6, 3, 25], [-1, 7, 22]]) {
         this.drawLine3D(ctx, cam, [struct.x + ox, struct.y + oy, gz + 0.6], [struct.x + ox, struct.y + oy, gz + h], isEvening ? '#cbd5e1' : '#f5f0e6', 5.2);
-        const tipP = this.projectWorldPt(cam, struct.x + ox, struct.y + oy, gz + h + 3);
-        if (tipP && tipP.cz < 720) {
-          const sc = clamp(this.focal / tipP.cz, 0.3, 1.3);
+        const neckP = this.projectWorldPt(cam, struct.x + ox, struct.y + oy, gz + h);
+        const tipP = this.projectWorldPt(cam, struct.x + ox, struct.y + oy, gz + h + 3.5);
+        if (neckP && tipP && tipP.cz > 16 && tipP.cz < 720) {
+          const headR = clamp(Math.abs(neckP.y - tipP.y) * 1.15, 1.5, 42);
           ctx.fillStyle = isEvening ? '#e2e8f0' : '#faf7f0';
           ctx.beginPath();
-          ctx.arc(tipP.x, tipP.y, Math.max(2, 3.8 * sc), 0, Math.PI * 2);
+          ctx.arc(tipP.x, tipP.y, headR, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -2309,8 +2313,8 @@ class _Mixin {
       // Bronze statue of Marques de Pombal beside his bronze lion atop the capital
       const topP = this.projectWorldPt(cam, sx, sy, gz + 132);
       const headP = this.projectWorldPt(cam, sx, sy, gz + 158);
-      if (topP && headP && topP.cz < 1100) {
-        const sc = clamp(this.focal / topP.cz, 0.3, 1.5);
+      if (topP && headP && topP.cz > 16 && topP.cz < 1100) {
+        const sc = clamp((topP.y - headP.y) / 26, 0.08, 12);
         ctx.save();
         ctx.fillStyle = '#365347';
         ctx.fillRect(topP.x - 5 * sc, headP.y + 4 * sc, 7 * sc, Math.max(6, topP.y - headP.y - 4 * sc));

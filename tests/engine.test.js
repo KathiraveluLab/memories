@@ -3599,6 +3599,55 @@ test('Metropolitano de Lisboa realistic waiting -> arriving -> red-door boarding
   }
 });
 
+test('Parque das Nacoes figurines (Gil & Iberian Lynx) grow monotonically as camera walks closer in 3D', () => {
+  const measureMaxRadiusFor = (targetX, targetY, camDist, type) => {
+    let maxR = 0;
+    const noop = () => {};
+    const mockGrad = { addColorStop: noop };
+    const ctx = {
+      save: noop, restore: noop, clip: noop, translate: noop, rotate: noop, scale: noop,
+      clearRect: noop, fillRect: noop, strokeRect: noop, beginPath: noop, closePath: noop,
+      moveTo: noop, lineTo: noop, arcTo: noop, quadraticCurveTo: noop,
+      arc: (_x, _y, r) => { if (r > maxR) maxR = r; },
+      ellipse: (_x, _y, rx, ry) => { if (Math.max(rx, ry) > maxR) maxR = Math.max(rx, ry); },
+      rect: noop, fill: noop, stroke: noop, fillText: noop,
+      measureText: (txt) => ({ width: String(txt).length * 7 }),
+      setLineDash: noop, createLinearGradient: () => mockGrad,
+      createRadialGradient: () => mockGrad, createPattern: () => ({}),
+      fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: 'left', globalAlpha: 1
+    };
+    const eng = new MemoriesGameEngine();
+    const st = eng.getState();
+    st.mode = 'overworld';
+    st.viewMode = 'street3d';
+    st.minutesOfDay = 14 * 60;
+    const renderer = new LisboaCanvasRenderer({ width: 920, height: 560, getContext: () => ctx });
+    const cam = renderer.streetView.buildCamera({
+      ...st,
+      player: { ...st.player, x: targetX, y: targetY + camDist },
+      cameraYaw: -Math.PI * 0.5,
+      cameraPitch: 0
+    });
+    const struct =
+      type === 'gil-mascot'
+        ? { id: 'expo-gil-mascot', type: 'gil-mascot', x: targetX, y: targetY }
+        : { id: 'expo-lince-iberico', type: 'lynx-sculpture', x: targetX - 17, y: targetY - 12, w: 34, h: 24 };
+    renderer.streetView.drawExpo98Structure3D(ctx, cam, struct, false, 1.0);
+    return maxR;
+  };
+
+  for (const [label, tx, ty, type] of [
+    ['Gil Mascot', 3434, 28, 'gil-mascot'],
+    ['Iberian Lynx', 3702, 154, 'lynx-sculpture']
+  ]) {
+    const rFar = measureMaxRadiusFor(tx, ty, 320, type);
+    const rMid = measureMaxRadiusFor(tx, ty, 160, type);
+    const rClose = measureMaxRadiusFor(tx, ty, 80, type);
+    assert.ok(rFar > 0 && rMid > rFar * 1.6, `${label} should grow noticeably from 320 to 160 (far=${rFar.toFixed(1)}, mid=${rMid.toFixed(1)})`);
+    assert.ok(rClose > rMid * 1.6, `${label} should grow noticeably from 160 to 80 (mid=${rMid.toFixed(1)}, close=${rClose.toFixed(1)})`);
+  }
+});
+
 test('compliance check: no emojis, no license mentions, and no prohibited internal naming', () => {
   const walkJsFiles = (dir, relBase) => {
     const out = [];

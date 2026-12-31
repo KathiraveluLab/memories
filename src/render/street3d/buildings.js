@@ -1184,9 +1184,10 @@ class _Mixin {
       this.drawPoly3D(ctx, cam, [[px - 13, py - 5.5, pz + 13], [px + 1, py - 5.5, pz + 13], [px + 1, py + 5.5, pz + 13], [px - 13, py + 5.5, pz + 13]], '#f5f0e6', '#52525b', 1.0);
       this.drawPoly3D(ctx, cam, [[px - 8, py - 1.5, pz + 13.2], [px - 5, py - 1.5, pz + 13.2], [px - 5, py + 1.5, pz + 13.2], [px - 8, py + 1.5, pz + 13.2]], '#fefce8', '#78350f', 0.7);
       // Sculpted bronze chair & seated figure of Fernando Pessoa (coat, bent knees, fedora hat, specular bronze rim)
+      const footPt = this.projectWorldPt(cam, px + 6.5, py, pz);
       const figPt = this.projectWorldPt(cam, px + 6.5, py, pz + 14.5);
-      if (figPt && figPt.cz > 18) {
-        const sc = clamp(this.focal / figPt.cz, 0.35, 1.5);
+      if (footPt && figPt && figPt.cz > 16) {
+        const sc = clamp((footPt.y - figPt.y) / 14.5, 0.08, 12);
         // Bronze chair back
         ctx.fillStyle = '#292218';
         ctx.fillRect(figPt.x + 3.2 * sc, figPt.y - 4 * sc, 2.2 * sc, 16 * sc);
