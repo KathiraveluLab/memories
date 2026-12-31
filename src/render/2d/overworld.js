@@ -1961,105 +1961,148 @@ class _Mixin {
     ctx.rotate(vehicle.heading);
 
     const isTram = vehicle.mode === 'tram';
-    const len = isTram ? 72 : 76;
-    const wid = 30;
+    const len = isTram ? 60 : 82;
+    const wid = isTram ? 22 : 28;
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.3)';
-    drawRoundedRect(ctx, -len / 2 + 3, -wid / 2 + 4, len, wid, 7);
+    drawRoundedRect(ctx, -len / 2 + 3, -wid / 2 + 4, len, wid, isTram ? 6 : 5);
     ctx.fill();
 
     if (isEvening) {
-      const beam = ctx.createLinearGradient(len / 2, 0, len / 2 + 72, 0);
-      beam.addColorStop(0, 'rgba(255, 236, 153, 0.56)');
+      const beam = ctx.createLinearGradient(len / 2, 0, len / 2 + (isTram ? 66 : 82), 0);
+      beam.addColorStop(0, isTram ? 'rgba(255, 236, 153, 0.54)' : 'rgba(248, 250, 252, 0.58)');
       beam.addColorStop(1, 'rgba(255, 236, 153, 0)');
       ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.moveTo(len / 2, -8);
-      ctx.lineTo(len / 2 + 72, -26);
-      ctx.lineTo(len / 2 + 72, 26);
-      ctx.lineTo(len / 2, 8);
+      ctx.moveTo(len / 2, isTram ? -4 : -10);
+      ctx.lineTo(len / 2 + (isTram ? 66 : 82), -24);
+      ctx.lineTo(len / 2 + (isTram ? 66 : 82), 24);
+      ctx.lineTo(len / 2, isTram ? 4 : 10);
       ctx.closePath();
       ctx.fill();
     }
 
     if (isTram) {
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(len / 2 - 2, -wid / 2 + 6, 6, wid - 12);
-      ctx.fillRect(-len / 2 - 4, -wid / 2 + 6, 6, wid - 12);
+      // Exposed black latticed metal cowcatchers (salva-vidas) front and rear
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(len / 2 - 1, -wid / 2 + 4, 5, wid - 8);
+      ctx.fillRect(-len / 2 - 4, -wid / 2 + 4, 5, wid - 8);
 
+      // Narrow canary-yellow vintage body
       ctx.fillStyle = '#eab308';
-      drawRoundedRect(ctx, -len / 2, -wid / 2, len, wid, 8);
+      drawRoundedRect(ctx, -len / 2, -wid / 2, len, wid, 6);
       ctx.fill();
       ctx.strokeStyle = '#422006';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.6;
       ctx.stroke();
 
+      // Cream raised clerestory monitor roof
       ctx.fillStyle = '#fdfbf7';
-      drawRoundedRect(ctx, -len / 2 + 7, -wid / 2 + 4, len - 14, wid - 8, 5);
+      drawRoundedRect(ctx, -len / 2 + 6, -wid / 2 + 3.5, len - 12, wid - 7, 4);
       ctx.fill();
-      ctx.strokeStyle = '#b47b16';
+      ctx.strokeStyle = '#92400e';
       ctx.lineWidth = 1;
       ctx.stroke();
 
+      // 6 narrow wooden-framed side windows
       ctx.fillStyle = '#1e3a5f';
-      for (let wx = -len / 2 + 11; wx <= len / 2 - 19; wx += 10) {
-        ctx.fillRect(wx, -wid / 2 + 1, 7, 3);
-        ctx.fillRect(wx, wid / 2 - 4, 7, 3);
+      for (let wx = -len / 2 + 8; wx <= len / 2 - 12; wx += 7) {
+        ctx.fillRect(wx, -wid / 2 + 0.8, 4.5, 2.2);
+        ctx.fillRect(wx, wid / 2 - 3, 4.5, 2.2);
       }
 
+      // Single central round brass headlamp
       ctx.fillStyle = '#fef08a';
       ctx.beginPath();
-      ctx.arc(len / 2 - 1, 0, 3.2, 0, Math.PI * 2);
+      ctx.arc(len / 2 - 0.5, 0, 2.8, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 1;
+      ctx.stroke();
 
+      // Forward pantograph diamond + rear diagonal trolley pole
       ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(-14, 0);
-      ctx.lineTo(6, 0);
-      ctx.moveTo(-4, -5);
-      ctx.lineTo(-4, 5);
+      ctx.moveTo(4, -6);
+      ctx.lineTo(12, 0);
+      ctx.lineTo(4, 6);
+      ctx.moveTo(8, -6);
+      ctx.lineTo(8, 6);
+      // Rear diagonal trolley pole
+      ctx.moveTo(-4, 0);
+      ctx.lineTo(-27, 0);
       ctx.stroke();
-      ctx.fillStyle = '#475569';
+      ctx.fillStyle = '#b45309';
       ctx.beginPath();
-      ctx.arc(-4, 0, 3.5, 0, Math.PI * 2);
+      ctx.arc(-27, 0, 2, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#1e293b';
-      ctx.font = '700 9.5px "Segoe UI", sans-serif';
+      // Classic black-on-white route badge
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(14, -5.5, 13, 11);
+      ctx.strokeStyle = '#18181b';
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(14, -5.5, 13, 11);
+      ctx.fillStyle = '#09090b';
+      ctx.font = '800 6.5px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(vehicle.routeNumber || '28E', 14, 3.5);
+      ctx.fillText(vehicle.routeNumber || '28E', 20.5, 2.5);
     } else {
-      ctx.fillStyle = vehicle.color;
-      drawRoundedRect(ctx, -len / 2, -wid / 2, len, wid, 7);
+      // Protruding black wing mirrors at front corners
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(len / 2 - 3, -wid / 2 - 4, 4, 4);
+      ctx.fillRect(len / 2 - 3, wid / 2, 4, 4);
+
+      // Modern wide low-floor Carris yellow coach with charcoal-slate trim
+      ctx.fillStyle = '#facc15';
+      drawRoundedRect(ctx, -len / 2, -wid / 2, len, wid, 5);
       ctx.fill();
-      ctx.strokeStyle = '#133a2d';
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = '#374151';
+      ctx.lineWidth = 2.0;
       ctx.stroke();
 
-      ctx.fillStyle = vehicle.trimColor;
-      drawRoundedRect(ctx, -len / 2 + 8, -wid / 2 + 4, len - 16, wid - 8, 4);
+      // Subtle orange & teal modern Carris fade accent stripes on sides
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(-len / 2 + 6, -wid / 2 + 1, 18, 2.2);
+      ctx.fillRect(-len / 2 + 6, wid / 2 - 3.2, 18, 2.2);
+      ctx.fillStyle = '#0d9488';
+      ctx.fillRect(-len / 2 + 24, -wid / 2 + 1, 14, 2.2);
+      ctx.fillRect(-len / 2 + 24, wid / 2 - 3.2, 14, 2.2);
+
+      // Prominent aerodynamic white rooftop AC/CNG pod (NO pantograph!)
+      ctx.fillStyle = '#f1f5f9';
+      drawRoundedRect(ctx, -20, -wid / 2 + 4.5, 40, wid - 9, 4);
       ctx.fill();
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-8, -5, 14, 10);
 
-      ctx.fillStyle = '#243b53';
-      for (let wx = -len / 2 + 12; wx <= len / 2 - 20; wx += 13) {
-        ctx.fillRect(wx, -wid / 2 + 1, 9, 3);
-        ctx.fillRect(wx, wid / 2 - 4, 9, 3);
-      }
-      ctx.fillStyle = '#334e68';
-      ctx.fillRect(len / 2 - 7, -wid / 2 + 5, 5, wid - 10);
+      // Full-width dark panoramic front windshield
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(len / 2 - 7, -wid / 2 + 3, 5.5, wid - 6);
 
-      ctx.fillStyle = '#124a38';
-      ctx.font = '700 10px "Segoe UI", sans-serif';
+      // Twin sleek white-LED headlights
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(len / 2 - 1.5, -wid / 2 + 3, 2, 5.5);
+      ctx.fillRect(len / 2 - 1.5, wid / 2 - 8.5, 2, 5.5);
+
+      // Amber LED route indicator
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(23, -6, 12, 12);
+      ctx.fillStyle = '#f59e0b';
+      ctx.font = '800 7px "Consolas", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(vehicle.routeNumber || '737', 0, 3.5);
+      ctx.fillText(vehicle.routeNumber || '737', 29, 2.6);
     }
 
     // Brake taillights glowing red when yielding to a pedestrian
     if (vehicle.yielding) {
-      ctx.fillStyle = '#ef4444';
-      ctx.fillRect(-len / 2 - 1, -wid / 2 + 4, 3, 6);
-      ctx.fillRect(-len / 2 - 1, wid / 2 - 10, 3, 6);
+      ctx.fillStyle = '#ff4d4d';
+      ctx.fillRect(-len / 2 - 1.2, -wid / 2 + 3, 2.6, isTram ? 4.5 : 7);
+      ctx.fillRect(-len / 2 - 1.2, wid / 2 - (isTram ? 7.5 : 10), 2.6, isTram ? 4.5 : 7);
     }
 
     if (playerAboard) {

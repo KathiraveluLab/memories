@@ -26,6 +26,13 @@ import {
   createInitialNpcs,
   createInitialJoggers
 } from './src/engine.js';
+import {
+  getLanePoint,
+  pointIntersectsVehicle,
+  isPedestrianAheadOfVehicle,
+  vehiclesOverlapOBB,
+  shouldYieldToOtherVehicle
+} from './src/engine/vehiclePhysics.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -220,17 +227,26 @@ export function createMultiplayerServer({
     lastEncore: null
   }));
   const transitVehicles = TRANSIT_LINES.map((line, i) => {
-    const startIdx = i === 0 ? 1 : i === 1 ? 2 : Math.min(1, line.waypoints.length - 1);
+    const startIdx =
+      line.id === 'bus-736'
+        ? 2
+        : i === 0
+          ? 1
+          : i === 1
+            ? 2
+            : Math.min(1, line.waypoints.length - 1);
     const wp = line.waypoints[startIdx];
     const nextStep = getNextWaypointStep(line, startIdx, 1);
     const nextWp = line.waypoints[nextStep.nextIndex];
+    const heading = Math.atan2(nextWp.y - wp.y, nextWp.x - wp.x);
+    const lanePos = getLanePoint(wp, heading, line);
     return {
       id: line.id,
       routeNumber: line.routeNumber || line.badge,
       mode: line.mode,
-      x: wp.x,
-      y: wp.y,
-      heading: Math.atan2(nextWp.y - wp.y, nextWp.x - wp.x),
+      x: lanePos.x,
+      y: lanePos.y,
+      heading,
       waypointIndex: startIdx,
       direction: 1,
       dwellRemaining: wp.stopId ? 2.5 : 0,
@@ -452,18 +468,30 @@ export function createMultiplayerServer({
     }
   }
 
-  function shouldServerVehicleYield(vehicle, nextHeading) {
-    const cos = Math.cos(nextHeading);
-    const sin = Math.sin(nextHeading);
+  function shouldServerVehicleYield(vehicle, nextHeading, stepDist = 8) {
+    const probeVehicle = { ...vehicle, heading: nextHeading };
+    const nextStepVehicle = {
+      ...vehicle,
+      x: vehicle.x + Math.cos(nextHeading) * stepDist,
+      y: vehicle.y + Math.sin(nextHeading) * stepDist,
+      heading: nextHeading
+    };
+    const blocksPerson = (px, py, radius = 13) =>
+      isPedestrianAheadOfVehicle(vehicle, px, py, radius) ||
+      isPedestrianAheadOfVehicle(probeVehicle, px, py, radius) ||
+      pointIntersectsVehicle(px, py, radius, probeVehicle) ||
+      pointIntersectsVehicle(px, py, radius, nextStepVehicle);
+
     for (const p of players.values()) {
       if (p.mode !== 'overworld' || p.ridingVehicleId) continue;
-      const dx = p.x - vehicle.x;
-      const dy = p.y - vehicle.y;
-      const localX = dx * cos + dy * sin;
-      const localY = -dx * sin + dy * cos;
-      if (localX > -51 && localX < 114 && Math.abs(localY) < 33) {
-        return true;
-      }
+      if (blocksPerson(p.x, p.y, 13)) return true;
+    }
+    for (const npc of sharedNpcs) {
+      if (blocksPerson(npc.x, npc.y, 13)) return true;
+    }
+    for (const other of transitVehicles) {
+      if (other.id === vehicle.id) continue;
+      if (shouldYieldToOtherVehicle(vehicle, other, nextHeading, stepDist)) return true;
     }
     return false;
   }
@@ -482,25 +510,28 @@ export function createMultiplayerServer({
         vehicle.dwellRemaining = Math.max(0, vehicle.dwellRemaining - dt);
         continue;
       }
+      const prevWp = line.waypoints[vehicle.waypointIndex];
       const step = getNextWaypointStep(line, vehicle.waypointIndex, vehicle.direction);
       const targetWp = line.waypoints[step.nextIndex];
-      const dx = targetWp.x - vehicle.x;
-      const dy = targetWp.y - vehicle.y;
+      const segHeading = Math.atan2(targetWp.y - prevWp.y, targetWp.x - prevWp.x);
+      const laneTarget = getLanePoint(targetWp, segHeading, line);
+      const dx = laneTarget.x - vehicle.x;
+      const dy = laneTarget.y - vehicle.y;
       const dist = Math.hypot(dx, dy);
       const nextHeading = dist > 0.001 ? Math.atan2(dy, dx) : vehicle.heading;
-      if (shouldServerVehicleYield(vehicle, nextHeading)) {
+      const moveDist = line.speedPxPerSec * dt;
+      if (shouldServerVehicleYield(vehicle, nextHeading, moveDist)) {
         vehicle.yielding = true;
         continue;
       }
       vehicle.yielding = false;
-      const moveDist = line.speedPxPerSec * dt;
       vehicle.scrollOffset = (vehicle.scrollOffset + dt * (vehicle.mode === 'bus' ? 165 : 130)) % 100000;
       vehicle.currentStopId = null;
       vehicle.currentStopName = null;
       vehicle.heading = nextHeading;
       if (dist <= moveDist) {
-        vehicle.x = targetWp.x;
-        vehicle.y = targetWp.y;
+        vehicle.x = laneTarget.x;
+        vehicle.y = laneTarget.y;
         vehicle.waypointIndex = step.nextIndex;
         vehicle.direction = step.nextDirection;
         vehicle.nextStopName = findNextStopName(line, vehicle.waypointIndex, vehicle.direction);
@@ -1314,15 +1345,29 @@ export function createMultiplayerServer({
           );
           if (!companionAboard && vehicle.currentStopId !== body.stopId) {
             const wp = line.waypoints[stopIdx];
-            vehicle.x = wp.x;
-            vehicle.y = wp.y;
-            vehicle.waypointIndex = stopIdx;
-            vehicle.currentStopId = wp.stopId;
-            vehicle.currentStopName = wp.stopName;
-            vehicle.dwellRemaining = line.dwellSeconds;
-            vehicle.yielding = false;
-            vehicle.nextStopName = findNextStopName(line, stopIdx, vehicle.direction);
-            broadcastTransit('summon-surface');
+            const nextStep = getNextWaypointStep(line, stopIdx, vehicle.direction);
+            const nextWp = line.waypoints[nextStep.nextIndex];
+            const snapHeading = Math.atan2(nextWp.y - wp.y, nextWp.x - wp.x);
+            const lanePos = getLanePoint(wp, snapHeading, line);
+            const candidate = { ...vehicle, x: lanePos.x, y: lanePos.y, heading: snapHeading };
+            const collidesPlayer = [...players.values()].some(
+              (p) => p.mode === 'overworld' && !p.ridingVehicleId && pointIntersectsVehicle(p.x, p.y, 13, candidate)
+            );
+            const collidesOtherVehicle = transitVehicles.some(
+              (other) => other.id !== vehicle.id && vehiclesOverlapOBB(candidate, other, 2)
+            );
+            if (!collidesPlayer && !collidesOtherVehicle) {
+              vehicle.x = lanePos.x;
+              vehicle.y = lanePos.y;
+              vehicle.heading = snapHeading;
+              vehicle.waypointIndex = stopIdx;
+              vehicle.currentStopId = wp.stopId;
+              vehicle.currentStopName = wp.stopName;
+              vehicle.dwellRemaining = line.dwellSeconds;
+              vehicle.yielding = false;
+              vehicle.nextStopName = findNextStopName(line, stopIdx, vehicle.direction);
+              broadcastTransit('summon-surface');
+            }
           }
           sendJson(res, 200, { ok: true, companionAboard, transit: getTransitSnapshot() });
           return;

@@ -57,7 +57,7 @@ import {
   getNeighborhoodForX
 } from '../data.js';
 import {
-  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getPortugueseTimeSalutation, hashSpeakerVoiceSeed, toSpokenPortugueseItemName, buildPortugueseOrderRequest, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
+  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getPortugueseTimeSalutation, hashSpeakerVoiceSeed, toSpokenPortugueseItemName, buildPortugueseOrderRequest, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, getLanePoint, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
 } from './constants.js';
 
 class _Mixin {
@@ -1702,10 +1702,15 @@ class _Mixin {
         }
         this.emitTransitIntent({ action: 'summon-surface', lineId: line.id, stopId: stop.stopId });
       }
-      vehicle.x = stop.x;
-      vehicle.y = stop.y;
-      vehicle.targetX = stop.x;
-      vehicle.targetY = stop.y;
+      const nextStepForSnap = getNextWaypointIndex(line, stop.waypointIndex, vehicle.direction);
+      const nextWpForSnap = line.waypoints[nextStepForSnap.nextIndex];
+      const snapHeading = Math.atan2(nextWpForSnap.y - stop.y, nextWpForSnap.x - stop.x);
+      const laneSnap = getLanePoint(stop, snapHeading, line);
+      vehicle.x = laneSnap.x;
+      vehicle.y = laneSnap.y;
+      vehicle.targetX = laneSnap.x;
+      vehicle.targetY = laneSnap.y;
+      vehicle.heading = snapHeading;
       vehicle.waypointIndex = stop.waypointIndex;
       vehicle.currentStopId = stop.stopId;
       vehicle.currentStopName = stop.stopName;
@@ -1798,12 +1803,16 @@ class _Mixin {
     if (immediateToNextStop) {
       let guard = 0;
       while (!vehicle.currentStopId && guard < 120) {
+        const prevWp = line.waypoints[vehicle.waypointIndex];
         const step = getNextWaypointIndex(line, vehicle.waypointIndex, vehicle.direction);
         vehicle.waypointIndex = step.nextIndex;
         vehicle.direction = step.nextDirection;
         const wp = line.waypoints[vehicle.waypointIndex];
-        vehicle.x = wp.x;
-        vehicle.y = wp.y;
+        const segHeading = Math.atan2(wp.y - prevWp.y, wp.x - prevWp.x);
+        const lanePos = getLanePoint(wp, segHeading, line);
+        vehicle.x = lanePos.x;
+        vehicle.y = lanePos.y;
+        vehicle.heading = segHeading;
         if (wp.stopId) {
           vehicle.currentStopId = wp.stopId;
           vehicle.currentStopName = wp.stopName;
@@ -1856,6 +1865,40 @@ class _Mixin {
         continue;
       }
       const rate = 1 / Math.max(2.5, fun.rideDurationSec || 5.5);
+      const nextProgress = clamp(fun.progress + rate * dt * fun.dir, 0, 1);
+
+      // Pause safely if either funicular car would overlap a street tram/bus, on-foot player, or ambient pedestrian
+      const candFun = { ...fun, progress: nextProgress };
+      let blocked = false;
+      if (this.state.ridingFunicularId !== fun.id) {
+        for (const carIdx of [0, 1]) {
+          const pose = computeFunicularCarPose(candFun, carIdx);
+          for (const v of this.state.vehicles) {
+            if (pointIntersectsVehicle(pose.x, pose.y, 18, v)) {
+              blocked = true;
+              break;
+            }
+          }
+          if (blocked) break;
+          if (
+            this.state.mode === 'overworld' &&
+            !this.state.ridingVehicleId &&
+            distance(pose.x, pose.y, this.state.player.x, this.state.player.y) < 28
+          ) {
+            blocked = true;
+            break;
+          }
+          for (const npc of this.state.npcs) {
+            if (distance(pose.x, pose.y, npc.x, npc.y) < 26) {
+              blocked = true;
+              break;
+            }
+          }
+          if (blocked) break;
+        }
+      }
+      if (blocked) continue;
+
       fun.progress += rate * dt * fun.dir;
       if (fun.progress >= 1) {
         fun.progress = 1;

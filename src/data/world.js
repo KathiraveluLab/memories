@@ -135,6 +135,13 @@ export const WATERFRONT_Y = 1030;
 export function getTerrainElevation(wx, wy) {
   if (wy >= WATERFRONT_Y - 36) return 0;
 
+  // Smooth continuous Martim Moniz valley dip & steep Castelo de Sao Jorge citadel summit (seam-free across wy = 36!)
+  const wfRampAll = Math.max(0, Math.min(1, (WATERFRONT_Y - 42 - wy) / 220));
+  const wfSmoothAll = wfRampAll * wfRampAll * (3 - 2 * wfRampAll);
+  const martimValley = -28 * Math.exp(-(((wx - 2480) / 165) ** 2 + ((wy - 155) / 145) ** 2)) * wfSmoothAll;
+  const casteloSummit = 104 * Math.exp(-(((wx - 2762) / 215) ** 2 + ((wy + 42) / 175) ** 2)) * wfSmoothAll;
+  const casteloHillDelta = martimValley + casteloSummit;
+
   // Preserve exact historic central Lisboa elevation profile in x: [0..2400], y: [36..WATERFRONT_Y]
   if (wx >= 0 && wx <= 2400 && wy >= 36) {
     const clampedY = Math.max(36, Math.min(WATERFRONT_Y - 36, wy));
@@ -151,7 +158,7 @@ export function getTerrainElevation(wx, wy) {
     const chiadoBaseRise = northT * 22;
     const bairroAltoLift = baSmooth * wfSmooth * (18 + northT * 68);
     const alfamaLift = alfSmooth * wfSmooth * (12 + northT * 36);
-    return chiadoBaseRise + bairroAltoLift + alfamaLift;
+    return Math.max(0, chiadoBaseRise + bairroAltoLift + alfamaLift + casteloHillDelta);
   }
 
   // Smooth continuous elevation across Greater Lisboa (real Lisbon Seven Hills & plateaus, 1 Z unit ~= 0.65 meters)
@@ -213,7 +220,7 @@ export function getTerrainElevation(wx, wy) {
 
     base = base * (1 - northRamp) + Math.max(4, realZ) * northRamp;
   }
-  return Math.max(0, base * wfSmooth);
+  return Math.max(0, base * wfSmooth + casteloHillDelta);
 }
 
 export function getTerrainSlope(wx, wy) {
@@ -310,6 +317,17 @@ export const LISBOA_STAIRCASES = [
     steps: 14,
     orientation: 'vertical',
     note: 'Classic steep medieval Lisbon staircase with wrought-iron handrails rising from Baixa toward Castelo de Sao Jorge.'
+  },
+  {
+    id: 'stairs-costa-do-castelo',
+    name: 'Escadinhas da Costa do Castelo (Martim Moniz - Castelo)',
+    x: 2730,
+    y: 64,
+    w: 64,
+    h: 158,
+    steps: 18,
+    orientation: 'vertical',
+    note: 'Steep historic stone staircase climbing out of the Martim Moniz valley up to the ramparts and miradouro of Castelo de Sao Jorge.'
   }
 ];
 
@@ -351,8 +369,8 @@ export const MIRADOURO_VIEWPOINTS = [
     id: 'miradouro-castelo-graca',
     name: 'Miradouro do Castelo de Sao Jorge & Graca',
     badge: '[CASTELO PANORAMA]',
-    x: 2210,
-    y: 184,
+    x: 2688,
+    y: 58,
     railingWidth: 108,
     facing: 'south',
     note: 'Wrought-iron hillside lookout along the Castelo de Sao Jorge ridge surveying Baixa, the Tagus Estuary, and Ponte 25 de Abril.',

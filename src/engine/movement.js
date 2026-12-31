@@ -57,7 +57,7 @@ import {
   getNeighborhoodForX
 } from '../data.js';
 import {
-  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, nudgeToValidInteriorPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
+  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, getLanePoint, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, shouldYieldToOtherVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, nudgeToValidInteriorPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, recordLog, recordPhrase, unlockMemory, createInitialState
 } from './constants.js';
 
 class _Mixin {
@@ -247,14 +247,23 @@ class _Mixin {
     return { ok: true, blocker: null };
   }
 
-  shouldVehicleYield(vehicle, nextHeading) {
+  shouldVehicleYield(vehicle, nextHeading, stepDist = 8) {
     const probeVehicle = { ...vehicle, heading: nextHeading };
+    const nextStepVehicle = {
+      ...vehicle,
+      x: vehicle.x + Math.cos(nextHeading) * stepDist,
+      y: vehicle.y + Math.sin(nextHeading) * stepDist,
+      heading: nextHeading
+    };
+    const blocksPerson = (px, py, radius = PLAYER_RADIUS) =>
+      isPedestrianAheadOfVehicle(vehicle, px, py, radius) ||
+      isPedestrianAheadOfVehicle(probeVehicle, px, py, radius) ||
+      pointIntersectsVehicle(px, py, radius, probeVehicle) ||
+      pointIntersectsVehicle(px, py, radius, nextStepVehicle);
+
     // Never run over or collide with the player walking on foot
     if (this.state.mode === 'overworld' && !this.state.ridingVehicleId) {
-      if (
-        isPedestrianAheadOfVehicle(probeVehicle, this.state.player.x, this.state.player.y, PLAYER_RADIUS) ||
-        pointIntersectsVehicle(this.state.player.x, this.state.player.y, PLAYER_RADIUS, probeVehicle)
-      ) {
+      if (blocksPerson(this.state.player.x, this.state.player.y, PLAYER_RADIUS)) {
         return true;
       }
     }
@@ -262,23 +271,39 @@ class _Mixin {
     for (const rp of this.state.remotePlayers) {
       if (rp.mode !== 'overworld' || rp.ridingVehicleId) continue;
       if (
-        isPedestrianAheadOfVehicle(probeVehicle, rp.x, rp.y, PLAYER_RADIUS) ||
-        pointIntersectsVehicle(rp.x, rp.y, PLAYER_RADIUS, probeVehicle) ||
+        blocksPerson(rp.x, rp.y, PLAYER_RADIUS) ||
         (Number.isFinite(rp.targetX) &&
           Number.isFinite(rp.targetY) &&
-          (isPedestrianAheadOfVehicle(probeVehicle, rp.targetX, rp.targetY, PLAYER_RADIUS) ||
-            pointIntersectsVehicle(rp.targetX, rp.targetY, PLAYER_RADIUS, probeVehicle)))
+          blocksPerson(rp.targetX, rp.targetY, PLAYER_RADIUS))
       ) {
         return true;
       }
     }
-    // Never run over or collide with ambient Lisbon pedestrians
+    // Never run over or collide with ambient Lisbon pedestrians or joggers
     for (const npc of this.state.npcs) {
-      if (
-        isPedestrianAheadOfVehicle(probeVehicle, npc.x, npc.y, PLAYER_RADIUS) ||
-        pointIntersectsVehicle(npc.x, npc.y, PLAYER_RADIUS, probeVehicle)
-      ) {
+      if (blocksPerson(npc.x, npc.y, PLAYER_RADIUS)) {
         return true;
+      }
+    }
+    for (const jog of this.state.joggers || []) {
+      if (blocksPerson(jog.x, jog.y, PLAYER_RADIUS)) {
+        return true;
+      }
+    }
+    // Never collide with other surface Carris trams or buses
+    for (const other of this.state.vehicles) {
+      if (other.id === vehicle.id) continue;
+      if (shouldYieldToOtherVehicle(vehicle, other, nextHeading, stepDist)) {
+        return true;
+      }
+    }
+    // Never clip historic hillside funicular cars crossing the street
+    for (const fun of this.state.funiculars || []) {
+      for (const carIdx of [0, 1]) {
+        const pose = computeFunicularCarPose(fun, carIdx);
+        if (blocksPerson(pose.x, pose.y, 18)) {
+          return true;
+        }
       }
     }
     return false;
@@ -293,19 +318,31 @@ class _Mixin {
           const dx = vehicle.targetX - vehicle.x;
           const dy = vehicle.targetY - vehicle.y;
           const d = Math.hypot(dx, dy);
-          if (d > 180) {
-            vehicle.x = vehicle.targetX;
-            vehicle.y = vehicle.targetY;
-          } else if (d > 0.2) {
-            vehicle.x += dx * alpha;
-            vehicle.y += dy * alpha;
-          } else {
-            vehicle.x = vehicle.targetX;
-            vehicle.y = vehicle.targetY;
+          let candX = vehicle.targetX;
+          let candY = vehicle.targetY;
+          if (d <= 180 && d > 0.2) {
+            candX = vehicle.x + dx * alpha;
+            candY = vehicle.y + dy * alpha;
           }
+          // Local player safety guard: never glide a server-synced vehicle into the on-foot local player
+          if (
+            this.state.mode === 'overworld' &&
+            !this.state.ridingVehicleId &&
+            pointIntersectsVehicle(this.state.player.x, this.state.player.y, PLAYER_RADIUS, {
+              ...vehicle,
+              x: candX,
+              y: candY
+            }) &&
+            !pointIntersectsVehicle(this.state.player.x, this.state.player.y, PLAYER_RADIUS, vehicle)
+          ) {
+            vehicle.yielding = true;
+            continue;
+          }
+          vehicle.x = candX;
+          vehicle.y = candY;
           if (this.state.ridingVehicleId === vehicle.id && this.state.autoTransit?.mode === 'surface') {
             const targetStop = getStopById(this.state.autoTransit.alightStopId);
-            if (targetStop && distance(vehicle.x, vehicle.y, targetStop.x, targetStop.y) <= 42) {
+            if (targetStop && distance(vehicle.x, vehicle.y, targetStop.x, targetStop.y) <= 48) {
               vehicle.currentStopId = targetStop.stopId;
               vehicle.currentStopName = targetStop.stopName;
               this.disembarkTransit();
@@ -326,28 +363,31 @@ class _Mixin {
         continue;
       }
 
+      const prevWp = line.waypoints[vehicle.waypointIndex];
       const targetStep = getNextWaypointIndex(line, vehicle.waypointIndex, vehicle.direction);
       const targetWp = line.waypoints[targetStep.nextIndex];
-      const dx = targetWp.x - vehicle.x;
-      const dy = targetWp.y - vehicle.y;
+      const segHeading = Math.atan2(targetWp.y - prevWp.y, targetWp.x - prevWp.x);
+      const laneTarget = getLanePoint(targetWp, segHeading, line);
+      const dx = laneTarget.x - vehicle.x;
+      const dy = laneTarget.y - vehicle.y;
       const dist = Math.hypot(dx, dy);
       const nextHeading = dist > 0.001 ? Math.atan2(dy, dx) : vehicle.heading;
+      const stepDist = line.speedPxPerSec * dt;
 
-      // Safety brake: yield cleanly whenever any passenger/pedestrian is in front of the vehicle
-      if (this.shouldVehicleYield(vehicle, nextHeading)) {
+      // Safety brake: yield cleanly whenever any passenger, pedestrian, funicular, or other vehicle conflicts
+      if (this.shouldVehicleYield(vehicle, nextHeading, stepDist)) {
         vehicle.yielding = true;
         continue;
       }
       vehicle.yielding = false;
 
-      const stepDist = line.speedPxPerSec * dt;
       vehicle.currentStopId = null;
       vehicle.currentStopName = null;
       vehicle.heading = nextHeading;
 
       if (dist <= stepDist) {
-        vehicle.x = targetWp.x;
-        vehicle.y = targetWp.y;
+        vehicle.x = laneTarget.x;
+        vehicle.y = laneTarget.y;
         vehicle.waypointIndex = targetStep.nextIndex;
         vehicle.direction = targetStep.nextDirection;
         vehicle.nextStopName = findUpcomingStopName(line, vehicle.waypointIndex, vehicle.direction);

@@ -59,6 +59,30 @@ import {
   getNeighborhoodForX
 } from '../data.js';
 
+import {
+  VEHICLE_BRAKE_LOOKAHEAD,
+  getVehicleDimensions,
+  getVehicleLaneOffset,
+  getLanePoint,
+  toVehicleLocal,
+  pointIntersectsVehicle,
+  isPedestrianAheadOfVehicle,
+  vehiclesOverlapOBB,
+  shouldYieldToOtherVehicle
+} from './vehiclePhysics.js';
+
+export {
+  VEHICLE_BRAKE_LOOKAHEAD,
+  getVehicleDimensions,
+  getVehicleLaneOffset,
+  getLanePoint,
+  toVehicleLocal,
+  pointIntersectsVehicle,
+  isPedestrianAheadOfVehicle,
+  vehiclesOverlapOBB,
+  shouldYieldToOtherVehicle
+};
+
 export const INITIAL_EUROS = 120.0;
 export const INITIAL_ENERGY = 100;
 export const INITIAL_FULLNESS = 85;
@@ -69,9 +93,8 @@ export const LOW_FUND_STIPEND_THRESHOLD = 25.0;
 export const LOW_FUND_STIPEND_AMOUNT = 25.0;
 export const PLAYER_RADIUS = 13;
 export const PERSON_SEPARATION_DIST = PLAYER_RADIUS * 2 + 2;
-export const VEHICLE_HALF_LEN = 38;
-export const VEHICLE_HALF_WIDTH = 17;
-export const VEHICLE_BRAKE_LOOKAHEAD = 76;
+export const VEHICLE_HALF_LEN = 43;
+export const VEHICLE_HALF_WIDTH = 15;
 export const BASE_WALK_SPEED = 64;
 export const INTERIOR_WALK_SPEED = 76;
 export const INTERACT_DISTANCE = 76;
@@ -468,33 +491,6 @@ export function circleIntersectsRect(cx, cy, radius, rect) {
   return dx * dx + dy * dy < radius * radius;
 }
 
-export function toVehicleLocal(px, py, vehicle) {
-  const dx = px - vehicle.x;
-  const dy = py - vehicle.y;
-  const cos = Math.cos(-vehicle.heading);
-  const sin = Math.sin(-vehicle.heading);
-  return {
-    localX: dx * cos - dy * sin,
-    localY: dx * sin + dy * cos
-  };
-}
-
-export function pointIntersectsVehicle(px, py, radius, vehicle) {
-  const { localX, localY } = toVehicleLocal(px, py, vehicle);
-  const pad = radius + 4;
-  return (
-    Math.abs(localX) < VEHICLE_HALF_LEN + pad &&
-    Math.abs(localY) < VEHICLE_HALF_WIDTH + pad
-  );
-}
-
-export function isPedestrianAheadOfVehicle(vehicle, px, py, radius = PLAYER_RADIUS) {
-  const { localX, localY } = toVehicleLocal(px, py, vehicle);
-  const inFront = localX > -VEHICLE_HALF_LEN - radius && localX < VEHICLE_HALF_LEN + VEHICLE_BRAKE_LOOKAHEAD;
-  const inLane = Math.abs(localY) < VEHICLE_HALF_WIDTH + radius + 3;
-  return inFront && inLane;
-}
-
 export function isPointInVehicleLane(px, py) {
   // Horizontal transit corridors across unified Lisboa:
   // Row 0 Tagus Waterfront (Tram 15E, Bus 728, Bus 737, Bus 706): y 908..956
@@ -660,11 +656,19 @@ export function findUpcomingStopName(line, fromIndex, direction) {
 
 export function createInitialVehicles() {
   return TRANSIT_LINES.map((line, i) => {
-    const startIdx = i === 0 ? 1 : i === 1 ? 2 : Math.min(1, line.waypoints.length - 1);
+    const startIdx =
+      line.id === 'bus-736'
+        ? 2
+        : i === 0
+          ? 1
+          : i === 1
+            ? 2
+            : Math.min(1, line.waypoints.length - 1);
     const wp = line.waypoints[startIdx];
     const nextStep = getNextWaypointIndex(line, startIdx, 1);
     const nextWp = line.waypoints[nextStep.nextIndex];
     const heading = Math.atan2(nextWp.y - wp.y, nextWp.x - wp.x);
+    const lanePos = getLanePoint(wp, heading, line);
     return {
       id: line.id,
       routeNumber: line.routeNumber || line.badge,
@@ -674,8 +678,8 @@ export function createInitialVehicles() {
       fareEur: line.fareEur,
       color: line.color,
       trimColor: line.trimColor,
-      x: wp.x,
-      y: wp.y,
+      x: lanePos.x,
+      y: lanePos.y,
       heading,
       waypointIndex: startIdx,
       direction: 1,

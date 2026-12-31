@@ -1107,14 +1107,15 @@ export const LISBOA_CORRIDOR_LANDMARKS = [
     kind: 'landmark',
     name: 'Castelo de Sao Jorge (11th c. Citadel)',
     badge: '[ROYAL CITADEL]',
-    worldX: 2310,
-    worldY: -105,
+    worldX: 2635,
+    worldY: -115,
     w: 255,
     h: 145,
     doorSide: 'south',
+    spawnOutside: { x: 2762, y: 48 },
     accentColor: '#b45309',
     skylineStyle: 'castelo-sao-jorge',
-    note: '11th-century Moorish hilltop fortress crowning Alfama with crenellated limestone keep towers, dry-moat bridge, Dom Afonso Henriques statue, miradouro cannons, stone umbrella pines, and the vaulted-brick Nucleo Museologico.'
+    note: '11th-century Moorish hilltop fortress perched high above the Martim Moniz valley along a steep stone climb, with crenellated limestone keep towers, dry-moat bridge, Dom Afonso Henriques statue, miradouro cannons, stone umbrella pines, and the vaulted-brick Nucleo Museologico.'
   },
   {
     id: 'site-casino-teatro-camoes',

@@ -1968,6 +1968,22 @@ class _Mixin {
         }
       } else if (style === 'castelo-sao-jorge') {
         // 11th-century Moorish Castelo de Sao Jorge hilltop citadel (DSCF0950, DSCF0958, DSCF0967, DSCF0980, DSCF0985, DSCF0995, DSCF1005, DSCF1014)
+        // Grounded medieval hillside retaining plinth & bastion skirt anchoring the citadel firmly into the steep Martim Moniz slope
+        const plinthBaseZ = Math.min(minSpotZ - 16, gz - 24);
+        drawRectBox(x0 - 6, y0 - 4, x1 + 6, y1 + 2, plinthBaseZ, gz + 2, '#9c927f', '#7d7465', '#bdb3a0', '#44403c');
+        // Grand stone entry landing & stepped flight on the south flank descending toward Escadinhas da Costa do Castelo
+        if (cam.camY > y1 - 24) {
+          const stepTopZ = gz + 2;
+          const stepBotZ = getTerrainElevation(cx, y1 + 20);
+          for (let si = 0; si < 5; si += 1) {
+            const t0 = si / 5;
+            const t1 = (si + 1) / 5;
+            const sy0 = y1 + 2 + t0 * 16;
+            const sy1 = y1 + 2 + t1 * 16;
+            const szTop = stepTopZ + (stepBotZ - stepTopZ) * t0;
+            drawRectBox(cx - 22, sy0, cx + 22, sy1, Math.min(plinthBaseZ, stepBotZ - 4), szTop, '#cfc5b2', '#a89f90', '#e5ded0', '#57534e');
+          }
+        }
         // Lower weathered limestone rubble curtain wall + dry-moat terrace apron
         drawRectBox(x0 + 4, y0 + 24, x1 - 4, y1 - 18, gz, gz + 64, '#cfc5b2', '#b4a895', '#ded6c5', highlighted ? '#facc15' : '#57534e');
         // Upper inner keep curtain wall
@@ -2001,25 +2017,25 @@ class _Mixin {
         // Arched medieval stone gateway + dry-moat footbridge & timber stakes (DSCF0995.JPG)
         if (cam.camY > y1 - 24) {
           this.drawPoly3D(ctx, cam, [[cx - 16, y1 - 17.4, gz + 2], [cx + 16, y1 - 17.4, gz + 2], [cx + 16, y1 - 17.4, gz + 34], [cx, y1 - 17.4, gz + 44], [cx - 16, y1 - 17.4, gz + 34]], '#1c1917', '#78716c', 1.2);
-          drawRectBox(cx - 18, y1 - 18, cx + 18, y1 + 4, gz, gz + 4, '#c7beae', '#a89f90', '#e5ded0', '#57534e');
+          drawRectBox(cx - 18, y1 - 18, cx + 18, y1 + 4, gz + 1.8, gz + 4.2, '#c7beae', '#a89f90', '#e5ded0', '#57534e');
           for (const sx of [cx + 26, cx + 38, cx + 50, cx + 62]) {
-            this.drawLine3D(ctx, cam, [sx, y1 - 12, gz], [sx + 3, y1 - 2, gz + 22], '#5c4033', 2.4);
+            this.drawLine3D(ctx, cam, [sx, y1 - 12, gz + 2], [sx + 3, y1 - 2, gz + 22], '#5c4033', 2.4);
           }
           // Bronze Statue of Dom Afonso Henriques on tall cylindrical granite pedestal (DSCF0950.JPG)
           const stX = x0 + 44;
           const stY = y1 - 6;
-          drawRectBox(stX - 9, stY - 9, stX + 9, stY + 9, gz, gz + 8, '#a8a29e', '#78716c', '#d6d3d1', '#44403c');
+          drawRectBox(stX - 9, stY - 9, stX + 9, stY + 9, gz + 2, gz + 8, '#a8a29e', '#78716c', '#d6d3d1', '#44403c');
           drawRectBox(stX - 5.5, stY - 5.5, stX + 5.5, stY + 5.5, gz + 8, gz + 36, '#d6d3d1', '#a8a29e', '#e7e5e4', '#57534e');
           this.drawLine3D(ctx, cam, [stX, stY, gz + 36], [stX, stY, gz + 54], '#292524', 5.0);
           // 2 black cast-iron Miradouro cannons on rough granite boulders (DSCF0958.JPG)
           for (const cnX of [x1 - 48, x1 - 24]) {
-            drawRectBox(cnX - 5, y1 - 10, cnX + 5, y1 - 2, gz, gz + 8, '#78716c', '#57534e', '#a8a29e', '#292524');
+            drawRectBox(cnX - 5, y1 - 10, cnX + 5, y1 - 2, gz + 2, gz + 8, '#78716c', '#57534e', '#a8a29e', '#292524');
             this.drawLine3D(ctx, cam, [cnX, y1 - 6, gz + 8], [cnX - 10, y1 + 4, gz + 13], '#18181b', 4.6);
           }
           // Carved stone well with scrolled wrought-iron pulley arch (DSCF1005.JPG)
           const wlX = x0 + 82;
           const wlY = y1 - 8;
-          drawRectBox(wlX - 7, wlY - 7, wlX + 7, wlY + 7, gz, gz + 11, '#d6cbb5', '#b4a895', '#475569', '#57534e');
+          drawRectBox(wlX - 7, wlY - 7, wlX + 7, wlY + 7, gz + 2, gz + 11, '#d6cbb5', '#b4a895', '#475569', '#57534e');
           this.drawLine3D(ctx, cam, [wlX - 6, wlY, gz + 11], [wlX - 6, wlY, gz + 25], '#18181b', 1.6);
           this.drawLine3D(ctx, cam, [wlX + 6, wlY, gz + 11], [wlX + 6, wlY, gz + 25], '#18181b', 1.6);
           this.drawLine3D(ctx, cam, [wlX - 6, wlY, gz + 25], [wlX + 6, wlY, gz + 25], '#18181b', 1.6);

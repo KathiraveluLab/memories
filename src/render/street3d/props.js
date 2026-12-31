@@ -36,22 +36,89 @@ import {
 
 class _Mixin {
   drawTransitVehicle3D(ctx, cam, vehicle, isEvening) {
-    const isTram = vehicle.mode === 'tram';
-    const halfL = 36;
-    const halfW = 14;
-    const baseZ = 4;
-    const topZ = isTram ? 46 : 48;
+    if (vehicle.mode === 'tram') {
+      this.drawVintageTram3D(ctx, cam, vehicle, isEvening);
+    } else {
+      this.drawModernBus3D(ctx, cam, vehicle, isEvening);
+    }
+  }
+
+  drawVintageTram3D(ctx, cam, vehicle, isEvening) {
+    // Authentic 1930s Carris Remodelado wooden streetcar (28E / 15E / 24E):
+    // Narrower/shorter vintage Brill profile, clerestory monitor roof, exposed rail bogie & steel wheels,
+    // front/rear cowcatchers (salva-vidas), canary yellow + creamy white upper band, 6 narrow wooden-mullioned
+    // sash windows, single central round brass headlamp, red-and-white Carris crest, and dual pantograph + rear trolley pole.
+    const halfL = 30;
+    const halfW = 11.5;
+    const baseZ = 5.5;
+    const beltZ = 22.5;
+    const topZ = 45.5;
+    const monTopZ = 51.5;
     const fx = Math.cos(vehicle.heading || 0);
     const fy = Math.sin(vehicle.heading || 0);
     const rx = -fy;
     const ry = fx;
 
-    // Sample exact local Lisbon hillside elevation at each corner so Tram 28E & Bus 737 naturally tilt up/down slopes!
     const pt = (l, w, z) => {
       const px = vehicle.x + fx * l + rx * w;
       const py = vehicle.y + fy * l + ry * w;
       return [px, py, getTerrainElevation(px, py) + z];
     };
+
+    const routeNum = vehicle.routeNumber || '28E';
+    const fleetNum = routeNum === '15E' ? '568' : routeNum === '24E' ? '572' : '544';
+    const yellowBody = '#eab308';
+    const creamUpper = '#fdfbf7';
+    const woodFrame = '#5c3a21';
+    const roofCol = '#cbd5e1';
+    const monRoofCol = '#e2e8f0';
+    const winCol = isEvening ? '#fef08a' : '#2b3f54';
+
+    // Ground contact shadow
+    this.drawPoly3D(ctx, cam, [pt(halfL + 3, -halfW - 1, 0.25), pt(halfL + 3, halfW + 1, 0.25), pt(-halfL - 3, halfW + 1, 0.25), pt(-halfL - 3, -halfW - 1, 0.25)], 'rgba(15, 23, 42, 0.36)');
+
+    // Exposed dark cast-iron rail bogie undercarriage & steel rail wheels (narrower than body)
+    const bogL = 18;
+    const bogW = 8.6;
+    const bg = (l, w, z) => pt(l, w, z);
+    this.drawPoly3D(ctx, cam, [bg(bogL, -bogW, 0.6), bg(bogL, bogW, 0.6), bg(bogL, bogW, baseZ + 0.6), bg(bogL, -bogW, baseZ + 0.6)], '#1e293b', '#0f172a', 0.9);
+    this.drawPoly3D(ctx, cam, [bg(-bogL, bogW, 0.6), bg(-bogL, -bogW, 0.6), bg(-bogL, -bogW, baseZ + 0.6), bg(-bogL, bogW, baseZ + 0.6)], '#1e293b', '#0f172a', 0.9);
+    this.drawPoly3D(ctx, cam, [bg(bogL, bogW, 0.6), bg(-bogL, bogW, 0.6), bg(-bogL, bogW, baseZ + 0.6), bg(bogL, bogW, baseZ + 0.6)], '#0f172a', '#334155', 0.9);
+    this.drawPoly3D(ctx, cam, [bg(-bogL, -bogW, 0.6), bg(bogL, -bogW, 0.6), bg(bogL, -bogW, baseZ + 0.6), bg(-bogL, -bogW, baseZ + 0.6)], '#0f172a', '#334155', 0.9);
+    // Steel flanged rail wheels at x = +-14 (gated on side-facing dot product so they never poke past the body when viewed head-on!)
+    for (const sideSign of [-1, 1]) {
+      const sideMid = pt(0, sideSign * bogW, 3.2);
+      const vcx = cam.camX - sideMid[0];
+      const vcy = cam.camY - sideMid[1];
+      const vcl = Math.hypot(vcx, vcy) || 1;
+      const sideDot = (vcx * (rx * sideSign) + vcy * (ry * sideSign)) / vcl;
+      if (sideDot < 0.28) continue;
+      const wy = sideSign * (bogW + 0.6);
+      for (const wx of [-13.5, 13.5]) {
+        const wp = this.projectWorldPt(cam, ...pt(wx, wy, 3.2));
+        if (wp) {
+          const wr = clamp((3.1 * this.focal) / wp.cz, 1.5, 8);
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(wp.x, wp.y, wr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = Math.max(0.8, wr * 0.25);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Black latticed metal cowcatchers (salva-vidas) projecting front and rear
+    for (const endSign of [1, -1]) {
+      const xIn = endSign * halfL;
+      const xOut = endSign * (halfL + 4.8);
+      this.drawPoly3D(ctx, cam, [pt(xIn, -halfW + 1.2, 5.8), pt(xIn, halfW - 1.2, 5.8), pt(xOut, halfW - 1.6, 1.8), pt(xOut, -halfW + 1.6, 1.8)], 'rgba(24, 24, 27, 0.82)', '#18181b', 1.2);
+      for (const slatW of [-6.5, -3.2, 0, 3.2, 6.5]) {
+        this.drawLine3D(ctx, cam, pt(xIn, slatW, 5.8), pt(xOut, slatW * 0.92, 1.8), '#52525b', 1.0);
+      }
+    }
+
     const fl0 = pt(halfL, -halfW, baseZ);
     const fr0 = pt(halfL, halfW, baseZ);
     const br0 = pt(-halfL, halfW, baseZ);
@@ -61,50 +128,39 @@ class _Mixin {
     const br1 = pt(-halfL, halfW, topZ);
     const bl1 = pt(-halfL, -halfW, topZ);
 
-    const bodyColor = isTram ? '#eab308' : '#157a5d';
-    const upperColor = isTram ? '#fef9c3' : '#f8fafc';
-    const roofColor = isTram ? '#d4d4d8' : '#0f5c46';
-    const winColor = isEvening ? '#fef08a' : '#1e3a5f';
-
-    // Contact shadow & dark-iron wheel bogie undercarriage skirt on street (never hovering!)
-    const bogie0 = pt(halfL - 2, -halfW + 1.5, 0.4);
-    const bogie1 = pt(halfL - 2, halfW - 1.5, 0.4);
-    const bogie2 = pt(-halfL + 2, halfW - 1.5, 0.4);
-    const bogie3 = pt(-halfL + 2, -halfW + 1.5, 0.4);
-    this.drawPoly3D(ctx, cam, [pt(halfL, -halfW, 0.3), pt(halfL, halfW, 0.3), pt(-halfL, halfW, 0.3), pt(-halfL, -halfW, 0.3)], 'rgba(15, 23, 42, 0.38)');
-    this.drawPoly3D(ctx, cam, [bogie0, bogie1, fr0, fl0], '#1e293b', '#0f172a', 0.9);
-    this.drawPoly3D(ctx, cam, [bogie2, bogie3, bl0, br0], '#1e293b', '#0f172a', 0.9);
-    this.drawPoly3D(ctx, cam, [bogie1, bogie2, br0, fr0], '#1e293b', '#0f172a', 0.9);
-    this.drawPoly3D(ctx, cam, [bogie3, bogie0, fl0, bl0], '#1e293b', '#0f172a', 0.9);
-
-    // Collect the 4 side faces + roof and sort by centroid depth
     const faces = [
       { pts: [fl0, fr0, fr1, fl1], mid: pt(halfL, 0, topZ * 0.5), isFront: true, shade: 1.0 },
-      { pts: [br0, bl0, bl1, br1], mid: pt(-halfL, 0, topZ * 0.5), isBack: true, shade: 0.78 },
-      { pts: [fr0, br0, br1, fr1], mid: pt(0, halfW, topZ * 0.5), isSide: true, shade: 0.92 },
-      { pts: [bl0, fl0, fl1, bl1], mid: pt(0, -halfW, topZ * 0.5), isSide: true, shade: 0.85 },
+      { pts: [br0, bl0, bl1, br1], mid: pt(-halfL, 0, topZ * 0.5), isBack: true, shade: 0.82 },
+      { pts: [fr0, br0, br1, fr1], mid: pt(0, halfW, topZ * 0.5), isSide: true, sideSign: 1, shade: 0.94 },
+      { pts: [bl0, fl0, fl1, bl1], mid: pt(0, -halfW, topZ * 0.5), isSide: true, sideSign: -1, shade: 0.86 },
       { pts: [fl1, fr1, br1, bl1], mid: pt(0, 0, topZ), isRoof: true, shade: 1.0 }
     ];
-    faces.sort((a, b) => {
-      const da = Math.hypot(a.mid[0] - cam.camX, a.mid[1] - cam.camY);
-      const db = Math.hypot(b.mid[0] - cam.camX, b.mid[1] - cam.camY);
-      return db - da;
-    });
+    faces.sort((a, b) => Math.hypot(b.mid[0] - cam.camX, b.mid[1] - cam.camY) - Math.hypot(a.mid[0] - cam.camX, a.mid[1] - cam.camY));
 
     for (const f of faces) {
       if (f.isRoof) {
-        this.drawPoly3D(ctx, cam, f.pts, shadeColor(roofColor, 1, isEvening), '#475569', 1);
+        this.drawPoly3D(ctx, cam, f.pts, shadeColor(roofCol, 1, isEvening), '#64748b', 1.0);
+        // Elevated clerestory monitor roof inset on sides and ends
+        const mL = halfL - 5.5;
+        const mW = halfW - 3.0;
+        const mfl0 = pt(mL, -mW, topZ);
+        const mfr0 = pt(mL, mW, topZ);
+        const mbr0 = pt(-mL, mW, topZ);
+        const mbl0 = pt(-mL, -mW, topZ);
+        const mfl1 = pt(mL, -mW, monTopZ);
+        const mfr1 = pt(mL, mW, monTopZ);
+        const mbr1 = pt(-mL, mW, monTopZ);
+        const mbl1 = pt(-mL, -mW, monTopZ);
+        this.drawPoly3D(ctx, cam, [mfr0, mbr0, mbr1, mfr1], shadeColor('#b45309', 0.85, isEvening), '#451a03', 0.9);
+        this.drawPoly3D(ctx, cam, [mbl0, mfl0, mfl1, mbl1], shadeColor('#b45309', 0.78, isEvening), '#451a03', 0.9);
+        this.drawPoly3D(ctx, cam, [mfl0, mfr0, mfr1, mfl1], shadeColor('#92400e', 0.9, isEvening), '#451a03', 0.9);
+        this.drawPoly3D(ctx, cam, [mbr0, mbl0, mbl1, mbr1], shadeColor('#92400e', 0.8, isEvening), '#451a03', 0.9);
+        this.drawPoly3D(ctx, cam, [mfl1, mfr1, mbr1, mbl1], shadeColor(monRoofCol, 1, isEvening), '#475569', 1.0);
         continue;
       }
-      // Lower livery skirt + upper white/cream window band aligned with tilted floor
+
       const p0 = f.pts[0];
       const p1 = f.pts[1];
-      const tMid = (24 - baseZ) / (topZ - baseZ);
-      const m0 = [p0[0], p0[1], p0[2] + (f.pts[3][2] - p0[2]) * tMid];
-      const m1 = [p1[0], p1[1], p1[2] + (f.pts[2][2] - p1[2]) * tMid];
-      this.drawPoly3D(ctx, cam, [p0, p1, m1, m0], shadeColor(bodyColor, f.shade, isEvening), '#1e293b', 1.1);
-      this.drawPoly3D(ctx, cam, [m0, m1, f.pts[2], f.pts[3]], shadeColor(upperColor, f.shade, isEvening), '#1e293b', 1.1);
-
       const lerpF = (u, zLocal) => {
         const fracZ = (zLocal - baseZ) / (topZ - baseZ);
         const bx = p0[0] + (p1[0] - p0[0]) * u;
@@ -113,43 +169,328 @@ class _Mixin {
         const zTop = f.pts[3][2] + (f.pts[2][2] - f.pts[3][2]) * u;
         return [bx, by, zBot + (zTop - zBot) * fracZ];
       };
+
+      // Glossy canary yellow lower skirt + black pinstripe + creamy-white upper band
+      this.drawPoly3D(ctx, cam, [p0, p1, lerpF(1, beltZ), lerpF(0, beltZ)], shadeColor(yellowBody, f.shade, isEvening), '#422006', 1.1);
+      this.drawPoly3D(ctx, cam, [lerpF(0, beltZ - 1.3), lerpF(1, beltZ - 1.3), lerpF(1, beltZ + 0.5), lerpF(0, beltZ + 0.5)], '#18181b');
+      this.drawPoly3D(ctx, cam, [lerpF(0, beltZ + 0.5), lerpF(1, beltZ + 0.5), f.pts[2], f.pts[3]], shadeColor(creamUpper, f.shade, isEvening), '#57534e', 1.0);
+      // Narrow brown wooden drip-rail roof edge
+      this.drawPoly3D(ctx, cam, [lerpF(0, topZ - 1.8), lerpF(1, topZ - 1.8), f.pts[2], f.pts[3]], woodFrame);
+
       if (f.isSide) {
-        for (let wIdx = 0; wIdx < 4; wIdx += 1) {
-          const u0 = 0.08 + wIdx * 0.22;
-          const u1 = u0 + 0.17;
-          this.drawPoly3D(ctx, cam, [lerpF(u0, 25), lerpF(u1, 25), lerpF(u1, 41), lerpF(u0, 41)], winColor);
+        // Folding wooden end doors at both corners
+        for (const [du0, du1] of [[0.03, 0.13], [0.87, 0.97]]) {
+          this.drawPoly3D(ctx, cam, [lerpF(du0, baseZ + 2), lerpF(du1, baseZ + 2), lerpF(du1, topZ - 3.5), lerpF(du0, topZ - 3.5)], '#713f12', '#292524', 0.9);
+          this.drawPoly3D(ctx, cam, [lerpF(du0 + 0.015, beltZ + 3), lerpF(du1 - 0.015, beltZ + 3), lerpF(du1 - 0.015, topZ - 5.5), lerpF(du0 + 0.015, topZ - 5.5)], winCol);
+        }
+        // 6 narrow vertical wooden-mullioned sash windows
+        for (let wIdx = 0; wIdx < 6; wIdx += 1) {
+          const u0 = 0.16 + wIdx * 0.115;
+          const u1 = u0 + 0.09;
+          this.drawPoly3D(ctx, cam, [lerpF(u0, beltZ + 2.2), lerpF(u1, beltZ + 2.2), lerpF(u1, topZ - 4.5), lerpF(u0, topZ - 4.5)], winCol, woodFrame, 1.15);
+          // Wooden sash crossbar
+          this.drawLine3D(ctx, cam, lerpF(u0, 34), lerpF(u1, 34), woodFrame, 0.9);
+        }
+        // White painted vintage fleet number centered on lower yellow skirt (only when side face clearly faces camera)
+        const svx = cam.camX - f.mid[0];
+        const svy = cam.camY - f.mid[1];
+        const svl = Math.hypot(svx, svy) || 1;
+        const sideDot = (svx * (rx * f.sideSign) + svy * (ry * f.sideSign)) / svl;
+        const fnPt = sideDot > 0.30 ? this.projectWorldPt(cam, ...lerpF(0.5, 13.5)) : null;
+        if (fnPt && fnPt.cz < 360) {
+          const fs = Math.max(6, Math.round(clamp((7.5 * this.focal) / fnPt.cz, 6, 12)));
+          ctx.fillStyle = '#fffbeb';
+          ctx.font = `700 ${fs}px Georgia, serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText(fleetNum, fnPt.x, fnPt.y + fs * 0.32);
+          ctx.textAlign = 'left';
         }
       } else {
-        this.drawPoly3D(ctx, cam, [lerpF(0.12, 25), lerpF(0.88, 25), lerpF(0.88, 40), lerpF(0.12, 40)], winColor);
+        // 3-pane wooden-framed vintage windshield
+        for (let pIdx = 0; pIdx < 3; pIdx += 1) {
+          const u0 = 0.11 + pIdx * 0.27;
+          const u1 = u0 + 0.24;
+          this.drawPoly3D(ctx, cam, [lerpF(u0, beltZ + 2), lerpF(u1, beltZ + 2), lerpF(u1, topZ - 6.5), lerpF(u0, topZ - 6.5)], winCol, woodFrame, 1.15);
+        }
+        // Red-and-white Carris heraldic crest shield below center windshield
+        const sh = lerpF(0.5, 18.2);
+        const shPt = this.projectWorldPt(cam, ...sh);
+        if (shPt && shPt.cz < 340) {
+          const sr = clamp((3.0 * this.focal) / shPt.cz, 1.8, 6);
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.arc(shPt.x, shPt.y, sr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = Math.max(0.8, sr * 0.35);
+          ctx.stroke();
+        }
         if (f.isFront) {
-          for (const hu of [0.22, 0.78]) {
-            const hp = this.projectWorldPt(cam, ...lerpF(hu, 12));
-            if (hp) {
-              ctx.fillStyle = '#fef08a';
+          // Single central round brass-rimmed headlamp
+          const hp = this.projectWorldPt(cam, ...lerpF(0.5, 11.2));
+          if (hp) {
+            const hr = clamp((4.2 * this.focal) / hp.cz, 2.2, 8.5);
+            if (isEvening) {
+              ctx.fillStyle = 'rgba(254, 240, 138, 0.32)';
               ctx.beginPath();
-              ctx.arc(hp.x, hp.y, clamp((3.8 * this.focal) / hp.cz, 2, 7), 0, Math.PI * 2);
+              ctx.arc(hp.x, hp.y, hr * 2.1, 0, Math.PI * 2);
               ctx.fill();
             }
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(hp.x, hp.y, hr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#b45309';
+            ctx.lineWidth = Math.max(1.2, hr * 0.28);
+            ctx.stroke();
           }
-          const bp = this.projectWorldPt(cam, ...lerpF(0.5, 44));
+          // Classic black-on-white destination route box at brow
+          const bp = this.projectWorldPt(cam, ...lerpF(0.5, 42.2));
           if (bp) {
-            const fs = Math.max(7, Math.round(clamp((8.5 * this.focal) / bp.cz, 7, 13)));
-            ctx.fillStyle = '#0f172a';
-            ctx.fillRect(bp.x - fs * 1.4, bp.y - fs * 0.65, fs * 2.8, fs * 1.2);
-            ctx.fillStyle = '#fde047';
-            ctx.font = `800 ${fs}px "Segoe UI", sans-serif`;
+            const fs = Math.max(7, Math.round(clamp((8.2 * this.focal) / bp.cz, 7, 13)));
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(bp.x - fs * 1.45, bp.y - fs * 0.62, fs * 2.9, fs * 1.18);
+            ctx.strokeStyle = '#18181b';
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(bp.x - fs * 1.45, bp.y - fs * 0.62, fs * 2.9, fs * 1.18);
+            ctx.fillStyle = '#09090b';
+            ctx.font = `900 ${fs}px "Segoe UI", sans-serif`;
             ctx.textAlign = 'center';
-            ctx.fillText(vehicle.routeNumber || (isTram ? '28E' : '737'), bp.x, bp.y + fs * 0.34);
+            ctx.fillText(routeNum, bp.x, bp.y + fs * 0.34);
             ctx.textAlign = 'left';
+          }
+        } else if (f.isBack) {
+          // Single vintage red tail brake lamp
+          const tp = this.projectWorldPt(cam, ...lerpF(0.5, 11.2));
+          if (tp) {
+            const tr = clamp((vehicle.yielding ? 4.2 : 2.8) * this.focal / tp.cz, 1.8, 7.5);
+            ctx.fillStyle = vehicle.yielding ? '#ff4d4d' : '#991b1b';
+            ctx.beginPath();
+            ctx.arc(tp.x, tp.y, tr, 0, Math.PI * 2);
+            ctx.fill();
           }
         }
       }
     }
 
-    if (isTram) {
-      this.drawLine3D(ctx, cam, pt(0, 0, topZ), pt(-8, 0, 72), '#334155', 2);
-      this.drawLine3D(ctx, cam, pt(-8, 0, 72), pt(0, 0, 94), '#334155', 2);
-      this.drawLine3D(ctx, cam, pt(0, -10, 94), pt(0, 10, 94), '#1e293b', 2.4);
+    // Dual authentic Remodelado roof pickups: forward single-arm pantograph + rear diagonal trolley pole
+    // Forward single-arm Z-pantograph
+    this.drawLine3D(ctx, cam, pt(8, 0, monTopZ), pt(16, 0, 62), '#334155', 2.0);
+    this.drawLine3D(ctx, cam, pt(16, 0, 62), pt(8, 0, 72), '#334155', 1.8);
+    this.drawLine3D(ctx, cam, pt(8, -9, 72), pt(8, 9, 72), '#0f172a', 2.4);
+    // Rear diagonal trolley pole reaching backward toward overhead wire
+    this.drawLine3D(ctx, cam, pt(-6, 0, monTopZ), pt(-29, 0, 66), '#475569', 1.7);
+    this.drawLine3D(ctx, cam, pt(-29, -2.5, 66), pt(-29, 2.5, 66), '#b45309', 2.0);
+  }
+
+  drawModernBus3D(ctx, cam, vehicle, isEvening) {
+    // Authentic Modern Carris Low-Floor City Bus (MAN Lion's City / Mercedes Citaro / CaetanoBus):
+    // Longer/wider sleek low-floor silhouette, dark charcoal-slate lower skirt & wheel arches with visible
+    // black rubber tires & metallic alloy wheel hubs, vibrant Carris yellow lower body with orange/amber/teal
+    // dot-matrix fade band & white/blue interlocking carris ring logo, continuous edge-to-edge flush dark
+    // tinted panoramic windows, white aerodynamic rooftop AC/CNG hump pod (NO pantograph/pole),
+    // full-width windshield, amber LED destination board, twin white-LED headlights & protruding wing mirrors.
+    const halfL = 42;
+    const halfW = 14.5;
+    const baseZ = 2.6;
+    const skirtZ = 8.4;
+    const beltZ = 18.6;
+    const winTopZ = 39.6;
+    const topZ = 44.5;
+    const fx = Math.cos(vehicle.heading || 0);
+    const fy = Math.sin(vehicle.heading || 0);
+    const rx = -fy;
+    const ry = fx;
+
+    const pt = (l, w, z) => {
+      const px = vehicle.x + fx * l + rx * w;
+      const py = vehicle.y + fy * l + ry * w;
+      return [px, py, getTerrainElevation(px, py) + z];
+    };
+
+    const routeNum = vehicle.routeNumber || '737';
+    const busYellow = '#facc15';
+    const charcoalSkirt = '#374151';
+    const roofWhite = '#f1f5f9';
+    const glassCol = isEvening ? '#334155' : '#0f172a';
+    const glassRefl = isEvening ? 'rgba(253, 224, 71, 0.25)' : 'rgba(148, 163, 184, 0.26)';
+
+    // Ground contact shadow
+    this.drawPoly3D(ctx, cam, [pt(halfL + 1.5, -halfW - 1.5, 0.25), pt(halfL + 1.5, halfW + 1.5, 0.25), pt(-halfL - 1.5, halfW + 1.5, 0.25), pt(-halfL - 1.5, -halfW - 1.5, 0.25)], 'rgba(15, 23, 42, 0.42)');
+
+    // Solid dark underbody plinth right down near asphalt
+    this.drawPoly3D(ctx, cam, [pt(halfL - 1, -halfW + 0.8, 0.8), pt(halfL - 1, halfW - 0.8, 0.8), pt(halfL - 1, halfW - 0.8, baseZ), pt(halfL - 1, -halfW + 0.8, baseZ)], '#1f2937');
+    this.drawPoly3D(ctx, cam, [pt(-halfL + 1, halfW - 0.8, 0.8), pt(-halfL + 1, -halfW + 0.8, 0.8), pt(-halfL + 1, -halfW + 0.8, baseZ), pt(-halfL + 1, halfW - 0.8, baseZ)], '#1f2937');
+
+    const fl0 = pt(halfL, -halfW, baseZ);
+    const fr0 = pt(halfL, halfW, baseZ);
+    const br0 = pt(-halfL, halfW, baseZ);
+    const bl0 = pt(-halfL, -halfW, baseZ);
+    const fl1 = pt(halfL, -halfW, topZ);
+    const fr1 = pt(halfL, halfW, topZ);
+    const br1 = pt(-halfL, halfW, topZ);
+    const bl1 = pt(-halfL, -halfW, topZ);
+
+    const faces = [
+      { pts: [fl0, fr0, fr1, fl1], mid: pt(halfL, 0, topZ * 0.5), isFront: true, shade: 1.0 },
+      { pts: [br0, bl0, bl1, br1], mid: pt(-halfL, 0, topZ * 0.5), isBack: true, shade: 0.84 },
+      { pts: [fr0, br0, br1, fr1], mid: pt(0, halfW, topZ * 0.5), isSide: true, isCurb: true, sideSign: 1, shade: 0.96 },
+      { pts: [bl0, fl0, fl1, bl1], mid: pt(0, -halfW, topZ * 0.5), isSide: true, isCurb: false, sideSign: -1, shade: 0.88 },
+      { pts: [fl1, fr1, br1, bl1], mid: pt(0, 0, topZ), isRoof: true, shade: 1.0 }
+    ];
+    faces.sort((a, b) => Math.hypot(b.mid[0] - cam.camX, b.mid[1] - cam.camY) - Math.hypot(a.mid[0] - cam.camX, a.mid[1] - cam.camY));
+
+    for (const f of faces) {
+      if (f.isRoof) {
+        this.drawPoly3D(ctx, cam, f.pts, shadeColor('#e2e8f0', 1, isEvening), '#64748b', 1.0);
+        // Aerodynamic white rooftop AC / CNG hump pod (characteristic modern Carris bus silhouette!)
+        const pL0 = -22;
+        const pL1 = 20;
+        const pW = halfW - 3.2;
+        const podZ = 50.2;
+        this.drawPoly3D(ctx, cam, [pt(pL1, -pW, topZ), pt(pL1, pW, topZ), pt(pL1 - 4, pW - 0.8, podZ), pt(pL1 - 4, -pW + 0.8, podZ)], '#cbd5e1', '#64748b', 0.9);
+        this.drawPoly3D(ctx, cam, [pt(pL0, pW, topZ), pt(pL0, -pW, topZ), pt(pL0 + 4, -pW + 0.8, podZ), pt(pL0 + 4, pW - 0.8, podZ)], '#94a3b8', '#475569', 0.9);
+        this.drawPoly3D(ctx, cam, [pt(pL1, pW, topZ), pt(pL0, pW, topZ), pt(pL0 + 4, pW - 0.8, podZ), pt(pL1 - 4, pW - 0.8, podZ)], '#e2e8f0', '#64748b', 0.9);
+        this.drawPoly3D(ctx, cam, [pt(pL0, -pW, topZ), pt(pL1, -pW, topZ), pt(pL1 - 4, -pW + 0.8, podZ), pt(pL0 + 4, -pW + 0.8, podZ)], '#cbd5e1', '#64748b', 0.9);
+        this.drawPoly3D(ctx, cam, [pt(pL1 - 4, -pW + 0.8, podZ), pt(pL1 - 4, pW - 0.8, podZ), pt(pL0 + 4, pW - 0.8, podZ), pt(pL0 + 4, -pW + 0.8, podZ)], shadeColor(roofWhite, 1, isEvening), '#94a3b8', 0.9);
+        // Dark HVAC vent louver grille on top of AC pod
+        this.drawPoly3D(ctx, cam, [pt(4, -5.5, podZ + 0.15), pt(4, 5.5, podZ + 0.15), pt(-10, 5.5, podZ + 0.15), pt(-10, -5.5, podZ + 0.15)], '#334155');
+        continue;
+      }
+
+      const p0 = f.pts[0];
+      const p1 = f.pts[1];
+      const lerpF = (u, zLocal) => {
+        const fracZ = (zLocal - baseZ) / (topZ - baseZ);
+        const bx = p0[0] + (p1[0] - p0[0]) * u;
+        const by = p0[1] + (p1[1] - p0[1]) * u;
+        const zBot = p0[2] + (p1[2] - p0[2]) * u;
+        const zTop = f.pts[3][2] + (f.pts[2][2] - f.pts[3][2]) * u;
+        return [bx, by, zBot + (zTop - zBot) * fracZ];
+      };
+
+      // 1. Dark charcoal-slate lower skirt & molded bumper
+      this.drawPoly3D(ctx, cam, [p0, p1, lerpF(1, skirtZ), lerpF(0, skirtZ)], shadeColor(charcoalSkirt, f.shade, isEvening), '#1f2937', 1.0);
+      // 2. Vibrant Carris yellow lower body panel
+      this.drawPoly3D(ctx, cam, [lerpF(0, skirtZ), lerpF(1, skirtZ), lerpF(1, beltZ), lerpF(0, beltZ)], shadeColor(busYellow, f.shade, isEvening), '#854d0e', 1.0);
+      // 3. Continuous flush dark tinted panoramic glass band (NO white upper band!)
+      this.drawPoly3D(ctx, cam, [lerpF(0, beltZ), lerpF(1, beltZ), lerpF(1, winTopZ), lerpF(0, winTopZ)], glassCol, '#09090b', 1.0);
+      // 4. Sleek yellow top roof brow
+      this.drawPoly3D(ctx, cam, [lerpF(0, winTopZ), lerpF(1, winTopZ), f.pts[2], f.pts[3]], shadeColor(busYellow, f.shade, isEvening), '#854d0e', 1.0);
+
+      if (f.isSide) {
+        const svx = cam.camX - f.mid[0];
+        const svy = cam.camY - f.mid[1];
+        const svl = Math.hypot(svx, svy) || 1;
+        const sideDot = (svx * (rx * f.sideSign) + svy * (ry * f.sideSign)) / svl;
+        // Modern Carris orange / amber / teal diagonal fade accent stripe along yellow side panel
+        this.drawPoly3D(ctx, cam, [lerpF(0.06, skirtZ + 0.8), lerpF(0.32, skirtZ + 0.8), lerpF(0.28, skirtZ + 3.4), lerpF(0.06, skirtZ + 3.4)], '#f97316');
+        this.drawPoly3D(ctx, cam, [lerpF(0.32, skirtZ + 0.8), lerpF(0.54, skirtZ + 0.8), lerpF(0.50, skirtZ + 3.4), lerpF(0.28, skirtZ + 3.4)], '#0d9488');
+        // White & blue interlocking Carris ring logo emblem on yellow body (only when facing camera)
+        const logoPt = sideDot > 0.30 ? this.projectWorldPt(cam, ...lerpF(0.62, (skirtZ + beltZ) * 0.52)) : null;
+        if (logoPt && logoPt.cz < 400) {
+          const lr = clamp((3.0 * this.focal) / logoPt.cz, 1.8, 5.5);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = Math.max(1.0, lr * 0.36);
+          ctx.beginPath();
+          ctx.arc(logoPt.x - lr * 0.45, logoPt.y, lr * 0.65, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = '#1d4ed8';
+          ctx.beginPath();
+          ctx.arc(logoPt.x + lr * 0.45, logoPt.y, lr * 0.65, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // Subtle sky reflection bands & thin black vertical panoramic window mullions
+        for (const mu of [0.22, 0.42, 0.62, 0.82]) {
+          this.drawLine3D(ctx, cam, lerpF(mu, beltZ), lerpF(mu, winTopZ), '#020617', 1.4);
+        }
+        this.drawPoly3D(ctx, cam, [lerpF(0.24, beltZ + 3), lerpF(0.36, beltZ + 3), lerpF(0.39, winTopZ - 2), lerpF(0.27, winTopZ - 2)], glassRefl);
+        this.drawPoly3D(ctx, cam, [lerpF(0.65, beltZ + 3), lerpF(0.76, beltZ + 3), lerpF(0.79, winTopZ - 2), lerpF(0.68, winTopZ - 2)], glassRefl);
+
+        // Full-height double-leaf pneumatic boarding doors on the curb side
+        if (f.isCurb) {
+          for (const [du0, du1] of [[0.06, 0.16], [0.46, 0.56]]) {
+            this.drawPoly3D(ctx, cam, [lerpF(du0, baseZ + 1.5), lerpF(du1, baseZ + 1.5), lerpF(du1, winTopZ - 1), lerpF(du0, winTopZ - 1)], '#1e293b', '#09090b', 1.1);
+            this.drawLine3D(ctx, cam, lerpF((du0 + du1) * 0.5, baseZ + 1.5), lerpF((du0 + du1) * 0.5, winTopZ - 1), '#94a3b8', 0.9);
+          }
+        }
+
+        // Visible dark wheel-arch cutouts with black rubber tires & metallic silver alloy wheel hubs
+        // (foreshortened horizontally as ellipses and hidden when grazing head-on so they never stick out!)
+        if (sideDot > 0.25) {
+          const foreshorten = clamp(sideDot * 1.15, 0.28, 1.0);
+          for (const axU of [0.20, 0.78]) {
+            const whWorld = lerpF(axU, 5.2);
+            const wp = this.projectWorldPt(cam, ...whWorld);
+            if (wp) {
+              const wr = clamp((5.2 * this.focal) / wp.cz, 2.5, 13);
+              const rxW = wr * foreshorten;
+              ctx.fillStyle = '#09090b';
+              ctx.beginPath();
+              ctx.ellipse(wp.x, wp.y, rxW * 1.14, wr * 1.14, 0, Math.PI, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#111827';
+              ctx.beginPath();
+              ctx.ellipse(wp.x, wp.y, rxW, wr, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#cbd5e1';
+              ctx.beginPath();
+              ctx.ellipse(wp.x, wp.y, rxW * 0.52, wr * 0.52, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#334155';
+              ctx.beginPath();
+              ctx.ellipse(wp.x, wp.y, rxW * 0.2, wr * 0.2, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+      } else if (f.isFront) {
+        // Diagonal panoramic windshield glare glint
+        this.drawPoly3D(ctx, cam, [lerpF(0.18, beltZ + 3), lerpF(0.36, beltZ + 3), lerpF(0.45, winTopZ - 3), lerpF(0.27, winTopZ - 3)], glassRefl);
+        // Dark horizontal front bumper grille
+        this.drawPoly3D(ctx, cam, [lerpF(0.22, skirtZ + 1.2), lerpF(0.78, skirtZ + 1.2), lerpF(0.78, skirtZ + 5.8), lerpF(0.22, skirtZ + 5.8)], '#111827', '#374151', 0.9);
+        // Twin sleek rectangular white-LED headlights + amber corner turn signals
+        for (const [hu0, hu1, turnU0, turnU1] of [[0.08, 0.22, 0.02, 0.08], [0.78, 0.92, 0.92, 0.98]]) {
+          this.drawPoly3D(ctx, cam, [lerpF(hu0, skirtZ + 2.2), lerpF(hu1, skirtZ + 2.2), lerpF(hu1, skirtZ + 5.6), lerpF(hu0, skirtZ + 5.6)], isEvening ? '#ffffff' : '#f8fafc', '#475569', 0.8);
+          this.drawPoly3D(ctx, cam, [lerpF(turnU0, skirtZ + 2.5), lerpF(turnU1, skirtZ + 2.5), lerpF(turnU1, skirtZ + 5.4), lerpF(turnU0, skirtZ + 5.4)], '#f97316');
+        }
+        // Wide glowing amber LED dot-matrix destination display across top brow
+        this.drawPoly3D(ctx, cam, [lerpF(0.08, winTopZ - 5.2), lerpF(0.92, winTopZ - 5.2), lerpF(0.92, winTopZ - 0.6), lerpF(0.08, winTopZ - 0.6)], '#09090b');
+        const bp = this.projectWorldPt(cam, ...lerpF(0.5, winTopZ - 2.9));
+        if (bp) {
+          const fs = Math.max(7, Math.round(clamp((8.8 * this.focal) / bp.cz, 7, 14)));
+          ctx.fillStyle = '#f59e0b';
+          ctx.font = `900 ${fs}px "Consolas", "Segoe UI", monospace`;
+          ctx.textAlign = 'center';
+          ctx.fillText(routeNum, bp.x, bp.y + fs * 0.34);
+          ctx.textAlign = 'left';
+        }
+        // Protruding black side wing mirrors extending outward from both front corners
+        for (const sideS of [-1, 1]) {
+          this.drawLine3D(ctx, cam, pt(halfL - 1, sideS * halfW, 34), pt(halfL + 3.0, sideS * (halfW + 3.6), 34), '#111827', 2.8);
+          this.drawPoly3D(ctx, cam, [pt(halfL + 3.0, sideS * (halfW + 2.4), 26.5), pt(halfL + 3.0, sideS * (halfW + 4.4), 26.5), pt(halfL + 3.0, sideS * (halfW + 4.4), 34.5), pt(halfL + 3.0, sideS * (halfW + 2.4), 34.5)], '#09090b', '#334155', 0.9);
+        }
+      } else if (f.isBack) {
+        // Rear engine vent louver panel
+        this.drawPoly3D(ctx, cam, [lerpF(0.20, skirtZ + 1.5), lerpF(0.80, skirtZ + 1.5), lerpF(0.80, beltZ - 1.5), lerpF(0.20, beltZ - 1.5)], '#1f2937', '#111827', 0.9);
+        // Twin vertical red LED taillight strips (brighter when yielding/braking!)
+        const tailCol = vehicle.yielding ? '#ff4d4d' : '#dc2626';
+        for (const [tu0, tu1] of [[0.04, 0.11], [0.89, 0.96]]) {
+          this.drawPoly3D(ctx, cam, [lerpF(tu0, skirtZ + 1.2), lerpF(tu1, skirtZ + 1.2), lerpF(tu1, beltZ + 4.5), lerpF(tu0, beltZ + 4.5)], tailCol);
+        }
+        // Small glowing amber rear LED route board
+        const rb = this.projectWorldPt(cam, ...lerpF(0.5, winTopZ - 3.2));
+        if (rb && rb.cz < 400) {
+          const fs = Math.max(6, Math.round(clamp((7.0 * this.focal) / rb.cz, 6, 11)));
+          ctx.fillStyle = '#09090b';
+          ctx.fillRect(rb.x - fs * 1.3, rb.y - fs * 0.55, fs * 2.6, fs * 1.1);
+          ctx.fillStyle = '#f59e0b';
+          ctx.font = `800 ${fs}px "Consolas", monospace`;
+          ctx.textAlign = 'center';
+          ctx.fillText(routeNum, rb.x, rb.y + fs * 0.34);
+          ctx.textAlign = 'left';
+        }
+      }
     }
   }
 

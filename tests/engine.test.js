@@ -91,6 +91,8 @@ import {
   isPointInVehicleLane,
   isPointOnSidewalk,
   pointIntersectsVehicle,
+  vehiclesOverlapOBB,
+  SOLID_OVERWORLD_RECTS,
   formatClock,
   getDayPhase
 } from '../src/engine.js';
@@ -2269,7 +2271,7 @@ test('Unified seamless open-world Lisboa: ZERO portals, continuous foot walking,
   assert.ok(aeroportoElevM >= 95 && parqueNacoesElevM <= 12, `Aeroporto (${aeroportoElevM}m) must tower above flat Parque das Nacoes (${parqueNacoesElevM}m)`);
 
   // Walkable stone staircases & interactive wrought-iron miradouro viewpoints between Alameda, IST, and Castelo de Sao Jorge
-  assert.equal(LISBOA_STAIRCASES.length, 4);
+  assert.equal(LISBOA_STAIRCASES.length, 5);
   assert.equal(MIRADOURO_VIEWPOINTS.length, 3);
   for (const st of LISBOA_STAIRCASES) {
     assert.equal(isOverworldPositionValid(st.x + st.w * 0.5, st.y + st.h * 0.5), true, `Staircase ${st.id} must be walkable`);
@@ -3351,6 +3353,162 @@ test('food and drinks stay hidden until the waiter/order conversation finishes',
   assert.equal(state.seatedDining.served, false, 'Drink should still wait before fallback delay elapses');
   for (let i = 0; i < 24; i += 1) eng.tick(0.05, { x: 0, y: 0 });
   assert.equal(state.seatedDining.served, true, 'Drink should be served once fallback delay completes');
+});
+
+test('Castelo hilltop climb above Martim Moniz & zero-collision multi-vehicle + player transit safety', () => {
+  // 1) Castelo de Sao Jorge sits far uphill above Martim Moniz with a real climbing staircase
+  const martim = ALL_METRO_STATIONS.find((s) => s.id === 'metro-martim-moniz');
+  const castelo = LISBOA_CORRIDOR_LANDMARKS.find((s) => s.id === 'site-castelo-sao-jorge');
+  assert.ok(martim && castelo);
+  const castCx = castelo.worldX + castelo.w * 0.5;
+  const castCy = castelo.worldY + castelo.h * 0.5;
+  const distToCastelo = Math.hypot(castCx - martim.x, castCy - martim.y);
+  assert.ok(distToCastelo >= 280, `Castelo must be >= 280 units from Martim Moniz (got ${distToCastelo.toFixed(1)})`);
+  const climbDelta = getTerrainElevation(castCx, castCy) - getTerrainElevation(martim.x, martim.y);
+  assert.ok(climbDelta >= 85, `Castelo must sit >= 85 Z above Martim Moniz valley (got ${climbDelta.toFixed(1)})`);
+  assert.equal(isOverworldPositionValid(castelo.spawnOutside.x, castelo.spawnOutside.y), true);
+  assert.equal(isPointInVehicleLane(castelo.spawnOutside.x, castelo.spawnOutside.y), false);
+  assert.ok(LISBOA_STAIRCASES.some((s) => s.id === 'stairs-costa-do-castelo'));
+
+  // 2) Simulate 600 ticks of all 9 Carris surface vehicles running simultaneously:
+  // ZERO vehicle-to-vehicle OBB overlaps, ZERO solid/metro overlaps, and real forward progress!
+  const engine = new MemoriesGameEngine();
+  const state = engine.getState();
+  // Move player off all vehicle corridors so ambient traffic flows freely
+  state.player.x = 950;
+  state.player.y = 544;
+  const startPositions = state.vehicles.map((v) => ({ id: v.id, x: v.x, y: v.y }));
+  let movedCount = 0;
+  for (let tick = 0; tick < 600; tick += 1) {
+    engine.tick(0.05, { x: 0, y: 0 });
+    for (let i = 0; i < state.vehicles.length; i += 1) {
+      const a = state.vehicles[i];
+      for (let j = i + 1; j < state.vehicles.length; j += 1) {
+        const b = state.vehicles[j];
+        assert.equal(
+          vehiclesOverlapOBB(a, b, 0),
+          false,
+          `Vehicle collision between ${a.id} and ${b.id} at tick ${tick}`
+        );
+      }
+      for (const rect of SOLID_OVERWORLD_RECTS) {
+        if (String(rect.id || '').startsWith('metro-')) {
+          const hitMetro =
+            a.x > rect.x - 10 &&
+            a.x < rect.x + rect.w + 10 &&
+            a.y > rect.y - 10 &&
+            a.y < rect.y + rect.h + 10;
+          assert.equal(hitMetro, false, `Vehicle ${a.id} clipped Metro entrance ${rect.id} at tick ${tick}`);
+        }
+      }
+    }
+  }
+  for (let i = 0; i < state.vehicles.length; i += 1) {
+    const start = startPositions[i];
+    const cur = state.vehicles[i];
+    if (Math.hypot(cur.x - start.x, cur.y - start.y) > 40) movedCount += 1;
+  }
+  assert.ok(movedCount >= 7, `Expected traffic to keep flowing without deadlock (moved=${movedCount})`);
+
+  // 3) Opposing buses on shared corridor y = 932 pass cleanly in opposite right-hand lanes
+  const passEng = new MemoriesGameEngine();
+  const passState = passEng.getState();
+  passState.player.x = 950;
+  passState.player.y = 544;
+  const bus728 = passState.vehicles.find((v) => v.id === 'bus-728');
+  const bus737 = passState.vehicles.find((v) => v.id === 'bus-737-758');
+  // bus-728 heading east (y = 932 + 17.5 = 949.5) toward waypoint 2 (1460, 932)
+  bus728.x = 1100;
+  bus728.y = 949.5;
+  bus728.heading = 0;
+  bus728.waypointIndex = 1;
+  bus728.direction = 1;
+  bus728.dwellRemaining = 0;
+  // bus-737-758 heading west (y = 932 - 17.5 = 914.5) toward waypoint 7 (950, 932)
+  bus737.x = 1360;
+  bus737.y = 914.5;
+  bus737.heading = Math.PI;
+  bus737.waypointIndex = 6;
+  bus737.direction = 1;
+  bus737.dwellRemaining = 0;
+  for (let t = 0; t < 120; t += 1) {
+    passEng.tick(0.05, { x: 0, y: 0 });
+    assert.equal(vehiclesOverlapOBB(bus728, bus737, 0), false, `Opposing buses overlapped at tick ${t}`);
+  }
+  assert.ok(bus728.x > 1300 && bus737.x < 1100, `Opposing buses should pass cleanly (728.x=${bus728.x.toFixed(1)}, 737.x=${bus737.x.toFixed(1)})`);
+
+  // 4) Perpendicular intersection at (1745, -384): deterministic yielding avoids both collision and deadlock
+  const ixEng = new MemoriesGameEngine();
+  const ixState = ixEng.getState();
+  ixState.player.x = 950;
+  ixState.player.y = 544;
+  const bus736 = ixState.vehicles.find((v) => v.id === 'bus-736');
+  const bus744 = ixState.vehicles.find((v) => v.id === 'bus-744');
+  // Park all other vehicles far away out of this test intersection
+  for (const v of ixState.vehicles) {
+    if (v.id !== 'bus-736' && v.id !== 'bus-744') v.dwellRemaining = 999;
+  }
+  // bus-736 heading north on x=1745+17.5=1762.5 toward (1745, -1064)
+  bus736.x = 1762.5;
+  bus736.y = -250;
+  bus736.heading = -Math.PI / 2;
+  bus736.waypointIndex = 2;
+  bus736.direction = 1;
+  bus736.dwellRemaining = 0;
+  // bus-744 heading east on y=-384+17.5=-366.5 toward (1745, -384)
+  bus744.x = 1610;
+  bus744.y = -366.5;
+  bus744.heading = 0;
+  bus744.waypointIndex = 0;
+  bus744.direction = 1;
+  bus744.dwellRemaining = 0;
+  for (let t = 0; t < 120; t += 1) {
+    ixEng.tick(0.05, { x: 0, y: 0 });
+    assert.equal(vehiclesOverlapOBB(bus736, bus744, 0), false, `Intersection buses overlapped at tick ${t}`);
+  }
+  assert.ok(bus736.y < -450 || bus744.y < -450, 'Intersection traffic must clear without deadlocking');
+
+  // 5) Modern Carris Bus yields cleanly before the on-foot player (never overlaps!)
+  const pedEng = new MemoriesGameEngine();
+  const pedState = pedEng.getState();
+  const testBus = pedState.vehicles.find((v) => v.id === 'bus-737-758');
+  for (const v of pedState.vehicles) v.dwellRemaining = v.id === testBus.id ? 0 : 999;
+  testBus.x = 500;
+  testBus.y = 302.5;
+  testBus.heading = 0;
+  testBus.waypointIndex = 1;
+  testBus.direction = 1;
+  testBus.dwellRemaining = 0;
+  pedState.player.x = 585;
+  pedState.player.y = 302.5;
+  const busStartX = testBus.x;
+  for (let t = 0; t < 30; t += 1) {
+    pedEng.tick(0.05, { x: 0, y: 0 });
+    assert.equal(pointIntersectsVehicle(pedState.player.x, pedState.player.y, PLAYER_RADIUS, testBus), false);
+  }
+  assert.equal(testBus.yielding, true, 'Modern Carris bus must yield before on-foot player');
+  assert.equal(testBus.x, busStartX, 'Yielding bus must not advance into the player');
+
+  // 6) Both 3D and 2D renderers draw distinct vintage tram and modern bus without throwing
+  const noop = () => {};
+  const mockGrad = { addColorStop: noop };
+  const mockCtx = {
+    save: noop, restore: noop, clip: noop, translate: noop, rotate: noop, scale: noop,
+    clearRect: noop, fillRect: noop, strokeRect: noop, beginPath: noop, closePath: noop,
+    moveTo: noop, lineTo: noop, arcTo: noop, quadraticCurveTo: noop, arc: noop,
+    ellipse: noop, rect: noop, fill: noop, stroke: noop, fillText: noop,
+    measureText: (txt) => ({ width: String(txt).length * 7 }),
+    setLineDash: noop, createLinearGradient: () => mockGrad,
+    createRadialGradient: () => mockGrad, createPattern: () => ({}),
+    fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: 'left', globalAlpha: 1
+  };
+  const canvas = { width: 920, height: 560, getContext: () => mockCtx };
+  const renderer = new LisboaCanvasRenderer(canvas);
+  pedState.mode = 'overworld';
+  pedState.viewMode = 'street3d';
+  renderer.render(pedState, null, 1.0);
+  pedState.viewMode = 'topdown2d';
+  renderer.render(pedState, null, 1.0);
 });
 
 test('compliance check: no emojis, no license mentions, and no prohibited internal naming', () => {
