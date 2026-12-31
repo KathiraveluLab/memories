@@ -2594,6 +2594,118 @@ class _Mixin {
         ctx.stroke();
       }
       ctx.restore();
+      return;
+    }
+
+    if (struct.type === 'areeiro-rotunda') {
+      // Praca Francisco Sa Carneiro (Areeiro) Roundabout & Monumento a Francisco Sa Carneiro by Gustavo Bastos (IMG_1203.JPG, IMG_1204.JPG)
+      const r = struct.radius || 52;
+      // 1. Lush circular grass roundabout island with pale Lioz stone curbing & red/white barrier dashes
+      const grassPts = [];
+      const curbPts = [];
+      for (let i = 0; i < 18; i += 1) {
+        const a = (i / 18) * Math.PI * 2;
+        grassPts.push([sx + Math.cos(a) * r, sy + Math.sin(a) * r, gz + 0.45]);
+        curbPts.push([sx + Math.cos(a) * (r + 3.2), sy + Math.sin(a) * (r + 3.2), gz + 0.35]);
+      }
+      this.drawPoly3D(ctx, cam, curbPts, isEvening ? '#475569' : '#d6cfc2', '#94a3b8', 1.2);
+      this.drawPoly3D(ctx, cam, grassPts, isEvening ? '#1a4731' : '#5e8438', '#4d6f2c', 1.0);
+      // Subtle red-and-white temporary roundabout curb segments matching IMG_1203.JPG
+      for (let i = 0; i < 18; i += 1) {
+        const a0 = (i / 18) * Math.PI * 2;
+        const a1 = ((i + 0.72) / 18) * Math.PI * 2;
+        this.drawLine3D(
+          ctx,
+          cam,
+          [sx + Math.cos(a0) * (r + 3.2), sy + Math.sin(a0) * (r + 3.2), gz + 2.2],
+          [sx + Math.cos(a1) * (r + 3.2), sy + Math.sin(a1) * (r + 3.2), gz + 2.2],
+          i % 2 === 0 ? '#dc2626' : '#f8fafc',
+          2.8
+        );
+      }
+
+      // 2. Stepped 3-tier circular white Lioz limestone pedestal
+      const drawCylTier = (tr, z0, z1, col, darkCol) => {
+        const topPts = [];
+        const botPts = [];
+        for (let i = 0; i < 12; i += 1) {
+          const a = (i / 12) * Math.PI * 2;
+          botPts.push([sx + Math.cos(a) * tr, sy + Math.sin(a) * tr, z0]);
+          topPts.push([sx + Math.cos(a) * tr, sy + Math.sin(a) * tr, z1]);
+        }
+        for (let i = 0; i < 12; i += 1) {
+          const j = (i + 1) % 12;
+          this.drawPoly3D(ctx, cam, [botPts[i], botPts[j], topPts[j], topPts[i]], i % 2 === 0 ? col : darkCol, '#94a3b8', 0.45);
+        }
+        this.drawPoly3D(ctx, cam, topPts, col, '#cbd5e1', 0.7);
+      };
+      const limMain = isEvening ? '#cbd5e1' : '#f0ece2';
+      const limSide = isEvening ? '#94a3b8' : '#d5cfc2';
+      drawCylTier(20, gz + 0.5, gz + 4.2, limMain, limSide);
+      drawCylTier(15.5, gz + 4.2, gz + 7.8, limMain, limSide);
+      drawCylTier(12.2, gz + 7.8, gz + 30, limMain, limSide);
+
+      // 3. Sculptural curved white limestone sweeping tail base extending west (IMG_1203.JPG)
+      this.drawPoly3D(ctx, cam, [[sx - 24, sy - 5, gz + 5], [sx - 8, sy - 5, gz + 5], [sx - 8, sy - 5, gz + 16], [sx - 18, sy - 5, gz + 13]], limSide, '#94a3b8', 0.8);
+      this.drawPoly3D(ctx, cam, [[sx - 24, sy + 5, gz + 5], [sx - 8, sy + 5, gz + 5], [sx - 8, sy + 5, gz + 16], [sx - 18, sy + 5, gz + 13]], limMain, '#94a3b8', 0.8);
+      this.drawPoly3D(ctx, cam, [[sx - 18, sy - 5, gz + 13], [sx - 8, sy - 5, gz + 16], [sx - 8, sy - 5, gz + 34], [sx - 12, sy - 5, gz + 34]], limSide, '#94a3b8', 0.8);
+      this.drawPoly3D(ctx, cam, [[sx - 18, sy + 5, gz + 13], [sx - 8, sy + 5, gz + 16], [sx - 8, sy + 5, gz + 34], [sx - 12, sy + 5, gz + 34]], limMain, '#94a3b8', 0.8);
+
+      // 4. Tall twin vertical white limestone fins flanking recessed carved allegorical relief panel
+      const drawSlab = (x0, x1, y0, y1, z0, z1, front, side) => {
+        this.drawPoly3D(ctx, cam, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], front, '#94a3b8', 0.7);
+        this.drawPoly3D(ctx, cam, [[x1, y0, z0], [x0, y0, z0], [x0, y0, z1], [x1, y0, z1]], side, '#94a3b8', 0.7);
+        this.drawPoly3D(ctx, cam, [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], side, '#94a3b8', 0.6);
+        this.drawPoly3D(ctx, cam, [[x1, y1, z0], [x1, y0, z0], [x1, y0, z1], [x1, y1, z1]], side, '#94a3b8', 0.6);
+        this.drawPoly3D(ctx, cam, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], front, '#94a3b8', 0.6);
+      };
+      // Left & right sculpted vertical pylon blades
+      drawSlab(sx - 10, sx - 4.5, sy - 6.5, sy + 6.5, gz + 29, gz + 76, limMain, limSide);
+      drawSlab(sx + 4.5, sx + 10, sy - 6.5, sy + 6.5, gz + 29, gz + 76, limMain, limSide);
+      // Recessed central grey-stone allegorical relief panel between the twin fins
+      drawSlab(sx - 4.5, sx + 4.5, sy - 4.2, sy + 4.2, gz + 31, gz + 64, '#9ca3af', '#6b7280');
+
+      // 5. Prominent dark-bronze portrait bust of Francisco Sa Carneiro & engraved bronze dedication plaque
+      const bustBaseP = this.projectWorldPt(cam, sx, sy + 12.6, gz + 20);
+      const bustTopP = this.projectWorldPt(cam, sx, sy + 12.6, gz + 31);
+      if (bustBaseP && bustTopP && bustBaseP.cz > 16 && bustBaseP.cz < 900) {
+        const sc = clamp((bustBaseP.y - bustTopP.y) / 11, 0.08, 12);
+        ctx.save();
+        ctx.fillStyle = '#292524';
+        ctx.beginPath();
+        ctx.ellipse(bustBaseP.x, bustBaseP.y - 4.5 * sc, 5.2 * sc, 5.8 * sc, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#57534e';
+        ctx.beginPath();
+        ctx.arc(bustBaseP.x - 1.2 * sc, bustBaseP.y - 6.0 * sc, 1.8 * sc, 0, Math.PI * 2);
+        ctx.fill();
+        // Engraved plaque below bust
+        ctx.fillStyle = '#44403c';
+        ctx.fillRect(bustBaseP.x - 6 * sc, bustBaseP.y + 4 * sc, 12 * sc, 6.5 * sc);
+        ctx.restore();
+      }
+      return;
+    }
+
+    if (struct.type === 'areeiro-oculus') {
+      // Circular dark-glass gridded underground Metro Areeiro skylight oculus ringed in white Lioz limestone (IMG_1203.JPG lower-right)
+      const r = struct.radius || 14;
+      const curbPts = [];
+      const glassPts = [];
+      for (let i = 0; i < 14; i += 1) {
+        const a = (i / 14) * Math.PI * 2;
+        curbPts.push([sx + Math.cos(a) * (r + 3), sy + Math.sin(a) * (r + 3), gz + 2.2]);
+        glassPts.push([sx + Math.cos(a) * r, sy + Math.sin(a) * r, gz + 2.4]);
+      }
+      this.drawPoly3D(ctx, cam, curbPts, isEvening ? '#64748b' : '#ebe5d8', '#94a3b8', 1.2);
+      this.drawPoly3D(ctx, cam, glassPts, isEvening ? '#0f172a' : '#1e293b', '#94a3b8', 1.0);
+      // Crisp metallic mullion grid lines across the dark glass oculus
+      for (const off of [-6, 0, 6]) {
+        const span = Math.sqrt(Math.max(0, r * r - off * off));
+        this.drawLine3D(ctx, cam, [sx + off, sy - span, gz + 2.6], [sx + off, sy + span, gz + 2.6], '#64748b', 1.1);
+        this.drawLine3D(ctx, cam, [sx - span, sy + off, gz + 2.6], [sx + span, sy + off, gz + 2.6], '#64748b', 1.1);
+      }
+      return;
     }
   }
 

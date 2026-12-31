@@ -169,8 +169,12 @@ export function getTerrainElevation(wx, wy) {
 
   // Eastern Parque das Nacoes riverfront sits near sea level (2m - 8m)
   const eastFade = wx > 2400 ? Math.max(0, 1 - (wx - 2400) / 720) : 1;
-  // Western Belem riverfront slopes smoothly down westward from Bairro Alto ridge
-  const westBelemFade = wx < 0 && wy > 180 ? Math.max(0.08, 1 - (-wx) / 760) : 1;
+  // Western Belem riverfront slopes smoothly down westward from Bairro Alto ridge (smoothstep — zero cliff seam at y=180!)
+  const wbX = Math.max(0, Math.min(1, -wx / 760));
+  const wbXSmooth = wbX * wbX * (3 - 2 * wbX);
+  const wbY = Math.max(0, Math.min(1, (wy - 36) / 284));
+  const wbYSmooth = wbY * wbY * (3 - 2 * wbY);
+  const westBelemFade = 1 - 0.92 * wbXSmooth * wbYSmooth;
 
   const baT = Math.max(0, Math.min(1, (980 - Math.max(0, wx)) / 760));
   const baSmooth = baT * (1.55 - 0.55 * baT);
@@ -191,7 +195,12 @@ export function getTerrainElevation(wx, wy) {
     };
     const northRamp = Math.min(1, (36 - wy) / 260);
     // Low Rossio / Avenida da Liberdade valley (~14m = 22 Z) climbing north to Avenidas Novas & Northern Plateau (~75-105m)
-    const eastWaterfrontDrop = wx > 2950 && wy > -900 ? Math.max(0.06, 1 - (wx - 2950) / 480) : 1;
+    // Smooth cubic transition across BOTH x and y so Oriente / Parque das Nacoes never forms a vertical wall at y = -900!
+    const ewX = Math.max(0, Math.min(1, (wx - 2950) / 480));
+    const ewXSmooth = ewX * ewX * (3 - 2 * ewX);
+    const ewY = Math.max(0, Math.min(1, (wy + 1240) / 500));
+    const ewYSmooth = ewY * ewY * (3 - 2 * ewY);
+    const eastWaterfrontDrop = 1 - 0.94 * ewXSmooth * ewYSmooth;
     let realZ = 22 + Math.min(1, (36 - wy) / 1350) * 108 * eastWaterfrontDrop;
 
     // 1) Rossio & Restauradores valley dip (~14m)
@@ -604,10 +613,12 @@ export const OUTER_LISBOA_PARK_STRUCTURES = [
   { id: 'zoo-flamingo-lagoon', type: 'zoo-flamingos', name: 'Lago dos Flamingos (Entrada Sete Rios)', x: -2470, y: -1425, radius: 34 },
   { id: 'zoo-dolphin-pool', type: 'zoo-dolphin-pool', name: 'Baia dos Golfinhos (Jardim Zoologico)', x: -2510, y: -810, radius: 42 },
 
-  // 3) Gulbenkian Reflecting Lake Pagoda, Campo Grande Lake Gazebo & Praca do Imperio Fountain
+  // 3) Gulbenkian Reflecting Lake Pagoda, Campo Grande Lake Gazebo, Praca do Imperio Fountain & Areeiro (Praca Francisco Sa Carneiro)
   { id: 'gulbenkian-duck-pond', type: 'park-fountain-jet', name: 'Lago dos Jardins da Gulbenkian', x: -760, y: -1475, radius: 24 },
   { id: 'campo-grande-boat-pier', type: 'park-fountain-jet', name: 'Lago dos Barcos do Campo Grande', x: 1075, y: -1525, radius: 24 },
-  { id: 'belem-imperio-fountain', type: 'park-fountain-jet', name: 'Fonte Luminosa da Praca do Imperio (Belem)', x: -1830, y: 762, radius: 28 }
+  { id: 'belem-imperio-fountain', type: 'park-fountain-jet', name: 'Fonte Luminosa da Praca do Imperio (Belem)', x: -1830, y: 762, radius: 28 },
+  { id: 'areeiro-sa-carneiro-rotunda', type: 'areeiro-rotunda', name: 'Rotunda & Monumento a Francisco Sa Carneiro (Areeiro)', x: 2860, y: -1896, radius: 52 },
+  { id: 'areeiro-metro-oculus', type: 'areeiro-oculus', name: 'Claraboia Circular do Metro do Areeiro', x: 2954, y: -1820, radius: 14 }
 ];
 
 // Double-row Jacaranda mimosifolia trees lining Avenida da Liberdade and Parque Eduardo VII promenades

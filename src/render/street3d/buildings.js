@@ -2070,57 +2070,133 @@ class _Mixin {
           }
         }
       } else if (style === 'areeiro-tower') {
-        // 1943 dusty-rose Estado Novo Torre do Areeiro arcade block, stepped tower, triple arched loggia, hipped roof & star finial (DSCF0297, DSCF0298)
-        drawRectBox(x0 + 4, y0 + 14, x1 - 4, y1, gz, gz + 86, '#b89e98', '#9c837d', '#b84a32', highlighted ? '#facc15' : '#574a47');
-        // Stepped central Torre do Areeiro rising to gz + 150
-        drawRectBox(cx - 32, y0 + 10, cx + 32, y1 - 8, gz + 86, gz + 142, '#c5aca6', '#a8908a', '#9c837d', '#574a47');
-        // Steep terracotta hipped roof & dormer attic windows
-        this.drawPoly3D(ctx, cam, [[cx - 34, y1 - 6, gz + 142], [cx + 34, y1 - 6, gz + 142], [cx + 16, cy, gz + 166], [cx - 16, cy, gz + 166]], '#b84a32', '#7c2d12', 1.2);
-        this.drawPoly3D(ctx, cam, [[cx - 34, y0 + 8, gz + 142], [cx + 34, y0 + 8, gz + 142], [cx + 16, cy, gz + 166], [cx - 16, cy, gz + 166]], '#9a3412', '#7c2d12', 1.0);
-        // Wrought-iron star/armillary finial at apex
-        this.drawLine3D(ctx, cam, [cx, cy, gz + 166], [cx, cy, gz + 184], '#1e293b', 2.0);
-        const stPt = this.projectWorldPt(cam, cx, cy, gz + 182);
-        if (stPt && stPt.cz > 24 && stPt.cz < 840) {
-          const ss = clamp(this.focal / stPt.cz, 0.35, 1.3);
+        // 1943 salmon-taupe Estado Novo Torre do Areeiro by Luis Cristino da Silva (IMG_1204.JPG)
+        const wallMain = '#c2a395';
+        const wallSide = '#a6897c';
+        const stone = '#e6dfd5';
+        const roofCol = '#b84a32';
+        drawRectBox(x0 + 4, y0 + 14, x1 - 4, y1, gz, gz + 86, wallMain, wallSide, roofCol, highlighted ? '#facc15' : '#574a47');
+        // Stepped central Torre do Areeiro rising to gz + 148 with pale limestone balustrade cornice at gz + 116
+        drawRectBox(cx - 32, y0 + 10, cx + 32, y1 - 8, gz + 86, gz + 116, '#c8aa9c', '#ad9082', wallSide, '#574a47');
+        drawRectBox(cx - 34, y0 + 8, cx + 34, y1 - 6, gz + 116, gz + 119.5, stone, '#cfc7bc', '#ebe5dc', '#64748b');
+        drawRectBox(cx - 31, y0 + 11, cx + 31, y1 - 9, gz + 119.5, gz + 144, '#ccb0a3', '#b09386', wallSide, '#574a47');
+        // Tall vertical limestone chimney turret hugging the left shoulder of Torre do Areeiro (IMG_1204.JPG)
+        drawRectBox(cx - 39, y0 + 22, cx - 31, y1 - 24, gz + 94, gz + 158, stone, '#b8b0a5', '#d6d0c5', '#57534e');
+        // Two-tier steep terracotta mansard/hipped roof
+        this.drawPoly3D(ctx, cam, [[cx - 34, y1 - 6, gz + 144], [cx + 34, y1 - 6, gz + 144], [cx + 22, cy, gz + 158], [cx - 22, cy, gz + 158]], roofCol, '#7c2d12', 1.2);
+        this.drawPoly3D(ctx, cam, [[cx - 34, y0 + 8, gz + 144], [cx + 34, y0 + 8, gz + 144], [cx + 22, cy, gz + 158], [cx - 22, cy, gz + 158]], '#9a3412', '#7c2d12', 1.0);
+        this.drawPoly3D(ctx, cam, [[cx - 22, y1 - 14, gz + 158], [cx + 22, y1 - 14, gz + 158], [cx, cy, gz + 174]], '#c85a3b', '#7c2d12', 1.1);
+        this.drawPoly3D(ctx, cam, [[cx - 22, y0 + 16, gz + 158], [cx + 22, y0 + 16, gz + 158], [cx, cy, gz + 174]], '#9a3412', '#7c2d12', 1.0);
+        // 3 white-framed attic dormer windows nested in the lower terracotta slope (facing visible side)
+        const dormerY = cam.camY > cy ? y1 - 10 : y0 + 12;
+        for (const dox of [-14, 0, 14]) {
+          this.drawPoly3D(ctx, cam, [[cx + dox - 4.2, dormerY, gz + 146], [cx + dox + 4.2, dormerY, gz + 146], [cx + dox + 4.2, dormerY, gz + 154], [cx + dox - 4.2, dormerY, gz + 154]], isEvening ? '#fef08a' : '#334155', '#f8fafc', 1.1);
+        }
+        // Wrought-iron star/armillary finial at apex (true 3D projected height scaling!)
+        this.drawLine3D(ctx, cam, [cx, cy, gz + 174], [cx, cy, gz + 190], '#1e293b', 2.0);
+        const stBase = this.projectWorldPt(cam, cx, cy, gz + 181);
+        const stTop = this.projectWorldPt(cam, cx, cy, gz + 195);
+        if (stBase && stTop && stBase.cz > 20 && stBase.cz < 960) {
+          const ss = clamp((stBase.y - stTop.y) / 14, 0.15, 10);
           ctx.strokeStyle = '#1e293b';
           ctx.lineWidth = Math.max(1.2, 1.8 * ss);
           for (let ri = 0; ri < 4; ri += 1) {
             const ang = (ri / 4) * Math.PI;
             ctx.beginPath();
-            ctx.moveTo(stPt.x - Math.cos(ang) * 7 * ss, stPt.y - Math.sin(ang) * 7 * ss);
-            ctx.lineTo(stPt.x + Math.cos(ang) * 7 * ss, stPt.y + Math.sin(ang) * 7 * ss);
+            ctx.moveTo(stBase.x - Math.cos(ang) * 7 * ss, stTop.y + 7 * ss - Math.sin(ang) * 7 * ss);
+            ctx.lineTo(stBase.x + Math.cos(ang) * 7 * ss, stTop.y + 7 * ss + Math.sin(ang) * 7 * ss);
             ctx.stroke();
           }
         }
-        if (cam.camY > y1 - 8) {
-          // Ground-level arched colonnade
-          for (let ax = x0 + 24; ax < x1 - 18; ax += 32) {
-            this.drawPoly3D(ctx, cam, [[ax - 9, y1 + 0.5, gz], [ax + 9, y1 + 0.5, gz], [ax + 9, y1 + 0.5, gz + 24], [ax, y1 + 0.5, gz + 30], [ax - 9, y1 + 0.5, gz + 24]], isEvening ? '#fde68a' : '#2f2624', '#e8e0d8', 1.0);
+        // Draw full facade details on BOTH south (y1) and north (y0) visible walls!
+        const drawAreeiroTowerWall = (fy, normalSign) => {
+          const wy = fy + normalSign * 0.5;
+          // Pale Lioz ground-floor rusticated plinth & arched colonnade
+          this.drawPoly3D(ctx, cam, [[x0 + 4, wy, gz], [x1 - 4, wy, gz], [x1 - 4, wy, gz + 31], [x0 + 4, wy, gz + 31]], stone, '#94a3b8', 0.9);
+          for (let ax = x0 + 22; ax < x1 - 18; ax += 28) {
+            this.drawPoly3D(ctx, cam, [[ax - 8.5, wy + normalSign * 0.15, gz], [ax + 8.5, wy + normalSign * 0.15, gz], [ax + 8.5, wy + normalSign * 0.15, gz + 22], [ax, wy + normalSign * 0.15, gz + 28], [ax - 8.5, wy + normalSign * 0.15, gz + 22]], isEvening ? '#fde68a' : '#2f2624', '#cfc7bc', 1.0);
           }
-          // Rhythmic white-trimmed windows
-          for (const rz of [gz + 44, gz + 64]) {
-            for (let wx = x0 + 20; wx < x1 - 22; wx += 26) {
-              this.drawPoly3D(ctx, cam, [[wx, y1 + 0.5, rz], [wx + 12, y1 + 0.5, rz], [wx + 12, y1 + 0.5, rz + 12], [wx, y1 + 0.5, rz + 12]], isEvening ? '#fef08a' : '#334155', '#f8fafc', 1.0);
+          // Continuous black wrought-iron 1st-floor balcony rail
+          this.drawLine3D(ctx, cam, [x0 + 6, wy + normalSign * 0.6, gz + 34], [x1 - 6, wy + normalSign * 0.6, gz + 34], '#18181b', 1.6);
+          // 4 stories of crisp white-trimmed windows with dark green-charcoal shutters
+          for (const rz of [gz + 37, gz + 50, gz + 63, gz + 74]) {
+            for (let wx = x0 + 16; wx < x1 - 20; wx += 22) {
+              this.drawPoly3D(ctx, cam, [[wx, wy + normalSign * 0.1, rz], [wx + 10.5, wy + normalSign * 0.1, rz], [wx + 10.5, wy + normalSign * 0.1, rz + 9.5], [wx, wy + normalSign * 0.1, rz + 9.5]], isEvening ? '#fef08a' : '#334155', '#f8fafc', 1.0);
             }
           }
-          // Triple white-framed arched belvedere loggia windows on tower
-          for (const ox of [-18, 0, 18]) {
-            this.drawPoly3D(ctx, cam, [[cx + ox - 5.5, y1 - 7.4, gz + 114], [cx + ox + 5.5, y1 - 7.4, gz + 114], [cx + ox + 5.5, y1 - 7.4, gz + 132], [cx + ox, y1 - 7.4, gz + 137], [cx + ox - 5.5, y1 - 7.4, gz + 132]], isEvening ? '#fde68a' : '#334155', '#f8fafc', 1.2);
+          // Stepped lower tower windows
+          const twy = (normalSign > 0 ? y1 - 8 : y0 + 10) + normalSign * 0.5;
+          for (const rz of [gz + 91, gz + 103]) {
+            for (const ox of [-18, 0, 18]) {
+              this.drawPoly3D(ctx, cam, [[cx + ox - 4.5, twy, rz], [cx + ox + 4.5, twy, rz], [cx + ox + 4.5, twy, rz + 8.5], [cx + ox - 4.5, twy, rz + 8.5]], isEvening ? '#fef08a' : '#334155', '#f8fafc', 1.0);
+            }
           }
+          // Iconic 3-bay pale-white arched belvedere loggia windows with stone balustrade hint
+          const lwy = (normalSign > 0 ? y1 - 9 : y0 + 11) + normalSign * 0.5;
+          for (const ox of [-18, 0, 18]) {
+            this.drawPoly3D(ctx, cam, [[cx + ox - 5.5, lwy, gz + 123], [cx + ox + 5.5, lwy, gz + 123], [cx + ox + 5.5, lwy, gz + 137], [cx + ox, lwy, gz + 141.5], [cx + ox - 5.5, lwy, gz + 137]], isEvening ? '#fde68a' : '#334155', '#f8fafc', 1.2);
+          }
+        };
+        if (cam.camY > y1 - 8) drawAreeiroTowerWall(y1, 1);
+        if (cam.camY < y0 + 20) drawAreeiroTowerWall(y0 + 14, -1);
+
+        // Lush giant dark-green Lisbon plane tree flanking the front-left corner of Torre do Areeiro (IMG_1204.JPG)
+        const trX = x0 + 6;
+        const trY = y1 + 18;
+        this.drawLine3D(ctx, cam, [trX, trY, gz], [trX, trY, gz + 34], '#4b3621', 4.6);
+        const trBase = this.projectWorldPt(cam, trX, trY, gz + 26);
+        const trTop = this.projectWorldPt(cam, trX, trY, gz + 64);
+        if (trBase && trTop && trBase.cz > 18 && trBase.cz < 900) {
+          const r = clamp((trBase.y - trTop.y) * 0.62, 6, 120);
+          ctx.fillStyle = isEvening ? '#1a3822' : '#356028';
+          ctx.beginPath();
+          ctx.arc(trBase.x, (trBase.y + trTop.y) * 0.5, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = isEvening ? '#244d2e' : '#4a7c33';
+          ctx.beginPath();
+          ctx.arc(trBase.x - r * 0.25, (trBase.y + trTop.y) * 0.44, r * 0.62, 0, Math.PI * 2);
+          ctx.fill();
         }
       } else if (style === 'areeiro-arcade') {
-        // Praca Francisco Sa Carneiro dusty-rose Estado Novo colonnade block
-        drawRectBox(x0 + 4, y0 + 12, x1 - 4, y1, gz, gz + 82, '#bca29c', '#9e8580', '#b84a32', highlighted ? '#facc15' : '#574a47');
-        if (cam.camY > y1 - 2) {
-          for (let ax = x0 + 24; ax < x1 - 20; ax += 32) {
-            this.drawPoly3D(ctx, cam, [[ax - 9, y1 + 0.5, gz], [ax + 9, y1 + 0.5, gz], [ax + 9, y1 + 0.5, gz + 24], [ax, y1 + 0.5, gz + 30], [ax - 9, y1 + 0.5, gz + 24]], isEvening ? '#fde68a' : '#2f2624', '#e8e0d8', 1.0);
+        // Praca Francisco Sa Carneiro alternating pastel blush-pink & warm dusty-taupe Estado Novo arcade wings + dark ribbed modernist tower (IMG_1203.JPG, IMG_1204.JPG)
+        const pinkWing = '#e6c5c4';
+        const taupeWing = '#c4a69a';
+        const stone = '#e6dfd5';
+        const roofCol = '#cc5533';
+        const midX = (x0 + x1) * 0.5;
+        // Left blush-pink wing + right dusty-taupe wing
+        drawRectBox(x0 + 4, y0 + 12, midX, y1, gz, gz + 82, pinkWing, '#cfaead', roofCol, highlighted ? '#facc15' : '#574a47');
+        drawRectBox(midX, y0 + 12, x1 - 4, y1, gz, gz + 82, taupeWing, '#a88c80', roofCol, highlighted ? '#facc15' : '#574a47');
+        // Steep orange-terracotta hipped tile roof & crisp white eaves cornice (flush with y0+12 & y1 walls!)
+        this.drawPoly3D(ctx, cam, [[x0 + 2, y1 + 1, gz + 82], [x1 - 2, y1 + 1, gz + 82], [x1 - 22, cy, gz + 98], [x0 + 22, cy, gz + 98]], roofCol, '#7c2d12', 1.1);
+        this.drawPoly3D(ctx, cam, [[x0 + 2, y0 + 11, gz + 82], [x1 - 2, y0 + 11, gz + 82], [x1 - 22, cy, gz + 98], [x0 + 22, cy, gz + 98]], '#b84a32', '#7c2d12', 1.0);
+        // Dark-charcoal vertical-fin modernist office tower & cream/slate stepped high-rise behind the eastern flank (IMG_1203.JPG, IMG_1204.JPG)
+        drawRectBox(x1 - 56, y0 + 26, x1 - 8, y1 - 14, gz + 82, gz + 138, '#2d3138', '#1f2329', '#4b5563', '#0f172a');
+        drawRectBox(x1 - 44, y0 + 34, x1 - 12, y1 - 22, gz + 138, gz + 172, '#dfd8cc', '#272b30', '#9ca3af', '#1f2937');
+        // Vertical modernist louvre fins on the charcoal office tower
+        const finY = cam.camY < cy ? y0 + 25.5 : y1 - 13.5;
+        for (let fx = x1 - 52; fx < x1 - 10; fx += 6) {
+          this.drawLine3D(ctx, cam, [fx, finY, gz + 84], [fx, finY, gz + 136], '#9ca3af', 1.2);
+        }
+        // Full architectural facade details rendered on BOTH north (y0, facing Metro Areeiro) and south (y1) visible walls!
+        const drawAreeiroArcadeWall = (fy, normalSign) => {
+          const wy = fy + normalSign * 0.5;
+          // Pale Lioz limestone arched ground-floor storefront plinth
+          this.drawPoly3D(ctx, cam, [[x0 + 4, wy, gz], [x1 - 4, wy, gz], [x1 - 4, wy, gz + 28], [x0 + 4, wy, gz + 28]], stone, '#94a3b8', 0.9);
+          for (let ax = x0 + 20; ax < x1 - 18; ax += 26) {
+            this.drawPoly3D(ctx, cam, [[ax - 8, wy + normalSign * 0.15, gz], [ax + 8, wy + normalSign * 0.15, gz], [ax + 8, wy + normalSign * 0.15, gz + 20], [ax, wy + normalSign * 0.15, gz + 25.5], [ax - 8, wy + normalSign * 0.15, gz + 20]], isEvening ? '#fde68a' : '#2f2624', '#e8e0d8', 1.0);
           }
-          for (const rz of [gz + 44, gz + 64]) {
-            for (let wx = x0 + 22; wx < x1 - 24; wx += 28) {
-              this.drawPoly3D(ctx, cam, [[wx, y1 + 0.5, rz], [wx + 12, y1 + 0.5, rz], [wx + 12, y1 + 0.5, rz + 12], [wx, y1 + 0.5, rz + 12]], isEvening ? '#fef08a' : '#334155', '#f8fafc', 1.0);
+          // Continuous black wrought-iron 1st-floor balcony rail
+          this.drawLine3D(ctx, cam, [x0 + 6, wy + normalSign * 0.6, gz + 31], [x1 - 6, wy + normalSign * 0.6, gz + 31], '#18181b', 1.6);
+          // 4 stories of crisp white-framed windows with dark green-charcoal shutters
+          for (const rz of [gz + 34, gz + 46, gz + 58, gz + 69]) {
+            for (let wx = x0 + 16; wx < x1 - 20; wx += 22) {
+              this.drawPoly3D(ctx, cam, [[wx, wy + normalSign * 0.1, rz], [wx + 10.5, wy + normalSign * 0.1, rz], [wx + 10.5, wy + normalSign * 0.1, rz + 8.8], [wx, wy + normalSign * 0.1, rz + 8.8]], isEvening ? '#fef08a' : '#2c3d35', '#f8fafc', 1.0);
             }
           }
-        }
+        };
+        if (cam.camY > y1 - 8) drawAreeiroArcadeWall(y1, 1);
+        if (cam.camY < y0 + 20) drawAreeiroArcadeWall(y0 + 12, -1);
       } else if (style === 'arco-rua-augusta') {
         // 1775 Triumphal Arco da Rua Augusta pale Lioz limestone Corinthian arch (IMG00118, IMG00119)
         const stone = isEvening ? '#e5dfd3' : '#f2ece0';

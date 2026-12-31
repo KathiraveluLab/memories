@@ -3648,6 +3648,58 @@ test('Parque das Nacoes figurines (Gil & Iberian Lynx) grow monotonically as cam
   }
 });
 
+test('Smooth Greater Lisboa terrain (zero Oriente/Belem cliffs) & photo-authentic Areeiro plaza', () => {
+  // 1) Full-map elevation continuity check: zero vertical terrain walls anywhere in Greater Lisboa
+  let maxJump = 0;
+  let worstPt = null;
+  for (let x = -4500; x <= 6200; x += 40) {
+    for (let y = -3160; y <= 1000; y += 20) {
+      const z = getTerrainElevation(x, y);
+      const j = Math.max(
+        Math.abs(getTerrainElevation(x + 20, y) - z),
+        Math.abs(getTerrainElevation(x, y + 20) - z)
+      );
+      if (j > maxJump) {
+        maxJump = j;
+        worstPt = { x, y };
+      }
+    }
+  }
+  assert.ok(maxJump < 16, `Found vertical terrain cliff (${maxJump.toFixed(1)}) at ${JSON.stringify(worstPt)}`);
+
+  // 2) Authentic Areeiro roundabout & circular Metro oculus exist, stay off vehicle lanes, and render cleanly in 3D + 2D
+  const rotunda = OUTER_LISBOA_PARK_STRUCTURES.find((s) => s.id === 'areeiro-sa-carneiro-rotunda');
+  const oculus = OUTER_LISBOA_PARK_STRUCTURES.find((s) => s.id === 'areeiro-metro-oculus');
+  assert.ok(rotunda && oculus, 'Areeiro rotunda and circular Metro oculus must exist');
+  assert.equal(isPointInVehicleLane(rotunda.x, rotunda.y), false);
+  assert.equal(isPointInVehicleLane(oculus.x, oculus.y), false);
+
+  const noop = () => {};
+  const mockGrad = { addColorStop: noop };
+  const ctx = {
+    save: noop, restore: noop, clip: noop, translate: noop, rotate: noop, scale: noop,
+    clearRect: noop, fillRect: noop, strokeRect: noop, beginPath: noop, closePath: noop,
+    moveTo: noop, lineTo: noop, arcTo: noop, quadraticCurveTo: noop, arc: noop,
+    ellipse: noop, rect: noop, fill: noop, stroke: noop, fillText: noop,
+    measureText: (txt) => ({ width: String(txt).length * 7 }),
+    setLineDash: noop, createLinearGradient: () => mockGrad,
+    createRadialGradient: () => mockGrad, createPattern: () => ({}),
+    fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: 'left', globalAlpha: 1
+  };
+  const eng = new MemoriesGameEngine();
+  const st = eng.getState();
+  st.mode = 'overworld';
+  st.player.x = 2970;
+  st.player.y = -1740;
+  st.cameraYaw = -Math.PI * 0.5;
+  st.cameraPitch = 0.04;
+  const renderer = new LisboaCanvasRenderer({ width: 920, height: 560, getContext: () => ctx });
+  st.viewMode = 'street3d';
+  renderer.render(st, null, 1.0);
+  st.viewMode = 'topdown2d';
+  renderer.render(st, null, 1.0);
+});
+
 test('compliance check: no emojis, no license mentions, and no prohibited internal naming', () => {
   const walkJsFiles = (dir, relBase) => {
     const out = [];

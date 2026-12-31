@@ -817,6 +817,45 @@ class _Mixin {
         ctx.textAlign = 'left';
       }
     }
+
+    // Praca Francisco Sa Carneiro (Areeiro) Roundabout Monument & Circular Metro Skylight Oculus
+    for (const st of OUTER_LISBOA_PARK_STRUCTURES) {
+      if (st.type === 'areeiro-rotunda') {
+        const r = st.radius || 52;
+        ctx.fillStyle = isEvening ? '#1a4731' : '#5e8438';
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#efe9dc';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.fillStyle = '#f0ece2';
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.fillStyle = '#292524';
+        ctx.beginPath();
+        ctx.arc(st.x, st.y + 10, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef9c3';
+        ctx.font = '700 7.5px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('SA CARNEIRO', st.x, st.y + 34);
+        ctx.textAlign = 'left';
+      } else if (st.type === 'areeiro-oculus') {
+        const r = st.radius || 14;
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ebe5d8';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+    }
   }
 
   drawTagusWaterfront(ctx, state = null, nearbyInteraction = null) {
