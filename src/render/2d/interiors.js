@@ -1204,7 +1204,7 @@ class _Mixin {
 
     // 2D Overhead Visible Indoor Outcomes: Seated Dining Chair & Freshly Served Plate, Wrapped Souvenir, Display Spotlight, or Dialogue Bubble
     const activeAct = state.indoorActivity && state.indoorActivity.venueId === venue.id ? state.indoorActivity : null;
-    const seatedMeal = state.seatedDining && state.seatedDining.venueId === venue.id ? state.seatedDining : null;
+    const seatedMeal = state.seatedDining && state.seatedDining.venueId === venue.id && state.seatedDining.served !== false ? state.seatedDining : null;
     if (seatedMeal) {
       // Wooden dining chair at (562, 252) & EITHER a Drink Glass (for drinks) OR a Freshly Served Plate (for food) on Table 1 at (616, 252)
       const isGlass = seatedMeal.servingType === 'glass';

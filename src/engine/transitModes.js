@@ -1305,24 +1305,6 @@ class _Mixin {
       this.state.player.walkTarget = null;
       this.state.player.walkQueue = [];
       this.state.player.isMoving = false;
-      this.state.seatedDining = {
-        active: true,
-        servingType,
-        glassStyle,
-        itemId: item.id,
-        itemName: item.name,
-        costEur: item.costEur,
-        fullnessDelta: item.fullnessDelta || 0,
-        energyDelta: item.energyDelta || 0,
-        venueId: spot.id,
-        venueName: `${spot.name} (${district.shortName})`,
-        seatX,
-        seatY,
-        tableX: seatX,
-        tableY: seatY - 14,
-        plateX: seatX,
-        plateY: seatY - 14
-      };
       this.state.indoorActivity = {
         type: 'dining',
         servingType,
@@ -1357,6 +1339,28 @@ class _Mixin {
         ],
         { speaker: spot.host, venueId: spot.id }
       );
+      const serveDelaySec = Math.max(8.5, (orderPt.length + servePt.length + 12) * 0.11 + 2.2);
+      this.state.seatedDining = {
+        active: true,
+        served: false,
+        orderDialogueSeq: this.state.spokenDialogue?.seq ?? null,
+        serveDelaySec,
+        servingType,
+        glassStyle,
+        itemId: item.id,
+        itemName: item.name,
+        costEur: item.costEur,
+        fullnessDelta: item.fullnessDelta || 0,
+        energyDelta: item.energyDelta || 0,
+        venueId: spot.id,
+        venueName: `${spot.name} (${district.shortName})`,
+        seatX,
+        seatY,
+        tableX: seatX,
+        tableY: seatY - 14,
+        plateX: seatX,
+        plateY: seatY - 14
+      };
       this.state.statusMessage = purchaseMsg;
       recordLog(
         this.state,

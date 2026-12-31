@@ -2716,7 +2716,7 @@ class _Mixin {
     ctx.fillStyle = '#78350f';
     drawRoundedRect(ctx, 138, 172, 34, 22, 4);
     ctx.fill();
-    if (state.seatedDining && state.seatedDining.active) {
+    if (state.seatedDining && state.seatedDining.active && state.seatedDining.served !== false) {
       if (state.seatedDining.servingType === 'glass') {
         ctx.fillStyle = '#38bdf8';
         ctx.fillRect(151, 177, 8, 11);

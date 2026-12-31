@@ -195,13 +195,29 @@ function pickTimeOfDayGreeting(minutesOfDay) {
   return 'Boa noite!';
 }
 
+function speakPendingDialogue(dialogue) {
+  if (!dialogue) return false;
+  const seq = dialogue.seq;
+  const started = soundEngine.speakConversation(dialogue.turns, {
+    onComplete: () => {
+      if (engine.markSeatedMealServed(seq)) {
+        soundEngine.playEffect('serve-plate');
+      }
+    }
+  });
+  if (!started) {
+    engine.setSeatedMealFallbackDelay(seq, 2.8);
+  }
+  return started;
+}
+
 function flushPendingSpokenDialogue() {
   const st = engine.getState();
   if (st.spokenDialogue && st.spokenDialogue.seq > lastSpokenDialogueSeq) {
     lastSpokenDialogueSeq = st.spokenDialogue.seq;
     lastSpokenPlayerEmote = st.player.emoteText || '';
     ensureAudioUnlocked();
-    soundEngine.speakConversation(st.spokenDialogue.turns);
+    speakPendingDialogue(st.spokenDialogue);
     return true;
   }
   return false;
@@ -3704,7 +3720,7 @@ function frame(now) {
   if (state.spokenDialogue && state.spokenDialogue.seq > lastSpokenDialogueSeq) {
     lastSpokenDialogueSeq = state.spokenDialogue.seq;
     lastSpokenPlayerEmote = state.player.emoteText || '';
-    soundEngine.speakConversation(state.spokenDialogue.turns);
+    speakPendingDialogue(state.spokenDialogue);
   }
 
   // Speak standalone player emotes triggered outside multi-turn conversations out loud!

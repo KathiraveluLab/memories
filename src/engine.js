@@ -153,6 +153,12 @@ export class MemoriesGameEngine {
       this.state.seatedDining
     ) {
       const sd = this.state.seatedDining;
+      if (sd.served === false && Number.isFinite(sd.serveDelaySec)) {
+        sd.serveDelaySec = Math.max(0, sd.serveDelaySec - dt);
+        if (sd.serveDelaySec <= 0) {
+          sd.served = true;
+        }
+      }
       if (distance(this.state.player.x, this.state.player.y, sd.seatX, sd.seatY) > 34) {
         this.state.seatedDining = null;
       }
@@ -279,6 +285,28 @@ export class MemoriesGameEngine {
     this.state.bairroAltoPartyActive = isBairroAltoPartyTime(this.state.minutesOfDay);
     this.checkGameOver();
     return this.state;
+  }
+
+  markSeatedMealServed(dialogueSeq = null) {
+    const sd = this.state.seatedDining;
+    if (!sd || sd.served) return false;
+    if (dialogueSeq !== null && sd.orderDialogueSeq != null && sd.orderDialogueSeq !== dialogueSeq) {
+      return false;
+    }
+    sd.served = true;
+    sd.serveDelaySec = 0;
+    return true;
+  }
+
+  setSeatedMealFallbackDelay(dialogueSeq, seconds) {
+    const sd = this.state.seatedDining;
+    if (!sd || sd.served) return false;
+    if (dialogueSeq !== null && sd.orderDialogueSeq != null && sd.orderDialogueSeq !== dialogueSeq) {
+      return false;
+    }
+    const clamped = Math.max(0.5, Number(seconds) || 0.5);
+    sd.serveDelaySec = Number.isFinite(sd.serveDelaySec) ? Math.min(sd.serveDelaySec, clamped) : clamped;
+    return true;
   }
 
 }

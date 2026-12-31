@@ -3288,6 +3288,71 @@ test('Lisboa 3D realism overhaul: fog blending, directional sun shadows, outdoor
   }
 });
 
+test('food and drinks stay hidden until the waiter/order conversation finishes', async () => {
+  const { LisboaSoundEngine } = await import('../src/audio.js');
+  const eng = new MemoriesGameEngine();
+  const state = eng.getState();
+
+  // 1) Ordering food inside Tasca do Fado starts with served === false while waiter conversation plays
+  assert.equal(eng.enterVenue('tasca-do-fado').ok, true);
+  const foodOrder = eng.purchaseVenueItem('item-caldo-verde');
+  assert.equal(foodOrder.ok, true);
+  assert.ok(state.seatedDining, 'seatedDining should exist after ordering');
+  assert.equal(state.seatedDining.served, false, 'Food must NOT appear on the table while still ordering');
+  assert.equal(state.seatedDining.orderDialogueSeq, state.spokenDialogue.seq);
+  assert.ok(state.seatedDining.serveDelaySec >= 8.5, 'Fallback timer should wait long enough for audio');
+
+  // Stale dialogue seq must be ignored
+  assert.equal(eng.markSeatedMealServed(state.spokenDialogue.seq - 1), false);
+  assert.equal(state.seatedDining.served, false);
+
+  // Simulated audio conversation keeps served === false through turns 0 & 1 and fires onComplete ONLY after turn 2 finishes
+  let completedCount = 0;
+  const spoken = [];
+  const mockSynth = {
+    getVoices: () => [{ name: 'Joana', lang: 'pt-PT' }],
+    cancel: () => {},
+    speak: (utt) => {
+      spoken.push(utt);
+    }
+  };
+  const audio = new LisboaSoundEngine({ speechSynth: mockSynth });
+  audio.setMuted(false);
+  const started = audio.speakConversation(state.spokenDialogue.turns, {
+    onComplete: () => {
+      completedCount += 1;
+      eng.markSeatedMealServed(state.spokenDialogue.seq);
+    }
+  });
+  assert.equal(started, true);
+  assert.equal(spoken.length, 1);
+  assert.equal(state.seatedDining.served, false, 'Food must stay hidden during turn 0 (player order)');
+  spoken[0].onend?.();
+  await new Promise((r) => setTimeout(r, 290));
+  assert.equal(spoken.length, 2);
+  assert.equal(state.seatedDining.served, false, 'Food must stay hidden during turn 1 (waiter reply)');
+  spoken[1].onend?.();
+  await new Promise((r) => setTimeout(r, 270));
+  assert.equal(spoken.length, 3);
+  assert.equal(state.seatedDining.served, false, 'Food must stay hidden until turn 2 finishes');
+  spoken[2].onend?.();
+  assert.equal(completedCount, 1, 'onComplete must fire exactly once after all turns finish');
+  assert.equal(state.seatedDining.served, true, 'Meal must transition to served === true after conversation finishes');
+  audio.dispose();
+
+  // 2) Ordering a drink inside Cafe A Brasileira with muted fallback timer also serves after delay
+  assert.equal(eng.exitVenue().ok, true);
+  assert.equal(eng.enterVenue('cafe-do-poeta').ok, true);
+  const drinkOrder = eng.purchaseVenueItem('item-galao-bolo');
+  assert.equal(drinkOrder.ok, true);
+  assert.equal(state.seatedDining.served, false, 'Drink must NOT appear before the order finishes');
+  assert.equal(eng.setSeatedMealFallbackDelay(state.spokenDialogue.seq, 2.0), true);
+  for (let i = 0; i < 20; i += 1) eng.tick(0.05, { x: 0, y: 0 });
+  assert.equal(state.seatedDining.served, false, 'Drink should still wait before fallback delay elapses');
+  for (let i = 0; i < 24; i += 1) eng.tick(0.05, { x: 0, y: 0 });
+  assert.equal(state.seatedDining.served, true, 'Drink should be served once fallback delay completes');
+});
+
 test('compliance check: no emojis, no license mentions, and no prohibited internal naming', () => {
   const walkJsFiles = (dir, relBase) => {
     const out = [];

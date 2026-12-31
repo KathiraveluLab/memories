@@ -952,24 +952,6 @@ class _Mixin {
       this.state.player.isMoving = false;
       this.state.cameraYaw = 0;
       this.state.cameraPitch = -0.08;
-      this.state.seatedDining = {
-        active: true,
-        servingType,
-        glassStyle,
-        itemId: item.id,
-        itemName: item.name,
-        costEur: item.costEur,
-        fullnessDelta: item.fullnessDelta || 0,
-        energyDelta: item.energyDelta || 0,
-        venueId: venue.id,
-        venueName: venue.name,
-        seatX,
-        seatY,
-        tableX: 636,
-        tableY: 252,
-        plateX: 616,
-        plateY: 252
-      };
       this.state.indoorActivity = {
         type: 'dining',
         servingType,
@@ -1005,6 +987,28 @@ class _Mixin {
         ],
         { speaker: venue.proprietor, venueId: venue.id }
       );
+      const serveDelaySec = Math.max(8.5, (orderPt.length + servePt.length + 12) * 0.11 + 2.2);
+      this.state.seatedDining = {
+        active: true,
+        served: false,
+        orderDialogueSeq: this.state.spokenDialogue?.seq ?? null,
+        serveDelaySec,
+        servingType,
+        glassStyle,
+        itemId: item.id,
+        itemName: item.name,
+        costEur: item.costEur,
+        fullnessDelta: item.fullnessDelta || 0,
+        energyDelta: item.energyDelta || 0,
+        venueId: venue.id,
+        venueName: venue.name,
+        seatX,
+        seatY,
+        tableX: 636,
+        tableY: 252,
+        plateX: 616,
+        plateY: 252
+      };
       this.state.statusMessage = purchaseMsg;
       recordLog(
         this.state,

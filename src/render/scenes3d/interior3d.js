@@ -1450,7 +1450,7 @@ class _Mixin {
               this.drawBox3D(ctx, cam, lx - 8, ty + 18, lx + 8, ty + 30, 34, 39, { front: '#15803d', side: '#166534', top: '#22c55e', stroke: '#fde047', lineWidth: 0.9 });
             }
           }
-          if (isActiveDiningTable && seatedMeal) {
+          if (isActiveDiningTable && seatedMeal && seatedMeal.served !== false) {
             const p = this.projectWorldPt(cam, 616, ty + 27, 25.5);
             if (p) {
               const pr = clamp((13 * this.focal) / p.cz, 6, 30);
@@ -1822,8 +1822,8 @@ class _Mixin {
     const h = this.viewHeight;
     const bottomClearance = nearbyInteraction ? 76 : 12;
 
-    // 1. Seated at Dining Table with EITHER a Drink Glass (for drinks) OR a Plated Dish (for food)!
-    if (seatedMeal) {
+    // 1. Seated at Dining Table with EITHER a Drink Glass (for drinks) OR a Plated Dish (for food) — ONLY after order conversation completes!
+    if (seatedMeal && seatedMeal.served !== false) {
       ctx.save();
       const isGlass = seatedMeal.servingType === 'glass';
       const idStr = seatedMeal.itemId || '';

@@ -1132,9 +1132,9 @@ class _Mixin {
         this.drawPoly3D(ctx, cam, [[133, 116.5, 0], [167, 116.5, 0], [167, 116.5, 30], [133, 116.5, 30]], '#5c3a21', '#2d1a0f', 1.4);
         this.drawPoly3D(ctx, cam, [[78, 116.5, 10], [120, 116.5, 10], [120, 116.5, 27], [78, 116.5, 27]], isEvening ? '#fde68a' : '#dbeafe', '#334155', 1.2);
         this.drawPoly3D(ctx, cam, [[180, 116.5, 10], [222, 116.5, 10], [222, 116.5, 27], [180, 116.5, 27]], isEvening ? '#fde68a' : '#dbeafe', '#334155', 1.2);
-        // Outdoor terrace table in front of eatery (renders glass or plate when seatedDining is active!)
+        // Outdoor terrace table in front of eatery (renders glass or plate only after order conversation finishes!)
         this.drawBox3D(ctx, cam, 143, 174, 167, 192, 0, 15, { front: '#78350f', side: '#5c280b', top: '#fef3c7', stroke: '#451a03' });
-        if (state.seatedDining && state.seatedDining.active) {
+        if (state.seatedDining && state.seatedDining.active && state.seatedDining.served !== false) {
           const tPt = this.projectWorldPt(cam, 155, 183, 16.5);
           if (tPt) {
             if (state.seatedDining.servingType === 'glass') {
@@ -1562,7 +1562,7 @@ class _Mixin {
 
     // Render foreground 3D Glass (for drinks) or 3D Plate (for food) tray when dining in the city district!
     const activeAct = state.indoorActivity && state.indoorActivity.venueId ? state.indoorActivity : null;
-    const seatedMeal = state.seatedDining && state.seatedDining.active ? state.seatedDining : null;
+    const seatedMeal = state.seatedDining && state.seatedDining.active && state.seatedDining.served !== false ? state.seatedDining : null;
     if (seatedMeal || activeAct) {
       this.drawIndoorActionOutcome3D(
         ctx,

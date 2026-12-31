@@ -1207,6 +1207,24 @@ export class LisboaSoundEngine {
       return;
     }
 
+    if (kind === 'serve-plate') {
+      // Soft realistic ceramic/glass placement clink when a meal or drink arrives at the table
+      for (const [freq, gainVal, dur] of [[1180, 0.08, 0.14], [2120, 0.045, 0.11]]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(gainVal, now + 0.008);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(env);
+        env.connect(this.sfxBus);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+      return;
+    }
+
     if (kind === 'register') {
       for (const [freq, gainVal, dur] of [[1568, 0.16, 0.55], [3136, 0.07, 0.35]]) {
         const osc = ctx.createOscillator();
@@ -1838,13 +1856,25 @@ export class LisboaSoundEngine {
    * Speak a multi-turn Portuguese conversation out loud (e.g., Traveler -> Bartender / Shopkeeper reply)
    * without cutting off earlier turns mid-sentence.
    */
-  speakConversation(turns = []) {
+  speakConversation(turns = [], opts = {}) {
     const validTurns = (Array.isArray(turns) ? turns : []).filter((t) => t && String(t.text || '').trim());
     if (validTurns.length === 0 || this.disposed || this.muted) return false;
 
     this.clearDialogueQueue();
     this.stopSpeechAudioElement();
     const seq = this.dialogueSeq;
+    let completed = false;
+    const finish = () => {
+      if (completed || this.disposed || this.dialogueSeq !== seq) return;
+      completed = true;
+      if (this.dialogueTimer) {
+        clearTimeout(this.dialogueTimer);
+        this.dialogueTimer = null;
+      }
+      if (typeof opts?.onComplete === 'function') {
+        opts.onComplete();
+      }
+    };
     const synth = this.getSpeechSynth();
     try {
       synth?.cancel?.();
@@ -1865,25 +1895,38 @@ export class LisboaSoundEngine {
     if (isNativePtPtBrowserSynth) {
       // Enqueue all conversation turns synchronously when genuine pt-PT voices exist in browser speechSynthesis
       let anySpoke = false;
-      for (const turn of validTurns) {
+      let totalEstMs = 0;
+      for (let i = 0; i < validTurns.length; i += 1) {
+        const turn = validTurns[i];
         const text = String(turn.text || '').trim();
         if (!text) continue;
+        const isLast = i === validTurns.length - 1;
+        totalEstMs += Math.max(950, text.length * 64) + (Number.isFinite(turn.pauseAfterMs) ? turn.pauseAfterMs : 220);
         const ok = this.speakPortuguese(text, {
           priority: true,
           voiceSeed: turn.voiceSeed ?? 0,
           volume: turn.volume ?? 0.9,
-          cancelExisting: false
+          cancelExisting: false,
+          onEnd: isLast ? finish : null
         });
         if (ok) anySpoke = true;
+      }
+      if (anySpoke && typeof opts?.onComplete === 'function') {
+        this.dialogueTimer = setTimeout(finish, totalEstMs + 900);
+        this.dialogueTimer.unref?.();
       }
       return anySpoke;
     }
 
     const playTurn = (idx) => {
-      if (this.disposed || this.muted || this.dialogueSeq !== seq || idx >= validTurns.length) return;
+      if (this.disposed || this.muted || this.dialogueSeq !== seq || idx >= validTurns.length) {
+        finish();
+        return;
+      }
       const turn = validTurns[idx];
       const text = String(turn.text || '').trim();
       const pauseMs = Number.isFinite(turn.pauseAfterMs) ? turn.pauseAfterMs : 220;
+      const isLast = idx === validTurns.length - 1;
       let advanced = false;
       const advance = () => {
         if (advanced || this.disposed || this.muted || this.dialogueSeq !== seq) return;
@@ -1892,13 +1935,15 @@ export class LisboaSoundEngine {
           clearTimeout(this.dialogueTimer);
           this.dialogueTimer = null;
         }
-        if (idx + 1 < validTurns.length) {
+        if (!isLast) {
           if (pauseMs <= 0) {
             playTurn(idx + 1);
           } else {
             this.dialogueTimer = setTimeout(() => playTurn(idx + 1), pauseMs);
             this.dialogueTimer.unref?.();
           }
+        } else {
+          finish();
         }
       };
 
@@ -1907,16 +1952,20 @@ export class LisboaSoundEngine {
         voiceSeed: turn.voiceSeed ?? 0,
         volume: turn.volume ?? 0.9,
         cancelExisting: false,
-        onEnd: idx + 1 < validTurns.length ? advance : null
+        onEnd: advance
       });
 
-      if (spoke && idx + 1 < validTurns.length) {
+      if (spoke) {
         // Safety fallback timer (generous enough for full MP3 playback if onended is delayed)
         const minWait = this.speechSynth ? 950 : 5200;
         const perChar = this.speechSynth ? 64 : 110;
         const estMs = Math.max(minWait, text.length * perChar) + pauseMs;
         this.dialogueTimer = setTimeout(advance, estMs);
         this.dialogueTimer.unref?.();
+      } else if (isLast) {
+        finish();
+      } else {
+        advance();
       }
     };
 
