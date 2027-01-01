@@ -4430,9 +4430,10 @@ test('Truthful dense Lisboa urban fabric & living neighborhoods (Telheiras, Benf
   assert.ok(shopRatio >= 0.4, `Expected >= 40% mixed-use ground-floor commercial storefronts, got ${(shopRatio * 100).toFixed(1)}%`);
   assert.ok(OSM_STREET_TREES.length >= 2000, `Expected >= 2000 roadside trees, got ${OSM_STREET_TREES.length}`);
   assert.ok(OSM_STREET_LAMPS.length >= 1500, `Expected >= 1500 cast-iron streetlamps, got ${OSM_STREET_LAMPS.length}`);
-  assert.ok(OSM_STREET_PROPS.length >= 800, `Expected >= 800 street props (esplanadas/quiosques/cars), got ${OSM_STREET_PROPS.length}`);
+  assert.ok(OSM_STREET_PROPS.length >= 400, `Expected >= 400 street props (esplanadas/quiosques), got ${OSM_STREET_PROPS.length}`);
+  assert.ok(OSM_STREET_PROPS.every((p) => p.type !== 'parked-car'), 'Tiny parked cars must be removed');
 
-  // 2) Jump directly to Telheiras and verify dense urban buildings, shops, streetscape, living walkers & local traffic!
+  // 2) Jump directly to Telheiras and verify dense urban buildings, shops, streetscape, and living walkers!
   const tel = ALL_METRO_STATIONS.find((s) => s.id === 'metro-telheiras');
   assert.ok(tel, 'Missing Metro Telheiras');
   const nearRes = queryNearbyResidentialBuildings(tel.x, tel.y, 1200);
@@ -4444,7 +4445,7 @@ test('Truthful dense Lisboa urban fabric & living neighborhoods (Telheiras, Benf
   assert.ok(nearShops.length >= 15, `Telheiras must have vibrant ground-floor commercial shops, got ${nearShops.length}`);
   assert.ok(nearTrees.length >= 25, `Telheiras must have >= 25 roadside trees, got ${nearTrees.length}`);
   assert.ok(nearLamps.length >= 20, `Telheiras must have >= 20 streetlamps, got ${nearLamps.length}`);
-  assert.ok(nearProps.length >= 15, `Telheiras must have >= 15 street props, got ${nearProps.length}`);
+  assert.ok(nearProps.length >= 5, `Telheiras must have >= 5 sidewalk props (esplanadas/quiosques), got ${nearProps.length}`);
 
   const engine = new MemoriesGameEngine();
   const state = engine.getState();
@@ -4454,7 +4455,7 @@ test('Truthful dense Lisboa urban fabric & living neighborhoods (Telheiras, Benf
   for (const w of state.localWalkers) {
     assert.equal(isOverworldPositionValid(w.x, w.y), true, `Local walker ${w.id} in Telheiras must stand on valid sidewalk`);
   }
-  assert.ok(state.localTraffic.length >= 1, `Expected >= 1 local car/taxi cruising Telheiras streets, got ${state.localTraffic.length}`);
+  assert.equal(state.localTraffic.length, 0, 'Tiny local cars must be removed');
 
   // 3) Both 3D Street View and 2D Overhead View render dense Telheiras cleanly without throwing
   const noop = () => {};

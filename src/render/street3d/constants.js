@@ -161,7 +161,14 @@ export function drawRoundedRect(ctx, x, y, w, h, r = 6) {
 }
 
 export function parseHexRgb(hex) {
-  if (!hex || typeof hex !== 'string' || hex[0] !== '#') return [220, 212, 198];
+  if (!hex || typeof hex !== 'string') return [220, 212, 198];
+  if (hex.startsWith('rgb')) {
+    const m = hex.match(/\d+/g);
+    if (m && m.length >= 3) {
+      return [Number(m[0]), Number(m[1]), Number(m[2])];
+    }
+  }
+  if (hex[0] !== '#') return [220, 212, 198];
   const h = hex.length === 4
     ? `${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
     : hex.slice(1, 7);

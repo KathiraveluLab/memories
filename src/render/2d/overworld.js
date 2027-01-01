@@ -327,7 +327,7 @@ class _Mixin {
       this.drawResidentialBuildingOverworld(ctx, bldg, isEvening);
     }
 
-    // 8D. Urban Street Props: sidewalk esplanadas, green Lisbon quiosques & parked European cars / taxis
+    // 8D. Urban Street Props: sidewalk esplanadas & green Lisbon quiosques
     for (const prop of queryNearbyOsmStreetProps(vCx, vCy, vRad)) {
       if (prop.type === 'esplanada') {
         ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
@@ -353,21 +353,6 @@ class _Mixin {
         ctx.beginPath();
         ctx.arc(prop.x, prop.y, 5, 0, Math.PI * 2);
         ctx.fill();
-      } else if (prop.type === 'parked-car') {
-        ctx.save();
-        ctx.translate(prop.x, prop.y);
-        ctx.rotate(prop.heading || 0);
-        ctx.fillStyle = 'rgba(15,23,42,0.28)';
-        ctx.fillRect(-13, -5, 28, 14);
-        ctx.fillStyle = prop.color || '#cbd5e1';
-        ctx.fillRect(-14, -6.5, 28, 13);
-        ctx.fillStyle = prop.isTaxi && prop.taxiLivery === 'black-green' ? '#5eead4' : '#334155';
-        ctx.fillRect(-6, -5.2, 11, 10.4);
-        if (prop.isTaxi) {
-          ctx.fillStyle = '#facc15';
-          ctx.fillRect(-2, -3, 4, 6);
-        }
-        ctx.restore();
       }
     }
 
@@ -462,27 +447,6 @@ class _Mixin {
       const playerAboard = state.ridingVehicleId === vehicle.id;
       const remoteAboard = remoteList.filter((rp) => rp.ridingVehicleId === vehicle.id);
       this.drawTransitVehicle(ctx, vehicle, playerAboard, isEvening, remoteAboard);
-    }
-    // 14B. Calm Local Lisbon Cars & Iconic Black-and-Green / Cream Taxis on real OSM streets
-    for (const car of state.localTraffic || []) {
-      if (
-        car.x < this.camera.x - 40 || car.x > this.camera.x + this.viewWidth + 40 ||
-        car.y < this.camera.y - 40 || car.y > this.camera.y + this.viewHeight + 40
-      ) continue;
-      ctx.save();
-      ctx.translate(car.x, car.y);
-      ctx.rotate(car.heading || 0);
-      ctx.fillStyle = 'rgba(15,23,42,0.32)';
-      ctx.fillRect(-14, -5.5, 30, 15);
-      ctx.fillStyle = car.color || '#cbd5e1';
-      ctx.fillRect(-15, -7, 30, 14);
-      ctx.fillStyle = car.isTaxi && car.taxiLivery === 'black-green' ? '#5eead4' : '#1e293b';
-      ctx.fillRect(-7, -5.5, 12, 11);
-      if (car.isTaxi) {
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(-2, -3, 4, 6);
-      }
-      ctx.restore();
     }
     this.drawFunicularCars(ctx, state, isEvening);
     this.drawCableCarLines2D(ctx, state, nearbyInteraction, isEvening);

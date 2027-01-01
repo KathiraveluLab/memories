@@ -1391,7 +1391,6 @@ class _Mixin {
     this.state.localLifeAnchor = { x: player.x, y: player.y };
     const month = this.state.month || DEFAULT_MONTH;
     const walkers = [];
-    const traffic = [];
     const nearbyRoads = queryNearbyOsmRoads(player.x, player.y, 880);
 
     // 1) Spawn 12 lively local Lisboetas walking parallel to real nearby OSM sidewalks
@@ -1493,58 +1492,8 @@ class _Mixin {
       }
     }
 
-    // 2) Spawn up to 5 calm local Lisbon compact cars & iconic black-and-green / cream Taxis on real OSM streets
-    const TARGET_CARS = 5;
-    const carColors = ['#e2e8f0', '#475569', '#1e3a8a', '#991b1b', '#0f766e', '#cbd5e1', '#f8fafc', '#1e293b'];
-    for (let ri = 0; ri < nearbyRoads.length && traffic.length < TARGET_CARS; ri += 1) {
-      const seg = nearbyRoads[ri];
-      if (seg.hw === 'pedestrian' || (seg.w || 42) < 34) continue;
-      const dx = seg.x1 - seg.x0;
-      const dy = seg.y1 - seg.y0;
-      const len = Math.hypot(dx, dy);
-      if (len < 120) continue;
-      const ux = dx / len;
-      const uy = dy / len;
-      const nx = -uy;
-      const ny = ux;
-      const midX = (seg.x0 + seg.x1) * 0.5;
-      const midY = (seg.y0 + seg.y1) * 0.5;
-      const dPlayer = Math.hypot(midX - player.x, midY - player.y);
-      if (dPlayer < 140 || dPlayer > 860) continue;
-      if (traffic.some((c) => Math.hypot(c.x - midX, c.y - midY) < 150)) continue;
-      const laneOff = Math.min(11, (seg.halfW || 21) * 0.45);
-      const t = 0.2 + Math.random() * 0.6;
-      const dir = Math.random() < 0.5 ? 1 : -1;
-      const isTaxi = Math.random() < 0.4;
-      const taxiLivery = isTaxi ? (Math.random() < 0.65 ? 'black-green' : 'cream') : null;
-      const heading = Math.atan2(dy * dir, dx * dir);
-      traffic.push({
-        id: `local-car-${traffic.length + 1}`,
-        x: seg.x0 + dx * t + nx * dir * laneOff,
-        y: seg.y0 + dy * t + ny * dir * laneOff,
-        x0: seg.x0,
-        y0: seg.y0,
-        x1: seg.x1,
-        y1: seg.y1,
-        ux,
-        uy,
-        nx,
-        ny,
-        len,
-        laneOff,
-        t,
-        dir,
-        heading,
-        speed: 52 + Math.random() * 30,
-        isTaxi,
-        taxiLivery,
-        color: isTaxi ? (taxiLivery === 'black-green' ? '#111827' : '#f3ebd8') : carColors[Math.floor(Math.random() * carColors.length)],
-        yielding: false
-      });
-    }
-
     this.state.localWalkers = walkers;
-    this.state.localTraffic = traffic;
+    this.state.localTraffic = [];
   }
 
   updateLocalWalkers(dt) {
@@ -1584,61 +1533,6 @@ class _Mixin {
       w.y = ny;
       w.isMoving = true;
       w.walkPhase = (w.walkPhase + dt * 4.8) % (Math.PI * 2);
-    }
-  }
-
-  updateLocalTraffic(dt) {
-    const traffic = this.state.localTraffic;
-    if (!traffic || traffic.length === 0 || this.state.mode !== 'overworld') return;
-    const player = this.state.player;
-    for (let i = 0; i < traffic.length; i += 1) {
-      const c = traffic[i];
-      const fx = c.ux * c.dir;
-      const fy = c.uy * c.dir;
-      let yieldNow = false;
-      const pdx = player.x - c.x;
-      const pdy = player.y - c.y;
-      const pAhead = pdx * fx + pdy * fy;
-      const pSide = Math.abs(-pdx * fy + pdy * fx);
-      if (pAhead > 0 && pAhead < 75 && pSide < 24) yieldNow = true;
-      if (!yieldNow && this.state.vehicles) {
-        for (let v = 0; v < this.state.vehicles.length; v += 1) {
-          const veh = this.state.vehicles[v];
-          const vdx = veh.x - c.x;
-          const vdy = veh.y - c.y;
-          const vAhead = vdx * fx + vdy * fy;
-          const vSide = Math.abs(-vdx * fy + vdy * fx);
-          if (vAhead > -20 && vAhead < 92 && vSide < 26) { yieldNow = true; break; }
-        }
-      }
-      if (!yieldNow) {
-        for (let j = 0; j < traffic.length; j += 1) {
-          if (i === j) continue;
-          const o = traffic[j];
-          const odx = o.x - c.x;
-          const ody = o.y - c.y;
-          const oAhead = odx * fx + ody * fy;
-          const oSide = Math.abs(-odx * fy + ody * fx);
-          if (oAhead > 0 && oAhead < 68 && oSide < 22) { yieldNow = true; break; }
-        }
-      }
-      if (yieldNow) {
-        c.yielding = true;
-        continue;
-      }
-      c.yielding = false;
-      let nextT = c.t + ((c.speed * dt) / Math.max(1, c.len)) * c.dir;
-      if (nextT >= 0.96) {
-        nextT = 0.96;
-        c.dir = -1;
-      } else if (nextT <= 0.04) {
-        nextT = 0.04;
-        c.dir = 1;
-      }
-      c.t = nextT;
-      c.x = c.x0 + (c.x1 - c.x0) * c.t + c.nx * c.dir * c.laneOff;
-      c.y = c.y0 + (c.y1 - c.y0) * c.t + c.ny * c.dir * c.laneOff;
-      c.heading = Math.atan2(c.uy * c.dir, c.ux * c.dir);
     }
   }
 

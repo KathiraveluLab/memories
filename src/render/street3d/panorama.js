@@ -2266,9 +2266,9 @@ class _Mixin {
       });
     }
 
-    // Urban street props: sidewalk esplanadas, green quiosques & parked European cars / Lisbon taxis
+    // Urban street props: sidewalk esplanadas & green quiosques
     for (const prop of queryNearbyOsmStreetProps(cam.camX, cam.camY, MAX_VIEW_DIST)) {
-      const pr = prop.type === 'parked-car' ? 18 : 16;
+      const pr = 16;
       if (!inRange(prop.x - pr, prop.y - pr, prop.x + pr, prop.y + pr)) continue;
       list.push({
         kind: 'street-prop',
@@ -2277,19 +2277,6 @@ class _Mixin {
         x1: prop.x + pr,
         y1: prop.y + pr,
         prop
-      });
-    }
-
-    // Calm local Lisbon street traffic (compact cars & iconic black-and-green / cream taxis)
-    for (const car of state.localTraffic || []) {
-      if (!inRange(car.x - 20, car.y - 20, car.x + 20, car.y + 20)) continue;
-      list.push({
-        kind: 'local-car',
-        x0: car.x - 16,
-        y0: car.y - 12,
-        x1: car.x + 16,
-        y1: car.y + 12,
-        car
       });
     }
 

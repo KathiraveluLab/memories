@@ -551,7 +551,7 @@ function rebuildResidentialAlongOsmRoads(transitSegments = []) {
   indexResidentialBuildings(LISBOA_RESIDENTIAL_BUILDINGS);
 }
 
-// Generate city-wide roadside trees, glowing cast-iron streetlamps, cafe esplanadas, quiosques & parked Lisbon cars/taxis
+// Generate city-wide roadside trees, glowing cast-iron streetlamps, cafe esplanadas & quiosques
 function rebuildOsmStreetscape(transitSegments = []) {
   const rng = mulberry32(20260719);
   OSM_STREET_TREES.length = 0;
@@ -603,7 +603,6 @@ function rebuildOsmStreetscape(transitSegments = []) {
     { c: '#487f57', highlight: '#73ad82', jacaranda: false },
     { c: '#7a58ab', highlight: '#b093dc', jacaranda: true }
   ];
-  const carColors = ['#e2e8f0', '#334155', '#1d4ed8', '#b91c1c', '#0f766e', '#64748b', '#d97706', '#f8fafc', '#1e293b'];
   const parasolColors = ['#1b4d89', '#b91c1c', '#0f766e', '#eab308', '#ea580c', '#15803d', '#f8fafc'];
 
   // 1) Sidewalk cafe esplanadas right outside ground-floor commercial Pastelarias / Cafetarias / Restaurantes
@@ -656,7 +655,7 @@ function rebuildOsmStreetscape(transitSegments = []) {
     }
   }
 
-  // 3) Roadside trees, classic wrought-iron lamps & parked Lisbon compact cars / taxis along real OSM curbs
+  // 3) Roadside trees & classic wrought-iron lamps along real OSM curbs
   const roadStride = Math.max(1, Math.floor(OSM_ROADS.length / 4500));
   for (let ri = 0; ri < OSM_ROADS.length; ri += roadStride) {
     const road = OSM_ROADS[ri];
@@ -712,33 +711,6 @@ function rebuildOsmStreetscape(transitSegments = []) {
           ) {
             lampSpace.add(lx, ly);
             OSM_STREET_LAMPS.push({ x: lx, y: ly });
-          }
-        }
-
-        // Parked compact European city car or cream-and-green Lisbon taxi along non-pedestrian curbs
-        if (!isPed && OSM_STREET_PROPS.length < 2200 && rng() < 0.42 && !parkBoxes.some((pb) => bx >= pb.x && bx <= pb.x + pb.w && by >= pb.y && by <= pb.y + pb.h)) {
-          const cx = Math.round(bx + nx * side * Math.max(10, halfW - 9));
-          const cy = Math.round(by + ny * side * Math.max(10, halfW - 9));
-          if (
-            !isPointInTagusRiver(cx, cy, 18) &&
-            !inRunway(cx, cy) &&
-            isBuildingRectFree(cx - 12, cy - 12, 24, 24, 2) &&
-            isPointClearOfTransit(cx, cy, transitSegments, 26) &&
-            propSpace.isFree(cx, cy, 98)
-          ) {
-            const isTaxi = rng() < 0.16;
-            const taxiLivery = isTaxi ? (rng() < 0.65 ? 'black-green' : 'cream') : null;
-            propSpace.add(cx, cy);
-            OSM_STREET_PROPS.push({
-              id: `prop-car-${OSM_STREET_PROPS.length + 1}`,
-              type: 'parked-car',
-              x: cx,
-              y: cy,
-              heading: side > 0 ? heading : heading + Math.PI,
-              isTaxi,
-              taxiLivery,
-              color: isTaxi ? (taxiLivery === 'black-green' ? '#111827' : '#f3ebd8') : carColors[Math.floor(rng() * carColors.length)]
-            });
           }
         }
       }

@@ -87,7 +87,6 @@ export class MemoriesGameEngine {
     this.updateJoggers(dt);
     this.syncLocalNeighborhoodLife(false);
     this.updateLocalWalkers(dt);
-    this.updateLocalTraffic(dt);
     this.updateRemotePlayers(dt);
 
     // Gentle real-time Lisbon clock progression (1 game minute per ~2.4s)
