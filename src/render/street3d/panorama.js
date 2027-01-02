@@ -2432,12 +2432,18 @@ class _Mixin {
       });
     }
 
-    // Seasonal 3D Lisbon plaza landmarks & street kiosks (Christmas tree, Castanhas Assadas vendors, Summer parasols, Manjericos)
+    // Seasonal 3D Lisbon plaza landmarks & street kiosks (anchored to real OSM Metro plazas!)
     const seasonalProps = [];
+    const rossioSt = ALL_METRO_STATIONS.find((s) => s.id === 'metro-rossio');
+    const baixaSt = ALL_METRO_STATIONS.find((s) => s.id === 'metro-baixa-chiado');
+    const caisSt = ALL_METRO_STATIONS.find((s) => s.id === 'metro-cais-sodre');
+    const rossioPl = rossioSt?.spawnOutside || { x: 259, y: -747 };
+    const baixaPl = baixaSt?.spawnOutside || { x: 0, y: 0 };
+    const caisPl = caisSt?.spawnOutside || { x: -1003, y: 1057 };
     if (monthInfo.decorStyle === 'christmas-lights') {
       seasonalProps.push(
-        { type: 'christmas-tree', x: 992, y: 440, r: 22 },
-        { type: 'christmas-tree', x: 1855, y: 536, r: 16 }
+        { type: 'christmas-tree', x: rossioPl.x + 28, y: rossioPl.y - 24, r: 22 },
+        { type: 'christmas-tree', x: baixaPl.x - 32, y: baixaPl.y + 18, r: 16 }
       );
     }
     if (monthInfo.hasCastanhaVendors) {
@@ -2478,15 +2484,15 @@ class _Mixin {
     }
     if (monthInfo.decorStyle === 'summer-sun' || monthInfo.decorStyle === 'summer-festival') {
       seasonalProps.push(
-        { type: 'summer-parasol', x: 994, y: 452, r: 18, color: '#0284c7' },
-        { type: 'summer-parasol', x: 1098, y: 534, r: 18, color: '#d97706' },
-        { type: 'summer-parasol', x: 1030, y: 982, r: 18, color: '#dc2626' },
-        { type: 'summer-parasol', x: 1465, y: 982, r: 18, color: '#0f766e' }
+        { type: 'summer-parasol', x: rossioPl.x + 24, y: rossioPl.y - 18, r: 18, color: '#0284c7' },
+        { type: 'summer-parasol', x: baixaPl.x + 36, y: baixaPl.y + 12, r: 18, color: '#d97706' },
+        { type: 'summer-parasol', x: caisPl.x + 30, y: caisPl.y - 18, r: 18, color: '#dc2626' },
+        { type: 'summer-parasol', x: caisPl.x - 36, y: caisPl.y - 14, r: 18, color: '#0f766e' }
       );
     } else if (monthInfo.decorStyle === 'santos-populares') {
       seasonalProps.push(
-        { type: 'manjerico-stall', x: 992, y: 454, r: 14 },
-        { type: 'manjerico-stall', x: 1856, y: 538, r: 14 }
+        { type: 'manjerico-stall', x: rossioPl.x + 26, y: rossioPl.y - 20, r: 14 },
+        { type: 'manjerico-stall', x: baixaPl.x - 28, y: baixaPl.y + 16, r: 14 }
       );
     }
 

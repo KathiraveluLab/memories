@@ -1011,9 +1011,12 @@ class _Mixin {
         ctx.restore();
       }
       ctx.fillStyle = shadeColor(foliageMode === 'autumn' ? '#d97706' : '#9b72cf', 0.95, isEvening);
+      const scatterR = Math.min(canopyR, 150);
+      const pRx = clamp(1.3 * scale, 1.1, 5.2);
+      const pRy = clamp(0.48 * scale, 0.5, 2.0);
       for (const [px, py] of [[-0.55, 0.08], [0.48, 0.12], [-0.25, 0.16], [0.22, -0.06], [0.62, -0.02], [-0.42, -0.05], [0.06, 0.19]]) {
         ctx.beginPath();
-        ctx.arc(base.x + px * canopyR, base.y + py * canopyR, Math.max(1.3, 2.2 * scale), 0, Math.PI * 2);
+        ctx.ellipse(base.x + px * scatterR, base.y + py * scatterR * 0.55, pRx, pRy, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     }

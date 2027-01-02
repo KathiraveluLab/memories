@@ -564,6 +564,33 @@ function rebuildOsmStreetscape(transitSegments = []) {
   const parkBoxes = OUTER_LISBOA_PARK_ZONES.map((p) => ({ x: p.x - 10, y: p.y - 10, w: p.w + 20, h: p.h + 20 }));
   const runwayBox = { ...latLonToWorld(38.782, -9.146), w: 2800, h: 2400 };
   const inRunway = (x, y) => x >= runwayBox.x && x <= runwayBox.x + runwayBox.w && y >= runwayBox.y && y <= runwayBox.y + runwayBox.h;
+  const inPlayableWorld = (x, y) => x >= -15900 && x <= 9500 && y >= -19700 && y <= 4700;
+
+  const extraStructBoxes = [];
+  const pushStructBox = (s) => {
+    if (!s) return;
+    if (Number.isFinite(s.w) && Number.isFinite(s.h) && Number.isFinite(s.x) && Number.isFinite(s.y)) {
+      extraStructBoxes.push({ x: s.x, y: s.y, w: s.w, h: s.h });
+    } else if (Number.isFinite(s.radius) && Number.isFinite(s.x) && Number.isFinite(s.y)) {
+      extraStructBoxes.push({ x: s.x - s.radius, y: s.y - s.radius, w: s.radius * 2, h: s.radius * 2 });
+    }
+  };
+  for (const s of DECORATIVE_STRUCTURES) pushStructBox(s);
+  for (const s of EXPO98_PARK_STRUCTURES) pushStructBox(s);
+  for (const s of OUTER_LISBOA_PARK_STRUCTURES) pushStructBox(s);
+  pushStructBox(FERRY_TERMINAL);
+  pushStructBox(SANTA_JUSTA_LIFT);
+
+  const isClearOfAllStructures = (x, y, pad = 12) => {
+    if (!isBuildingRectFree(x - pad, y - pad, pad * 2, pad * 2, 4)) return false;
+    for (let i = 0; i < extraStructBoxes.length; i += 1) {
+      const b = extraStructBoxes[i];
+      if (x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad) {
+        return false;
+      }
+    }
+    return true;
+  };
 
   // Lightweight spacing hashes so trees/lamps/props pack neatly without clumping
   const makeSpacer = (cell) => {
@@ -618,10 +645,10 @@ function rebuildOsmStreetscape(transitSegments = []) {
     const cx = b.x + b.w * 0.5;
     const cy = b.y + b.h * 0.5;
     // Step slightly out toward the street curb in front of the shop facade
-    const px = Math.round(cx - nx * (Math.max(b.w, b.h) * 0.5 + 16));
-    const py = Math.round(cy - ny * (Math.max(b.w, b.h) * 0.5 + 16));
-    if (isPointInTagusRiver(px, py, 18) || inRunway(px, py)) continue;
-    if (!isBuildingRectFree(px - 10, py - 10, 20, 20, 2)) continue;
+    const px = Math.round(cx - nx * (Math.max(b.w, b.h) * 0.5 + 18));
+    const py = Math.round(cy - ny * (Math.max(b.w, b.h) * 0.5 + 18));
+    if (!inPlayableWorld(px, py) || isPointInTagusRiver(px, py, 18) || inRunway(px, py)) continue;
+    if (!isClearOfAllStructures(px, py, 6)) continue;
     if (!isPointClearOfTransit(px, py, transitSegments, 24)) continue;
     if (!propSpace.isFree(px, py, 92)) continue;
     propSpace.add(px, py);
@@ -641,9 +668,9 @@ function rebuildOsmStreetscape(transitSegments = []) {
     for (const [ox, oy] of [[78, -56], [-82, -52], [86, 54], [-84, 58]]) {
       const qx = Math.round(st.spawnOutside.x + ox);
       const qy = Math.round(st.spawnOutside.y + oy);
-      if (isPointInTagusRiver(qx, qy, 20) || inRunway(qx, qy)) continue;
+      if (!inPlayableWorld(qx, qy) || isPointInTagusRiver(qx, qy, 20) || inRunway(qx, qy)) continue;
       if (isPointOnOsmRoad(qx, qy, 6)) continue;
-      if (!isBuildingRectFree(qx - 18, qy - 18, 36, 36, 6)) continue;
+      if (!isClearOfAllStructures(qx, qy, 18)) continue;
       if (!isPointClearOfTransit(qx, qy, transitSegments, 28)) continue;
       if (!propSpace.isFree(qx, qy, 140)) continue;
       propSpace.add(qx, qy);
@@ -688,10 +715,11 @@ function rebuildOsmStreetscape(transitSegments = []) {
           const tx = Math.round(bx + nx * side * (halfW + 14));
           const ty = Math.round(by + ny * side * (halfW + 14));
           if (
+            inPlayableWorld(tx, ty) &&
             !isPointInTagusRiver(tx, ty, 16) &&
             !inRunway(tx, ty) &&
-            !isPointOnOsmRoad(tx, ty, 4) &&
-            isBuildingRectFree(tx - 10, ty - 10, 20, 20, 4) &&
+            !isPointOnOsmRoad(tx, ty, 6) &&
+            isClearOfAllStructures(tx, ty, 14) &&
             isPointClearOfTransit(tx, ty, transitSegments, 24) &&
             treeSpace.isFree(tx, ty, 102)
           ) {
@@ -706,9 +734,11 @@ function rebuildOsmStreetscape(transitSegments = []) {
           const lx = Math.round(bx - nx * side * (halfW + 11));
           const ly = Math.round(by - ny * side * (halfW + 11));
           if (
+            inPlayableWorld(lx, ly) &&
             !isPointInTagusRiver(lx, ly, 14) &&
             !inRunway(lx, ly) &&
-            isBuildingRectFree(lx - 5, ly - 5, 10, 10, 2) &&
+            !isPointOnOsmRoad(lx, ly, 4) &&
+            isClearOfAllStructures(lx, ly, 10) &&
             isPointClearOfTransit(lx, ly, transitSegments, 20) &&
             lampSpace.isFree(lx, ly, 165)
           ) {
@@ -1241,6 +1271,7 @@ export function applyTrueOsmLisboaLayout() {
     const pt = findWalkableSidewalkNear(wp.x, cy, 420, transitSegments);
     b.x = pt.x;
     b.y = pt.y;
+    registerOccupiedRect(b.x - 20, b.y - 14, 40, 28, b.id);
   });
 
   const castanhaGeo = [
@@ -1341,7 +1372,7 @@ export function applyTrueOsmLisboaLayout() {
       }
     } else if (s.type === 'rosa-dos-ventos') {
       s.x = belem.x;
-      s.y = belem.y + 42;
+      s.y = Math.min(belem.y + 42, Math.round(getTagusCoastYAtX(belem.x) - 36));
     } else if (s.type === 'sala-thai') {
       const st = latLonToWorld(38.6960, -9.2040);
       s.x = st.x;

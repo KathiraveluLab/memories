@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { buildOverworldPath } from '../src/app/pathfinding.js';
 import { geoToLisboaWorld } from '../src/app/osmMap.js';
 import { LisboaStreetView3DRenderer } from '../src/streetview3d.js';
-import { computeRiverBridgeVisibility, blendHexWithFog, getSunShadowVector, findNearestStreetName } from '../src/render/street3d/constants.js';
+import { computeRiverBridgeVisibility, blendHexWithFog, getSunShadowVector, findNearestStreetName, STREET_TREES, STREET_LAMPS } from '../src/render/street3d/constants.js';
 
 import {
   NEIGHBORHOODS,
@@ -4910,5 +4910,28 @@ test('Incremental local walker persistence (no sudden disappearing humans) & hil
     );
   } finally {
     globalThis.document = prevDocument;
+  }
+});
+
+test('Zero floating trees, lamps, props, or benches across water, buildings, and vehicle lanes', () => {
+  const assertClean = (label, arr, getXY = (o) => [o.x, o.y]) => {
+    for (let i = 0; i < arr.length; i += 1) {
+      const [x, y] = getXY(arr[i]);
+      assert.equal(isPointInTagusRiver(x, y, 4), false, `${label}[${i}] (${x},${y}) is inside Tagus water`);
+      assert.equal(isOverworldPositionValid(x, y, 2), true, `${label}[${i}] (${x},${y}) overlaps a building or exits world bounds`);
+      assert.equal(isPointInVehicleLane(x, y), false, `${label}[${i}] (${x},${y}) stands inside a vehicle lane`);
+    }
+  };
+  assertClean('STREET_TREES', STREET_TREES);
+  assertClean('STREET_LAMPS', STREET_LAMPS);
+  assertClean('OSM_STREET_TREES', OSM_STREET_TREES);
+  assertClean('OSM_STREET_LAMPS', OSM_STREET_LAMPS);
+  assertClean('OSM_STREET_PROPS', OSM_STREET_PROPS);
+  assertClean('RIVERSIDE_BENCHES', RIVERSIDE_BENCHES);
+
+  for (const s of OUTER_LISBOA_PARK_STRUCTURES) {
+    const cx = s.w ? s.x + s.w * 0.5 : s.x;
+    const cy = s.h ? s.y + s.h * 0.5 : s.y;
+    assert.equal(isPointInTagusRiver(cx, cy, 4), false, `Outer park structure ${s.id} (${cx},${cy}) is inside Tagus water`);
   }
 });

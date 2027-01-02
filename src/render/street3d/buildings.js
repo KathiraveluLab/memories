@@ -3643,9 +3643,11 @@ class _Mixin {
     const isFlatRoof = bldg.archEra === 'olivais-suburban' || bldg.archEra === 'expo98-contemporary';
 
     const drawFacade = (p0, p1, fill, isPrimarySide) => {
+      const gz0 = getTerrainElevation(p0[0], p0[1]) - 0.8;
+      const gz1 = getTerrainElevation(p1[0], p1[1]) - 0.8;
       const wallPts = [
-        [p0[0], p0[1], skirtZ],
-        [p1[0], p1[1], skirtZ],
+        [p0[0], p0[1], gz0],
+        [p1[0], p1[1], gz1],
         [p1[0], p1[1], topZ],
         [p0[0], p0[1], topZ]
       ];
@@ -3661,46 +3663,47 @@ class _Mixin {
       const ny = fx / fLen;
       const eps = 0.45;
       const lerpw = (u, z) => [p0[0] + fx * u + nx * eps, p0[1] + fy * u + ny * eps, z];
+      const floorZ = Math.max(baseZ, Math.max(gz0, gz1) + 0.8);
 
       // Azulejo ceramic tile accent band or full facade tint grid
       if (bldg.hasAzulejo && isPrimarySide) {
         const tileFill = isEvening ? shadeColor(bldg.tileAccent, 0.52, true) : bldg.tileAccent;
-        this.drawPoly3D(ctx, cam, [lerpw(0.02, baseZ + 22), lerpw(0.98, baseZ + 22), lerpw(0.98, topZ - 5), lerpw(0.02, topZ - 5)], tileFill, null);
+        this.drawPoly3D(ctx, cam, [lerpw(0.02, floorZ + 22), lerpw(0.98, floorZ + 22), lerpw(0.98, topZ - 5), lerpw(0.02, topZ - 5)], tileFill, null);
         if (dist < 460) {
           ctx.globalAlpha = 0.24;
           for (let g = 1; g < 6; g += 1) {
-            this.drawLine3D(ctx, cam, lerpw(g / 6, baseZ + 22), lerpw(g / 6, topZ - 5), '#f8fafc', 0.9);
+            this.drawLine3D(ctx, cam, lerpw(g / 6, floorZ + 22), lerpw(g / 6, topZ - 5), '#f8fafc', 0.9);
           }
           ctx.globalAlpha = 1;
         }
       }
 
       // Ground-floor stone plinth & Olisipo commercial shopfront (striped awning, warm glass display, doorway & sign)
-      this.drawPoly3D(ctx, cam, [lerpw(0, skirtZ), lerpw(1, skirtZ), lerpw(1, baseZ + 23), lerpw(0, baseZ + 23)], fogHex(bldg.hasGroundShop ? '#ddd3c2' : '#b8afa0', 0.9), strokeCol, 0.7);
+      this.drawPoly3D(ctx, cam, [lerpw(0, gz0), lerpw(1, gz1), lerpw(1, floorZ + 23), lerpw(0, floorZ + 23)], fogHex(bldg.hasGroundShop ? '#ddd3c2' : '#b8afa0', 0.9), strokeCol, 0.7);
       if (bldg.hasGroundShop && (isPrimarySide || fLen >= 86)) {
         const awBase = bldg.awningColor || bldg.trimColor || '#1b4d89';
         const awCol = fogHex(awBase, 0.96);
         // Warm backlit shopfront display windows flanking a recessed dark-wood entrance door
         const glassCol = isEvening ? '#fde68a' : (isGolden ? '#f6d49c' : '#32485f');
         if (dist < 760) {
-          this.drawPoly3D(ctx, cam, [lerpw(0.10, baseZ + 3), lerpw(0.36, baseZ + 3), lerpw(0.36, baseZ + 17), lerpw(0.10, baseZ + 17)], glassCol, '#e7e1d4', 0.9);
-          this.drawPoly3D(ctx, cam, [lerpw(0.42, baseZ + 1), lerpw(0.58, baseZ + 1), lerpw(0.58, baseZ + 17), lerpw(0.42, baseZ + 17)], '#3f2e21', '#e7e1d4', 0.8);
-          this.drawPoly3D(ctx, cam, [lerpw(0.64, baseZ + 3), lerpw(0.90, baseZ + 3), lerpw(0.90, baseZ + 17), lerpw(0.64, baseZ + 17)], glassCol, '#e7e1d4', 0.9);
+          this.drawPoly3D(ctx, cam, [lerpw(0.10, floorZ + 3), lerpw(0.36, floorZ + 3), lerpw(0.36, floorZ + 17), lerpw(0.10, floorZ + 17)], glassCol, '#e7e1d4', 0.9);
+          this.drawPoly3D(ctx, cam, [lerpw(0.42, floorZ + 1), lerpw(0.58, floorZ + 1), lerpw(0.58, floorZ + 17), lerpw(0.42, floorZ + 17)], '#3f2e21', '#e7e1d4', 0.8);
+          this.drawPoly3D(ctx, cam, [lerpw(0.64, floorZ + 3), lerpw(0.90, floorZ + 3), lerpw(0.90, floorZ + 17), lerpw(0.64, floorZ + 17)], glassCol, '#e7e1d4', 0.9);
         }
         // Colorful striped Portuguese shopfront awning projecting slightly over the sidewalk
         const projAw = (u, z, out) => [p0[0] + fx * u + nx * out, p0[1] + fy * u + ny * out, z];
-        this.drawPoly3D(ctx, cam, [projAw(0.08, baseZ + 20, 0.8), projAw(0.92, baseZ + 20, 0.8), projAw(0.92, baseZ + 16.5, 4.5), projAw(0.08, baseZ + 16.5, 4.5)], awCol, '#1e293b', 0.7);
+        this.drawPoly3D(ctx, cam, [projAw(0.08, floorZ + 20, 0.8), projAw(0.92, floorZ + 20, 0.8), projAw(0.92, floorZ + 16.5, 4.5), projAw(0.08, floorZ + 16.5, 4.5)], awCol, '#1e293b', 0.7);
         if (dist < 560) {
           for (let sIdx = 0; sIdx < 7; sIdx += 2) {
             const su0 = 0.08 + (sIdx / 7) * 0.84;
             const su1 = 0.08 + ((sIdx + 1) / 7) * 0.84;
-            this.drawPoly3D(ctx, cam, [projAw(su0, baseZ + 20.1, 0.95), projAw(su1, baseZ + 20.1, 0.95), projAw(su1, baseZ + 16.6, 4.6), projAw(su0, baseZ + 16.6, 4.6)], isEvening ? '#e2d9c8' : '#faf6ee');
+            this.drawPoly3D(ctx, cam, [projAw(su0, floorZ + 20.1, 0.95), projAw(su1, floorZ + 20.1, 0.95), projAw(su1, floorZ + 16.6, 4.6), projAw(su0, floorZ + 16.6, 4.6)], isEvening ? '#e2d9c8' : '#faf6ee');
           }
         }
         // Commercial fascia board + crisp Portuguese sign
-        this.drawPoly3D(ctx, cam, [lerpw(0.10, baseZ + 20.2), lerpw(0.90, baseZ + 20.2), lerpw(0.90, baseZ + 25.0), lerpw(0.10, baseZ + 25.0)], awCol, '#1e293b', 0.7);
+        this.drawPoly3D(ctx, cam, [lerpw(0.10, floorZ + 20.2), lerpw(0.90, floorZ + 20.2), lerpw(0.90, floorZ + 25.0), lerpw(0.10, floorZ + 25.0)], awCol, '#1e293b', 0.7);
         if ((isPrimarySide ? dist < 560 : dist < 500) && bldg.shopSign) {
-          const sp = this.projectWorldPt(cam, (p0[0] + p1[0]) * 0.5 + nx * 1.4, (p0[1] + p1[1]) * 0.5 + ny * 1.4, baseZ + 22.6);
+          const sp = this.projectWorldPt(cam, (p0[0] + p1[0]) * 0.5 + nx * 1.4, (p0[1] + p1[1]) * 0.5 + ny * 1.4, floorZ + 22.6);
           if (sp && sp.cz > 24) {
             const ss = clamp(this.focal / sp.cz, 0.42, 1.05);
             ctx.save();
