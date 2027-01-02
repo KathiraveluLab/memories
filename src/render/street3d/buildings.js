@@ -3176,29 +3176,29 @@ class _Mixin {
     } else if (spot.skylineStyle === 'hard-rock-condes') {
       // 1951 Art Deco Cinema Condes / Hard Rock Cafe Lisboa (IMG00272, IMG00274, IMG00275)
       // 1) Main cream-limestone Art Deco theatre wing with modernist concrete brise-soleil waffle grid
-      drawRectBox(x0 + 56, y0 + 2, x1, y1 - 4, gz, gz + 114, '#e7dfd0', '#cfc4b2', '#8f7a68', highlighted ? '#facc15' : '#4a3d34');
+      drawRectBox(x0 + 58, y0 + 2, x1, y1 - 4, gz, gz + 114, '#e7dfd0', '#cfc4b2', '#8f7a68', highlighted ? '#facc15' : '#4a3d34');
       // Crisp horizontal top cornice band framing the waffle facade
-      drawRectBox(x0 + 54, y0, x1 + 2, y1 - 2, gz + 108, gz + 117, '#f1ebe0', '#d8cfbe', '#b8ab98', '#4a3d34');
+      drawRectBox(x0 + 56, y0, x1 + 2, y1 - 2, gz + 108, gz + 117, '#f1ebe0', '#d8cfbe', '#b8ab98', '#4a3d34');
 
       // 2) Iconic rounded terracotta-rose Cinema Condes corner rotunda tower rising on west side
-      drawRectBox(x0, y0 + 4, x0 + 68, y1 + 4, gz, gz + 128, '#7a5448', '#5e3e34', '#4d3229', highlighted ? '#facc15' : '#3a251e');
+      drawRectBox(x0, y0 + 4, x0 + 64, y1 - 1, gz, gz + 128, '#7a5448', '#5e3e34', '#4d3229', highlighted ? '#facc15' : '#3a251e');
       // Stepped curved Art Deco cream parapet collar crowning the corner tower
-      drawRectBox(x0 - 2, y0 + 2, x0 + 70, y1 + 6, gz + 124, gz + 132, '#f1ebe0', '#d6cbb9', '#b8ab98', '#3a251e');
-      drawRectBox(x0 + 4, y0 + 8, x0 + 64, y1, gz + 132, gz + 140, '#855c50', '#69463b', '#4d3229', '#3a251e');
+      drawRectBox(x0 - 2, y0 + 2, x0 + 66, y1 + 1, gz + 124, gz + 132, '#f1ebe0', '#d6cbb9', '#b8ab98', '#3a251e');
+      drawRectBox(x0 + 4, y0 + 8, x0 + 60, y1 - 3, gz + 132, gz + 140, '#855c50', '#69463b', '#4d3229', '#3a251e');
 
-      // 3) Ground-floor ribbed cream-limestone entrance rotunda & cantilevered curved marquee canopy
-      drawRectBox(x0 - 2, y0 + 2, x1 - 4, y1 + 10, gz, gz + 45, '#dfd6c5', '#c8bea9', '#b5aa95', '#3a251e');
-      // Cantilevered marquee canopy overhanging the Restauradores entrance
-      drawRectBox(x0 - 8, y1 - 8, x1 + 2, y1 + 20, gz + 43, gz + 50, '#d8cfbe', '#b8ab98', '#efe8da', '#4a3d34');
+      // 3) Ground-floor ribbed cream-limestone entrance rotunda flush at y1 & gentle cantilevered canopy
+      drawRectBox(x0, y0 + 2, x1 - 2, y1, gz, gz + 48, '#dfd6c5', '#c8bea9', '#b5aa95', '#3a251e');
+      // Gentle cantilevered marquee canopy overhanging Praca dos Restauradores (6px depth so doors stay clear)
+      drawRectBox(x0 - 4, y1 - 4, x1 + 2, y1 + 6, gz + 46, gz + 51, '#d8cfbe', '#b8ab98', '#efe8da', '#4a3d34');
 
-      if (cam.camY > y1 - 8) {
+      if (cam.camY > y1 - 2) {
         // Horizontal coursed stone rib lines across ground entrance rotunda
-        for (let rz = gz + 8; rz <= gz + 40; rz += 7) {
-          this.drawLine3D(ctx, cam, [x0, y1 + 10.5, rz], [x1 - 6, y1 + 10.5, rz], 'rgba(74, 61, 52, 0.36)', 1.0);
+        for (let rz = gz + 8; rz <= gz + 44; rz += 7) {
+          this.drawLine3D(ctx, cam, [x0 + 1, y1 + 0.35, rz], [x1 - 3, y1 + 0.35, rz], 'rgba(74, 61, 52, 0.36)', 1.0);
         }
         // Warm recessed marquee soffit downlights beneath canopy
-        for (let lx = x0 + 8; lx <= x1 - 12; lx += 28) {
-          const lPt = this.projectWorldPt(cam, lx, y1 + 14, gz + 42.5);
+        for (let lx = x0 + 10; lx <= x1 - 12; lx += 28) {
+          const lPt = this.projectWorldPt(cam, lx, y1 + 3.5, gz + 45.5);
           if (lPt && lPt.cz > 18 && lPt.cz < 580) {
             const lr = clamp((2.8 * this.focal) / lPt.cz, 1.4, 5.2);
             ctx.fillStyle = isEvening ? '#fffbeb' : '#fef08a';
@@ -3211,13 +3211,13 @@ class _Mixin {
         // Modernist concrete brise-soleil waffle lattice grid on main Cinema Condes facade
         const gridCols = 6;
         const gridRows = 4;
-        const gx0 = x0 + 74;
-        const gx1 = x1 - 10;
+        const gx0 = x0 + 70;
+        const gx1 = x1 - 8;
         const gz0 = gz + 56;
         const gz1 = gz + 104;
         const gw = (gx1 - gx0) / gridCols;
         const gh = (gz1 - gz0) / gridRows;
-        this.drawPoly3D(ctx, cam, [[gx0, y1 - 3.5, gz0], [gx1, y1 - 3.5, gz0], [gx1, y1 - 3.5, gz1], [gx0, y1 - 3.5, gz1]], isEvening ? '#473d33' : '#2f3e4d', '#dfd6c5', 1.4);
+        this.drawPoly3D(ctx, cam, [[gx0, y1 - 3.6, gz0], [gx1, y1 - 3.6, gz0], [gx1, y1 - 3.6, gz1], [gx0, y1 - 3.6, gz1]], isEvening ? '#473d33' : '#2f3e4d', '#dfd6c5', 1.4);
         for (let r = 0; r < gridRows; r += 1) {
           for (let c = 0; c < gridCols; c += 1) {
             const px0 = gx0 + c * gw + 1.8;
@@ -3225,14 +3225,13 @@ class _Mixin {
             const pz0 = gz0 + r * gh + 1.6;
             const pz1 = gz0 + (r + 1) * gh - 1.6;
             const lit = isEvening ? ((r + c) % 3 !== 0 ? '#fde68a' : '#fef3c7') : '#384b5e';
-            this.drawPoly3D(ctx, cam, [[px0, y1 - 3.2, pz0], [px1, y1 - 3.2, pz0], [px1, y1 - 3.2, pz1], [px0, y1 - 3.2, pz1]], lit, '#f1ebe0', 1.1);
+            this.drawPoly3D(ctx, cam, [[px0, y1 - 3.4, pz0], [px1, y1 - 3.4, pz0], [px1, y1 - 3.4, pz1], [px0, y1 - 3.4, pz1]], lit, '#f1ebe0', 1.1);
           }
         }
 
         // Monumental vertical Art Deco sculpted bas-relief (Alegoria ao Cinema) down the corner tower (IMG00275)
-        const tx = x0 + 34;
-        this.drawPoly3D(ctx, cam, [[tx - 20, y1 + 4.4, gz + 54], [tx + 20, y1 + 4.4, gz + 54], [tx + 20, y1 + 4.4, gz + 118], [tx - 20, y1 + 4.4, gz + 118]], '#6e4c41', '#c8b8a8', 1.2);
-        // Sculpted pale-limestone allegorical reliefs (film strip border, leaping figures & lyre ribs)
+        const tx = x0 + 32;
+        this.drawPoly3D(ctx, cam, [[tx - 20, y1 - 0.5, gz + 54], [tx + 20, y1 - 0.5, gz + 54], [tx + 20, y1 - 0.5, gz + 118], [tx - 20, y1 - 0.5, gz + 118]], '#6e4c41', '#c8b8a8', 1.2);
         for (const [ox, oz, wR, hR, col] of [
           [-16, 58, 4, 52, '#d8cab8'],
           [-8, 60, 14, 18, '#cbb9a5'],
@@ -3240,83 +3239,73 @@ class _Mixin {
           [-10, 88, 22, 12, '#d4c3af'],
           [-6, 102, 18, 12, '#e3d8c9']
         ]) {
-          this.drawPoly3D(ctx, cam, [[tx + ox, y1 + 4.7, gz + oz], [tx + ox + wR, y1 + 4.7, gz + oz], [tx + ox + wR, y1 + 4.7, gz + oz + hR], [tx + ox, y1 + 4.7, gz + oz + hR]], col, '#5a3b31', 0.8);
+          this.drawPoly3D(ctx, cam, [[tx + ox, y1 - 0.2, gz + oz], [tx + ox + wR, y1 - 0.2, gz + oz], [tx + ox + wR, y1 - 0.2, gz + oz + hR], [tx + ox, y1 - 0.2, gz + oz + hR]], col, '#5a3b31', 0.8);
         }
-        // Harp/lyre relief strings
         for (const hx of [6, 9, 12, 15]) {
-          this.drawLine3D(ctx, cam, [tx + hx, y1 + 4.9, gz + 58], [tx + hx, y1 + 4.9, gz + 76], '#efe7da', 0.9);
+          this.drawLine3D(ctx, cam, [tx + hx, y1 - 0.1, gz + 58], [tx + hx, y1 - 0.1, gz + 76], '#efe7da', 0.9);
         }
 
         // Red neon "Hard Rock" roof marquee crowning the rounded corner tower (IMG00275)
-        const roofPt = this.projectWorldPt(cam, tx, y1 + 5.2, gz + 131);
+        const roofPt = this.projectWorldPt(cam, tx, y1 - 0.2, gz + 131);
         if (roofPt && roofPt.cz > 20 && roofPt.cz < 760) {
-          const rs = clamp(this.focal / roofPt.cz, 0.35, 1.3);
+          const rs = clamp(this.focal / roofPt.cz, 0.38, 1.35);
           ctx.save();
           ctx.font = `italic 900 ${Math.max(7, Math.round(9.5 * rs))}px Georgia, serif`;
           ctx.textAlign = 'center';
           ctx.shadowColor = '#ef4444';
-          ctx.shadowBlur = isEvening ? 12 : 6;
+          ctx.shadowBlur = isEvening ? 12 : 7;
           ctx.fillStyle = '#ff3b3b';
           ctx.fillText('Hard Rock', roofPt.x, roofPt.y);
           ctx.restore();
         }
 
         // Signature Glowing Neon "Hard Rock CAFE" Circular Medallion + "LISBOA 2" lintel over entrance doors (IMG00274)
-        const medPt = this.projectWorldPt(cam, cx, y1 + 11.4, gz + 40);
-        if (medPt && medPt.cz > 18 && medPt.cz < 680) {
-          const ms = clamp(this.focal / medPt.cz, 0.38, 1.45);
-          const mr = 16.5 * ms;
+        const medPt = this.projectWorldPt(cam, cx, y1 + 1.4, gz + 41);
+        if (medPt && medPt.cz > 18 && medPt.cz < 720) {
+          const ms = clamp(this.focal / medPt.cz, 0.42, 1.55);
+          const mr = 18.5 * ms;
           ctx.save();
-          // Dark medallion disc
           ctx.fillStyle = '#181414';
           ctx.beginPath();
           ctx.arc(medPt.x, medPt.y, mr, 0, Math.PI * 2);
           ctx.fill();
-          // Glowing icy-cyan/white neon outer ring
           ctx.strokeStyle = '#e0f2fe';
-          ctx.lineWidth = Math.max(1.5, 2.4 * ms);
+          ctx.lineWidth = Math.max(1.8, 2.6 * ms);
           ctx.shadowColor = '#38bdf8';
-          ctx.shadowBlur = isEvening ? 14 : 7;
+          ctx.shadowBlur = isEvening ? 14 : 8;
           ctx.beginPath();
           ctx.arc(medPt.x, medPt.y, mr * 0.94, 0, Math.PI * 2);
           ctx.stroke();
-          // Bold red neon italic "Hard Rock" spanning across the ring
-          ctx.font = `italic 900 ${Math.max(7, Math.round(13.5 * ms))}px Georgia, serif`;
+          ctx.font = `italic 900 ${Math.max(8, Math.round(14.5 * ms))}px Georgia, serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.shadowColor = '#dc2626';
-          ctx.shadowBlur = isEvening ? 16 : 8;
+          ctx.shadowBlur = isEvening ? 16 : 9;
           ctx.fillStyle = '#ff2d2d';
           ctx.fillText('Hard Rock', medPt.x, medPt.y - 2.2 * ms);
-          // Crisp white neon "CAFE" inside lower arc
           ctx.shadowColor = '#bae6fd';
           ctx.shadowBlur = isEvening ? 8 : 4;
-          ctx.font = `800 ${Math.max(5, Math.round(6.8 * ms))}px "Segoe UI", sans-serif`;
+          ctx.font = `800 ${Math.max(5, Math.round(7.4 * ms))}px "Segoe UI", sans-serif`;
           ctx.fillStyle = '#f8fafc';
-          ctx.fillText('CAFE', medPt.x, medPt.y + 7.2 * ms);
-          // Dark metal "LISBOA 2" plaque beneath medallion
+          ctx.fillText('CAFE', medPt.x, medPt.y + 7.6 * ms);
           ctx.shadowBlur = 0;
           ctx.fillStyle = '#1e1b18';
-          ctx.font = `800 ${Math.max(4, Math.round(5.4 * ms))}px "Segoe UI", sans-serif`;
-          ctx.fillText('LISBOA 2', medPt.x, medPt.y + mr + 5.2 * ms);
+          ctx.font = `800 ${Math.max(4.5, Math.round(5.8 * ms))}px "Segoe UI", sans-serif`;
+          ctx.fillText('LISBOA 2', medPt.x, medPt.y + mr + 5.6 * ms);
           ctx.restore();
         }
 
         // Full-height dark-tinted glass entrance portal with oversized twin cast-brass electric guitar door handles (IMG00272)
-        const dFaceY = y1 + 10.6;
-        this.drawPoly3D(ctx, cam, [[cx - 26, dFaceY, gz], [cx + 26, dFaceY, gz], [cx + 26, dFaceY, gz + 31], [cx - 26, dFaceY, gz + 31]], isEvening ? '#241812' : '#1f2937', '#b48a3e', 2.0);
-        // Warm interior foyer glow peeking through glass doors
-        this.drawPoly3D(ctx, cam, [[cx - 22, dFaceY + 0.1, gz + 2], [cx - 1.5, dFaceY + 0.1, gz + 2], [cx - 1.5, dFaceY + 0.1, gz + 29], [cx - 22, dFaceY + 0.1, gz + 29]], 'rgba(251, 191, 36, 0.22)');
-        this.drawPoly3D(ctx, cam, [[cx + 1.5, dFaceY + 0.1, gz + 2], [cx + 22, dFaceY + 0.1, gz + 2], [cx + 22, dFaceY + 0.1, gz + 29], [cx + 1.5, dFaceY + 0.1, gz + 29]], 'rgba(251, 191, 36, 0.22)');
-        this.drawLine3D(ctx, cam, [cx, dFaceY + 0.2, gz], [cx, dFaceY + 0.2, gz + 31], '#785616', 1.8);
-        // Twin oversized cast-brass electric guitar handles mounted on the glass double doors
+        const dFaceY = y1 + 0.6;
+        this.drawPoly3D(ctx, cam, [[cx - 28, dFaceY, gz], [cx + 28, dFaceY, gz], [cx + 28, dFaceY, gz + 34], [cx - 28, dFaceY, gz + 34]], isEvening ? '#241812' : '#1f2937', '#b48a3e', 2.0);
+        this.drawPoly3D(ctx, cam, [[cx - 24, dFaceY + 0.1, gz + 2], [cx - 1.5, dFaceY + 0.1, gz + 2], [cx - 1.5, dFaceY + 0.1, gz + 32], [cx - 24, dFaceY + 0.1, gz + 32]], 'rgba(251, 191, 36, 0.24)');
+        this.drawPoly3D(ctx, cam, [[cx + 1.5, dFaceY + 0.1, gz + 2], [cx + 24, dFaceY + 0.1, gz + 2], [cx + 24, dFaceY + 0.1, gz + 32], [cx + 1.5, dFaceY + 0.1, gz + 32]], 'rgba(251, 191, 36, 0.24)');
+        this.drawLine3D(ctx, cam, [cx, dFaceY + 0.2, gz], [cx, dFaceY + 0.2, gz + 34], '#785616', 1.8);
         for (const side of [-1, 1]) {
-          const hx = cx + side * 6.5;
-          // Guitar body contour
-          this.drawPoly3D(ctx, cam, [[hx - 3.6, dFaceY + 0.4, gz + 11], [hx + 3.6, dFaceY + 0.4, gz + 11], [hx + 4.0, dFaceY + 0.4, gz + 17], [hx + 2.4, dFaceY + 0.4, gz + 19], [hx - 2.4, dFaceY + 0.4, gz + 19], [hx - 4.0, dFaceY + 0.4, gz + 17]], '#ca8a04', '#fef08a', 0.9);
-          // Fretted brass neck + angled headstock
-          this.drawLine3D(ctx, cam, [hx, dFaceY + 0.5, gz + 18], [hx, dFaceY + 0.5, gz + 25.5], '#eab308', 2.2);
-          this.drawPoly3D(ctx, cam, [[hx - 1.4, dFaceY + 0.5, gz + 25.5], [hx + 1.8, dFaceY + 0.5, gz + 25.5], [hx + side * 2.8, dFaceY + 0.5, gz + 28.5], [hx - 1.0, dFaceY + 0.5, gz + 27.5]], '#facc15', '#78350f', 0.8);
+          const hx = cx + side * 7.2;
+          this.drawPoly3D(ctx, cam, [[hx - 3.8, dFaceY + 0.4, gz + 10], [hx + 3.8, dFaceY + 0.4, gz + 10], [hx + 4.2, dFaceY + 0.4, gz + 17], [hx + 2.5, dFaceY + 0.4, gz + 19.5], [hx - 2.5, dFaceY + 0.4, gz + 19.5], [hx - 4.2, dFaceY + 0.4, gz + 17]], '#ca8a04', '#fef08a', 0.9);
+          this.drawLine3D(ctx, cam, [hx, dFaceY + 0.5, gz + 18.5], [hx, dFaceY + 0.5, gz + 26.5], '#eab308', 2.4);
+          this.drawPoly3D(ctx, cam, [[hx - 1.5, dFaceY + 0.5, gz + 26.5], [hx + 1.9, dFaceY + 0.5, gz + 26.5], [hx + side * 3.0, dFaceY + 0.5, gz + 29.5], [hx - 1.1, dFaceY + 0.5, gz + 28.5]], '#facc15', '#78350f', 0.8);
         }
       }
     } else {
