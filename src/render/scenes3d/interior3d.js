@@ -1781,10 +1781,23 @@ class _Mixin {
             }
           }
           if (isActiveDiningTable && seatedMeal && seatedMeal.served !== false) {
-            const p = this.projectWorldPt(cam, 616, ty + 27, 25.5);
+            const p = this.projectWorldPt(cam, 622, ty + 27, 25.5);
             if (p) {
-              const pr = clamp((13 * this.focal) / p.cz, 6, 30);
-              drawRealisticTabletopMeal3D(ctx, seatedMeal, p, pr, animTime, drawRoundedRect);
+              if (typeof ctx.translate === 'function' && typeof ctx.scale === 'function') {
+                const mealScale = clamp((0.115 * this.focal) / p.cz, 0.22, 1.25);
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.scale(mealScale, mealScale);
+                if (seatedMeal.servingType === 'glass') {
+                  drawRealisticDrinkForeground(ctx, seatedMeal, 0, -6, animTime, drawRoundedRect);
+                } else {
+                  drawRealisticFoodForeground(ctx, venue, seatedMeal, 0, 0, animTime, drawRoundedRect);
+                }
+                ctx.restore();
+              } else {
+                const pr = clamp((13 * this.focal) / p.cz, 6, 30);
+                drawRealisticTabletopMeal3D(ctx, seatedMeal, p, pr, animTime, drawRoundedRect);
+              }
             }
           } else if (isOrienteGrill || layout === 'restaurant') {
             // Set dining tables across ALL Lisbon restaurants & tascas: porcelain/terracotta plates, folded napkins, crystal wine glasses & menu card / olive-oil cruet!
@@ -2152,61 +2165,8 @@ class _Mixin {
     const h = this.viewHeight;
     const bottomClearance = nearbyInteraction ? 76 : 12;
 
-    // 1. Seated at Dining Table with EITHER a Drink Glass (for drinks) OR a Plated Dish (for food) — ONLY after order conversation completes!
+    // Seated food & drink orders render directly on the 3D tabletop (no duplicate side/bottom tray overlay).
     if (seatedMeal && seatedMeal.served !== false) {
-      ctx.save();
-      const isGlass = seatedMeal.servingType === 'glass';
-      const idStr = seatedMeal.itemId || '';
-      const trayW = 390;
-      const trayH = 112;
-      const trayX = Math.round(w * 0.5 - trayW * 0.5);
-      const trayY = h - trayH - bottomClearance;
-
-      // Warm oak dining table edge & woven Portuguese linen placemat (tailored across ALL restaurants, cafes, bakeries & bars)
-      const isOrienteTray = Boolean(venue.interiorTheme?.orienteGrill || venue.id === 'oriente-marina-restaurante');
-      const vLayout = venue.interiorTheme?.layout || 'cafe';
-      drawRoundedRect(ctx, trayX, trayY, trayW, trayH, 12);
-      ctx.fillStyle = isOrienteTray ? 'rgba(42, 26, 16, 0.95)' : 'rgba(58, 34, 18, 0.94)';
-      ctx.fill();
-      ctx.strokeStyle = isOrienteTray ? '#b48a3e' : '#fbbf24';
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-
-      drawRoundedRect(ctx, trayX + 12, trayY + 12, trayW - 24, trayH - 24, 8);
-      ctx.fillStyle = isOrienteTray
-        ? '#241c17'
-        : vLayout === 'bar'
-          ? '#2e1042'
-          : vLayout === 'restaurant'
-            ? '#1a3152'
-            : '#2d241e';
-      ctx.fill();
-      if (vLayout === 'restaurant' && !isOrienteTray) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
-        ctx.lineWidth = 1;
-        for (let lx = trayX + 24; lx < trayX + trayW - 18; lx += 16) {
-          ctx.beginPath();
-          ctx.moveTo(lx, trayY + 14);
-          ctx.lineTo(lx, trayY + trayH - 14);
-          ctx.stroke();
-        }
-      }
-      ctx.strokeStyle = isOrienteTray
-        ? 'rgba(180, 138, 62, 0.72)'
-        : vLayout === 'restaurant'
-          ? 'rgba(254, 243, 199, 0.62)'
-          : 'rgba(212, 175, 55, 0.58)';
-      ctx.lineWidth = 1.2;
-      drawRoundedRect(ctx, trayX + 12, trayY + 12, trayW - 24, trayH - 24, 8);
-      ctx.stroke();
-
-      if (isGlass) {
-        drawRealisticDrinkForeground(ctx, seatedMeal, w * 0.5 - 16, trayY + 72, animTime, drawRoundedRect);
-      } else {
-        drawRealisticFoodForeground(ctx, venue, seatedMeal, w * 0.5 - 16, trayY + 68, animTime, drawRoundedRect);
-      }
-
-      ctx.restore();
       return;
     }
 

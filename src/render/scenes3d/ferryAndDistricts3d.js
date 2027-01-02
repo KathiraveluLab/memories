@@ -18,6 +18,7 @@ import {
   getMonthInfo
 } from '../../data.js';
 import { getDayPhase, INTERIOR_STATIONS } from '../../engine.js';
+import { drawRealisticTabletopMeal3D } from './foodAndDrinkArt.js';
 
 const NEAR_Z = 4.5;
 const FOV_DEG = 68;
@@ -1132,26 +1133,13 @@ class _Mixin {
         this.drawPoly3D(ctx, cam, [[133, 116.5, 0], [167, 116.5, 0], [167, 116.5, 30], [133, 116.5, 30]], '#5c3a21', '#2d1a0f', 1.4);
         this.drawPoly3D(ctx, cam, [[78, 116.5, 10], [120, 116.5, 10], [120, 116.5, 27], [78, 116.5, 27]], isEvening ? '#fde68a' : '#dbeafe', '#334155', 1.2);
         this.drawPoly3D(ctx, cam, [[180, 116.5, 10], [222, 116.5, 10], [222, 116.5, 27], [180, 116.5, 27]], isEvening ? '#fde68a' : '#dbeafe', '#334155', 1.2);
-        // Outdoor terrace table in front of eatery (renders glass or plate only after order conversation finishes!)
+        // Outdoor terrace table in front of eatery (renders a single realistic glass or plate directly on the table once served!)
         this.drawBox3D(ctx, cam, 143, 174, 167, 192, 0, 15, { front: '#78350f', side: '#5c280b', top: '#fef3c7', stroke: '#451a03' });
         if (state.seatedDining && state.seatedDining.active && state.seatedDining.served !== false) {
           const tPt = this.projectWorldPt(cam, 155, 183, 16.5);
           if (tPt) {
-            if (state.seatedDining.servingType === 'glass') {
-              ctx.fillStyle = '#38bdf8';
-              ctx.fillRect(tPt.x - 3, tPt.y - 8, 6, 8);
-              ctx.strokeStyle = '#ffffff';
-              ctx.strokeRect(tPt.x - 3, tPt.y - 8, 6, 8);
-            } else {
-              ctx.fillStyle = '#ffffff';
-              ctx.beginPath();
-              ctx.ellipse(tPt.x, tPt.y, 7, 4, 0, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = '#d97706';
-              ctx.beginPath();
-              ctx.arc(tPt.x, tPt.y - 1, 3.5, 0, Math.PI * 2);
-              ctx.fill();
-            }
+            const pr = clamp((11 * this.focal) / tPt.cz, 5, 22);
+            drawRealisticTabletopMeal3D(ctx, state.seatedDining, tPt, pr, animTime, drawRoundedRect);
           }
         }
         const sp = this.projectWorldPt(cam, 150, 117, 42);
@@ -1560,16 +1548,15 @@ class _Mixin {
     items.sort((a, b) => b.dist - a.dist);
     for (const it of items) it.draw();
 
-    // Render foreground 3D Glass (for drinks) or 3D Plate (for food) tray when dining in the city district!
+    // Render keepsake package overlay when buying a souvenir (meals render directly on the 3D terrace table above).
     const activeAct = state.indoorActivity && state.indoorActivity.venueId ? state.indoorActivity : null;
-    const seatedMeal = state.seatedDining && state.seatedDining.active && state.seatedDining.served !== false ? state.seatedDining : null;
-    if (seatedMeal || activeAct) {
+    if (activeAct) {
       this.drawIndoorActionOutcome3D(
         ctx,
         state,
         { name: district.name, interiorTheme: { layout: 'cafe' }, memory: { neighborhood: district.shortName } },
         activeAct,
-        seatedMeal,
+        null,
         nearbyInteraction,
         animTime
       );

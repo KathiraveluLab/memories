@@ -4935,3 +4935,100 @@ test('Zero floating trees, lamps, props, or benches across water, buildings, and
     assert.equal(isPointInTagusRiver(cx, cy, 4), false, `Outer park structure ${s.id} (${cx},${cy}) is inside Tagus water`);
   }
 });
+
+test('Seated dining renders single realistic meal on 3D tabletop with zero duplicate side/bottom tray overlay', async () => {
+  const { interior3dMethods } = await import('../src/render/scenes3d/interior3d.js');
+  const mockCtxCounter = () => {
+    let draws = 0;
+    const bump = () => { draws += 1; };
+    const ctx = {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      globalAlpha: 1,
+      font: '',
+      textAlign: 'left',
+      save() {},
+      restore() {},
+      translate() {},
+      scale() {},
+      clearRect() {},
+      setLineDash() {},
+      beginPath() {},
+      closePath() {},
+      moveTo() {},
+      lineTo() {},
+      arcTo() {},
+      quadraticCurveTo() {},
+      bezierCurveTo() {},
+      arc() {},
+      ellipse() {},
+      rect() {},
+      clip() {},
+      createLinearGradient() { return { addColorStop() {} }; },
+      createRadialGradient() { return { addColorStop() {} }; },
+      measureText(t) { return { width: String(t || '').length * 6 }; },
+      fill: bump,
+      stroke: bump,
+      fillRect: bump,
+      strokeRect: bump,
+      fillText: bump,
+      drawImage: bump,
+      getDraws() { return draws; }
+    };
+    return ctx;
+  };
+
+  const eng = new MemoriesGameEngine();
+  const st = eng.getState();
+
+  // 1) Food order inside Tasca do Fado
+  assert.equal(eng.enterVenue('tasca-do-fado').ok, true);
+  assert.equal(eng.purchaseVenueItem('item-caldo-verde').ok, true);
+  eng.markSeatedMealServed(st.spokenDialogue.seq);
+  assert.equal(st.seatedDining.served, true);
+
+  const foodOverlayCtx = mockCtxCounter();
+  const overlayHost = { viewWidth: 920, viewHeight: 560 };
+  interior3dMethods.drawIndoorActionOutcome3D.call(
+    overlayHost,
+    foodOverlayCtx,
+    st,
+    VENUES.find((v) => v.id === 'tasca-do-fado'),
+    null,
+    st.seatedDining,
+    null,
+    0
+  );
+  assert.equal(foodOverlayCtx.getDraws(), 0, 'Duplicate side/bottom tray overlay must emit 0 draws for served food orders');
+
+  // 2) Drink order inside Cafe A Brasileira
+  assert.equal(eng.exitVenue().ok, true);
+  assert.equal(eng.enterVenue('cafe-do-poeta').ok, true);
+  assert.equal(eng.purchaseVenueItem('item-galao-bolo').ok, true);
+  eng.markSeatedMealServed(st.spokenDialogue.seq);
+  assert.equal(st.seatedDining.served, true);
+
+  const drinkOverlayCtx = mockCtxCounter();
+  interior3dMethods.drawIndoorActionOutcome3D.call(
+    overlayHost,
+    drinkOverlayCtx,
+    st,
+    VENUES.find((v) => v.id === 'cafe-do-poeta'),
+    null,
+    st.seatedDining,
+    null,
+    0
+  );
+  assert.equal(drinkOverlayCtx.getDraws(), 0, 'Duplicate side/bottom tray overlay must emit 0 draws for served drink orders');
+
+  // 3) Full 3D interior render draws the single meal directly on the 3D dining table cleanly
+  const fullCtx = mockCtxCounter();
+  const renderer = new LisboaCanvasRenderer({
+    width: 920,
+    height: 560,
+    getContext() { return fullCtx; }
+  });
+  renderer.render(st, eng.getNearbyInteraction(), 0.25);
+  assert.ok(fullCtx.getDraws() > 100, `Expected full 3D interior dining render (got ${fullCtx.getDraws()} draws)`);
+});
