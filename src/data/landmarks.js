@@ -952,13 +952,14 @@ export const LISBOA_CORRIDOR_LANDMARKS = [
     worldY: -290,
     w: 215,
     h: 140,
-    doorSide: 'north',
+    doorSide: 'south',
     accentColor: '#dc2626',
-    skylineStyle: 'teatro-tivoli',
+    skylineStyle: 'hard-rock-condes',
     note: 'Iconic Hard Rock Cafe housed inside the 1951 Art Deco Cinema Condes landmark directly opposite Metro Restauradores.',
     items: [
       { id: 'item-hrc-burger-plate', name: 'Legendary Lisboa Burger & Fries', kind: 'food', servingType: 'plate', costEur: 13.5, fullnessDelta: 55, energyDelta: 30, description: 'Chargrilled signature burger served on a platter beneath vintage rock guitars at Restauradores.' },
-      { id: 'item-hrc-hurricane-glass', name: 'Avenida Citrus Cooler', kind: 'food', servingType: 'glass', glassStyle: 'limonada', costEur: 5.5, fullnessDelta: 12, energyDelta: 24, description: 'Tall chilled citrus mocktail served at the Hard Rock Cafe Restauradores bar.' }
+      { id: 'item-hrc-hurricane-glass', name: 'Avenida Citrus Cooler', kind: 'food', servingType: 'glass', glassStyle: 'limonada', costEur: 5.5, fullnessDelta: 12, energyDelta: 24, description: 'Tall chilled citrus mocktail served at the Hard Rock Cafe Restauradores bar.' },
+      { id: 'item-hrc-lisboa-pin', name: 'Pin Guitarra Hard Rock Lisboa', kind: 'souvenir', costEur: 12.0, energyDelta: 12, description: 'Collectible enamel guitar pin from the 1951 Cinema Condes landmark at Restauradores.' }
     ]
   },
   {
@@ -1946,6 +1947,7 @@ const EXPERIENCE_BY_ID = {
   'site-oceanario-de-lisboa': 'aquarium',
   'oriente-oceanario-loja': 'aquarium',
   'oriente-marina-restaurante': 'oriente_grill',
+  'site-hard-rock-restauradores': 'hard_rock_condes',
   'site-castelo-sao-jorge': 'castelo_museum',
   'site-museu-de-marinha': 'marinha',
   'site-mosteiro-jeronimos': 'jeronimos',
@@ -2129,6 +2131,29 @@ export const INTERIOR_EXPERIENCE_PROFILES = {
     tagline: 'Arched Wine Alcoves  |  Burgundy Timber  |  Frigideira Steaks  |  Tagus Dock',
     memoryTitle: (n) => `Dinner at ${n}`,
     memoryCaption: (n) => `Dined beneath arched oak wine alcoves and warm brass sconces at ${n}, savoring sizzling frigideira steaks beside the Parque das Nacoes dock.`,
+    items: null
+  },
+  hard_rock_condes: {
+    theme: {
+      floorPrimary: '#36261e',
+      floorSecondary: '#291c16',
+      wall: '#3b2319',
+      trim: '#dc2626',
+      counter: '#1f1512',
+      ceiling: '#1a110d',
+      backdrop: '#120c0a',
+      layout: 'cafe',
+      dark: true,
+      noBeams: true,
+      hardRockCondes: true
+    },
+    host: 'Diogo',
+    role: 'Rock Cafe Host',
+    displayLabel: 'Cinema Condes Rock Memorabilia Gallery',
+    displayNote: 'Vintage electric guitars, stage jackets, Xutos & Pontapes drum cymbal, Soulfly 1998 Lisbon football, suspended ceiling Cadillac, and the 1951 Cinema Condes neon projection hall.',
+    tagline: 'Cinema Condes (1951)  |  Live Concert Screen  |  Rock Memorabilia  |  Backlit Bar',
+    memoryTitle: (n) => `Inside ${n}`,
+    memoryCaption: (n) => `Stepped past the brass guitar door handles into the 1951 Cinema Condes hall of ${n}, beneath the suspended Cadillac and glowing amber horn chandeliers.`,
     items: null
   },
   zoo: {

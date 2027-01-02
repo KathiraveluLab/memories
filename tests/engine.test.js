@@ -5238,3 +5238,64 @@ test('Casa da Rosa back-to-back orders never emit Saude toast and always serve f
 
   audio.dispose();
 });
+
+test('Hard Rock Cafe Lisboa (1951 Cinema Condes): south Restauradores doorway, exterior facade, interior hall & dining', () => {
+  const venue = findEnterableVenueById('site-hard-rock-restauradores');
+  assert.ok(venue, 'Hard Rock Cafe Lisboa venue must exist');
+  assert.equal(venue.doorSide, 'south', 'Entrance must face south toward Praca dos Restauradores');
+  assert.equal(venue.skylineStyle, 'hard-rock-condes', 'Hard Rock Cafe must use dedicated Cinema Condes facade style');
+  assert.equal(venue.interiorTheme?.hardRockCondes, true, 'Hard Rock Cafe must use dedicated Cinema Condes interior theme');
+
+  const sp = venue.spawnOutside;
+  assert.equal(isOverworldPositionValid(sp.x, sp.y), true, 'Hard Rock spawnOutside must be walkable');
+  assert.equal(isPointInVehicleLane(sp.x, sp.y), false, 'Hard Rock spawnOutside must be clear of vehicle lanes');
+
+  const eng = new MemoriesGameEngine();
+  const state = eng.getState();
+  eng.teleportToLocation(sp.x, sp.y, { lookAtX: venue.doorX, lookAtY: venue.doorY });
+  const nearby = eng.getNearbyInteraction();
+  assert.equal(nearby?.type, 'venue');
+  assert.equal(nearby?.id, 'site-hard-rock-restauradores');
+
+  const makeMockCtx = () => {
+    let draws = 0;
+    const bump = () => { draws += 1; };
+    return {
+      fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'round', font: '', textAlign: 'left', textBaseline: 'alphabetic',
+      shadowColor: '', shadowBlur: 0, globalAlpha: 1,
+      save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, clip() {}, clearRect: bump,
+      beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {}, arc() {}, arcTo() {}, ellipse() {}, rect() {},
+      setLineDash() {}, measureText(t) { return { width: String(t || '').length * 6 }; },
+      createLinearGradient() { return { addColorStop() {} }; },
+      createRadialGradient() { return { addColorStop() {} }; },
+      fill: bump, stroke: bump, fillRect: bump, strokeRect: bump, fillText: bump,
+      drawImage: bump,
+      getDraws() { return draws; }
+    };
+  };
+
+  // Exterior 3D Street View render facing north toward Cinema Condes facade
+  const extCtx = makeMockCtx();
+  const extRenderer = new LisboaCanvasRenderer({ width: 920, height: 560, getContext() { return extCtx; } });
+  extRenderer.render(state, nearby, 0.5);
+  assert.ok(extCtx.getDraws() > 120, `Expected rich Cinema Condes 3D exterior (got ${extCtx.getDraws()} draws)`);
+
+  // Enter Hard Rock Cafe Lisboa & render 3D interior hall across all 4 cardinal directions
+  assert.equal(eng.enterVenue('site-hard-rock-restauradores').ok, true);
+  assert.equal(state.mode, 'interior');
+  for (const yaw of [-Math.PI * 0.5, 0, Math.PI * 0.5, Math.PI]) {
+    state.cameraYaw = yaw;
+    const intCtx = makeMockCtx();
+    const intRenderer = new LisboaCanvasRenderer({ width: 920, height: 560, getContext() { return intCtx; } });
+    intRenderer.render(state, eng.getNearbyInteraction(), 0.5);
+    assert.ok(intCtx.getDraws() > 120, `Expected rich Hard Rock 3D interior at yaw=${yaw.toFixed(2)} (got ${intCtx.getDraws()} draws)`);
+  }
+
+  // Ordering food & drink inside Hard Rock Cafe works cleanly
+  assert.equal(eng.purchaseVenueItem('item-hrc-burger-plate').ok, true);
+  eng.markSeatedMealServed(state.spokenDialogue.seq);
+  assert.equal(state.seatedDining.served, true);
+  assert.equal(eng.purchaseVenueItem('item-hrc-hurricane-glass').ok, true);
+  eng.markSeatedMealServed(state.spokenDialogue.seq);
+  assert.equal(state.seatedDining.served, true);
+});

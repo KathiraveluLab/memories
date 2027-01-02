@@ -145,6 +145,7 @@ class _Mixin {
     const isCozy = layout === 'cafe' || layout === 'restaurant' || layout === 'bakery' || layout === 'bar' || layout === 'bookshop';
     const isBrasileira = venue.id === 'cafe-a-brasileira' || venue.archStyle === 'brasileira';
     const isOrienteGrill = Boolean(theme.orienteGrill || venue.id === 'oriente-marina-restaurante');
+    const isHardRock = Boolean(theme.hardRockCondes || venue.id === 'site-hard-rock-restauradores');
     const isCasteloMuseum = Boolean(theme.casteloMuseum || venue.id === 'site-castelo-sao-jorge');
     const isMarinha = Boolean(theme.marinhaMuseum || venue.id === 'site-museu-de-marinha');
     const isJeronimos = Boolean(theme.jeronimosCloister || venue.id === 'site-mosteiro-jeronimos');
@@ -157,7 +158,7 @@ class _Mixin {
     const xMax = 704;
     const yMin = 84;
     const yMax = 446;
-    const ceilZ = isCathedral || isMall || isArena || isStation || isMarinha || isJeronimos ? 188 : isAquarium || isTheatre || isLibrary || isGarden ? 156 : 134;
+    const ceilZ = isCathedral || isMall || isArena || isStation || isMarinha || isJeronimos ? 188 : isHardRock ? 166 : isAquarium || isTheatre || isLibrary || isGarden ? 156 : 134;
 
     // 1. Base ceiling & atmospheric backdrop tailored to each interior experience
     ctx.fillStyle =
@@ -248,6 +249,55 @@ class _Mixin {
       // Hidden warm cove uplight strips along barrel springlines
       for (const sx of [xMin + 14, xMax - 14]) {
         this.drawLine3D(ctx, cam, [sx, yMin + 18, ceilZ - 29], [sx, yMax - 18, ceilZ - 29], 'rgba(255, 244, 200, 0.72)', 3.2);
+      }
+    } else if (isHardRock) {
+      // Iconic upside-down vintage dark Cadillac convertible suspended overhead (IMG00254)
+      const cadX0 = 310;
+      const cadX1 = 450;
+      const cadY0 = 212;
+      const cadY1 = 274;
+      const cadZ = ceilZ - 22;
+      // Steel ceiling suspension cables
+      for (const [cxC, cyC] of [[cadX0 + 18, cadY0 + 10], [cadX1 - 18, cadY0 + 10], [cadX0 + 18, cadY1 - 10], [cadX1 - 18, cadY1 - 10]]) {
+        this.drawLine3D(ctx, cam, [cxC, cyC, ceilZ], [cxC, cyC, cadZ + 12], '#64748b', 1.4);
+      }
+      // Glossy dark burgundy-charcoal Cadillac body & underside chassis
+      this.drawBox3D(ctx, cam, cadX0, cadY0, cadX1, cadY1, cadZ, cadZ + 12, {
+        front: '#2b1818',
+        side: '#1c1010',
+        top: '#0f0b0b',
+        stroke: '#94a3b8',
+        lineWidth: 1.2
+      });
+      // Chrome tailfins & twin bumpers
+      this.drawBox3D(ctx, cam, cadX0 - 6, cadY0 + 4, cadX0 + 2, cadY1 - 4, cadZ - 2, cadZ + 10, { front: '#cbd5e1', side: '#94a3b8', top: '#e2e8f0' });
+      this.drawBox3D(ctx, cam, cadX1 - 2, cadY0 + 4, cadX1 + 6, cadY1 - 4, cadZ - 2, cadZ + 10, { front: '#cbd5e1', side: '#94a3b8', top: '#e2e8f0' });
+      // Inverted windshield arch & twin bench seats facing downward
+      this.drawPoly3D(ctx, cam, [[cadX0 + 46, cadY0 + 8, cadZ - 1], [cadX0 + 54, cadY0 + 8, cadZ - 11], [cadX0 + 54, cadY1 - 8, cadZ - 11], [cadX0 + 46, cadY1 - 8, cadZ - 1]], 'rgba(186, 230, 253, 0.55)', '#e2e8f0', 1.2);
+      for (const sx of [cadX0 + 62, cadX0 + 92]) {
+        this.drawBox3D(ctx, cam, sx, cadY0 + 12, sx + 18, cadY1 - 12, cadZ - 6, cadZ, { front: '#4a1d1d', side: '#3b1515', top: '#280f0f' });
+      }
+      // Twin warm glowing Cadillac headlights
+      for (const hy of [cadY0 + 14, cadY1 - 14]) {
+        const hp = this.projectWorldPt(cam, cadX0 - 6, hy, cadZ + 4);
+        if (hp && hp.cz > 18) {
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(hp.x, hp.y, clamp((3.5 * this.focal) / hp.cz, 1.5, 6), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Sweeping curved icy-blue neon mezzanine ribbon ("LOVE ALL - SERVE ALL - TAKE TIME TO BE KIND")
+      const neonPts = [];
+      for (let i = 0; i <= 14; i += 1) {
+        const t = i / 14;
+        const nx = 180 + t * 400;
+        const ny = 186 + Math.sin(t * Math.PI) * 108;
+        neonPts.push([nx, ny, ceilZ - 30]);
+      }
+      for (let i = 0; i < neonPts.length - 1; i += 1) {
+        this.drawLine3D(ctx, cam, neonPts[i], neonPts[i + 1], '#38bdf8', 4.6);
+        this.drawLine3D(ctx, cam, neonPts[i], neonPts[i + 1], '#e0f2fe', 1.8);
       }
     } else if (isArena) {
       // Concert arena steel lighting trusses
@@ -429,7 +479,7 @@ class _Mixin {
         }
       }
       // Glazed blue-and-white azulejo diamond tile grid along dado for authentic Portuguese cafes/restaurants/shops/bakeries
-      if (!isBrasileira && !isOrienteGrill && !isCathedral && !isBar && !isAquarium && !isMall && !isUniversity && !isArena && (layout === 'cafe' || layout === 'restaurant' || layout === 'bakery' || layout === 'shop')) {
+      if (!isBrasileira && !isOrienteGrill && !isHardRock && !isCathedral && !isBar && !isAquarium && !isMall && !isUniversity && !isArena && (layout === 'cafe' || layout === 'restaurant' || layout === 'bakery' || layout === 'shop')) {
         const tiles = 12;
         for (let ti = 0; ti < tiles; ti += 1) {
           const u0 = ti / tiles;
@@ -462,7 +512,78 @@ class _Mixin {
 
       // Venue-specific 3D wall art, bookshelves, oven, rose window, or exit door!
       if (wallKind === 'north') {
-        if (layout === 'bakery') {
+        if (isHardRock) {
+          // 1951 Cinema Condes Hall (IMG00255, IMG00259, IMG00261): giant rock-concert projection screen, icy-blue neon strips, glowing gold ring & LED-backlit liquor wall!
+          // Dark mahogany architectural back-hall columns flanking the projection screen
+          for (const [cu0, cu1] of [[0.24, 0.28], [0.72, 0.76]]) {
+            this.drawPoly3D(ctx, cam, [lerpW(cu0, 34), lerpW(cu1, 34), lerpW(cu1, ceilZ - 8), lerpW(cu0, ceilZ - 8)], '#24140e', '#5c3826', 1.0);
+          }
+          // Giant central Cinema Condes rock-concert projection screen (u = 0.30..0.70, z = 70..150)
+          this.drawPoly3D(ctx, cam, [lerpW(0.30, 70), lerpW(0.70, 70), lerpW(0.70, 150), lerpW(0.30, 150)], '#1d2b3a', '#475569', 1.6);
+          // Cool stage-spotlight gradient glow inside screen
+          this.drawPoly3D(ctx, cam, [lerpW(0.33, 74), lerpW(0.67, 74), lerpW(0.67, 146), lerpW(0.33, 146)], '#334e68');
+          this.drawPoly3D(ctx, cam, [lerpW(0.38, 86), lerpW(0.62, 86), lerpW(0.60, 140), lerpW(0.40, 140)], '#627d98');
+          // Silhouetted live rock drummer & guitarist stage performers + cymbals
+          this.drawPoly3D(ctx, cam, [lerpW(0.41, 74), lerpW(0.46, 74), lerpW(0.45, 114), lerpW(0.42, 114)], '#0f172a');
+          this.drawPoly3D(ctx, cam, [lerpW(0.51, 74), lerpW(0.56, 74), lerpW(0.55, 122), lerpW(0.52, 122)], '#0f172a');
+          this.drawLine3D(ctx, cam, lerpW(0.53, 98), lerpW(0.61, 108), '#0f172a', 2.4);
+          this.drawPoly3D(ctx, cam, [lerpW(0.46, 108), lerpW(0.51, 108), lerpW(0.50, 113), lerpW(0.47, 113)], '#cbd5e1');
+          // Subtle screen corner badge
+          const sbPt = this.projectWorldPt(cam, ...lerpW(0.63, 78));
+          if (sbPt && sbPt.cz > 20 && sbPt.cz < 640) {
+            ctx.save();
+            ctx.font = `italic 800 ${Math.max(5, Math.round((7.5 * this.focal) / sbPt.cz))}px Georgia, serif`;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
+            ctx.fillText('Hard Rock', sbPt.x, sbPt.y);
+            ctx.restore();
+          }
+          // Twin tall glowing icy-blue vertical neon lettering strips flanking the projection screen
+          for (const nu of [0.292, 0.708]) {
+            this.drawLine3D(ctx, cam, lerpW(nu, 62), lerpW(nu, 152), '#38bdf8', 5.2);
+            this.drawLine3D(ctx, cam, lerpW(nu, 62), lerpW(nu, 152), '#e0f2fe', 2.0);
+          }
+          // Glowing warm-gold backlit circular medallion ring right beneath the screen (IMG00255)
+          const ringPt = this.projectWorldPt(cam, ...lerpW(0.50, 62));
+          if (ringPt && ringPt.cz > 20 && ringPt.cz < 680) {
+            const rr = clamp((13 * this.focal) / ringPt.cz, 6, 28);
+            ctx.save();
+            if (typeof ctx.createRadialGradient === 'function') {
+              const rg = ctx.createRadialGradient(ringPt.x, ringPt.y, rr * 0.5, ringPt.x, ringPt.y, rr * 1.9);
+              rg.addColorStop(0, 'rgba(253, 224, 71, 0.58)');
+              rg.addColorStop(1, 'rgba(251, 146, 60, 0)');
+              ctx.fillStyle = rg;
+              ctx.beginPath();
+              ctx.arc(ringPt.x, ringPt.y, rr * 1.9, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.strokeStyle = '#fde68a';
+            ctx.lineWidth = Math.max(2, rr * 0.16);
+            ctx.beginPath();
+            ctx.arc(ringPt.x, ringPt.y, rr, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+          // Bright frosted-white LED-backlit double-tier liquor bottle bar wall (IMG00259)
+          this.drawPoly3D(ctx, cam, [lerpW(0.14, 34), lerpW(0.86, 34), lerpW(0.86, 56), lerpW(0.14, 56)], '#16100d', '#6b4226', 1.2);
+          for (const sz of [35.5, 45.5]) {
+            this.drawPoly3D(ctx, cam, [lerpW(0.16, sz), lerpW(0.84, sz), lerpW(0.84, sz + 2.2), lerpW(0.16, sz + 2.2)], '#f8fafc', '#bae6fd', 0.8);
+          }
+          const hrcBottles = ['#d97706', '#059669', '#dc2626', '#cbd5e1', '#16a34a', '#b45309', '#f59e0b', '#0284c7', '#991b1b'];
+          for (let bi = 0; bi < 18; bi += 1) {
+            const bu = 0.175 + bi * 0.0365;
+            const col = hrcBottles[bi % hrcBottles.length];
+            this.drawPoly3D(ctx, cam, [lerpW(bu, 37.5), lerpW(bu + 0.015, 37.5), lerpW(bu + 0.015, 44.5), lerpW(bu, 44.5)], col, 'rgba(255,255,255,0.4)', 0.5);
+            this.drawPoly3D(ctx, cam, [lerpW(bu, 47.5), lerpW(bu + 0.014, 47.5), lerpW(bu + 0.014, 54), lerpW(bu, 54)], hrcBottles[(bi + 3) % hrcBottles.length], 'rgba(255,255,255,0.35)', 0.5);
+          }
+          // Flanking illuminated gold-framed electric guitar shadowboxes (IMG00255, IMG00271)
+          for (const gu of [0.12, 0.88]) {
+            this.drawPoly3D(ctx, cam, [lerpW(gu - 0.055, 62), lerpW(gu + 0.055, 62), lerpW(gu + 0.055, 114), lerpW(gu - 0.055, 114)], '#fef3c7', '#b48a3e', 2.2);
+            this.drawPoly3D(ctx, cam, [lerpW(gu - 0.035, 68), lerpW(gu + 0.035, 68), lerpW(gu + 0.035, 86), lerpW(gu - 0.035, 86)], '#991b1b', '#450a0a', 1.0);
+            this.drawLine3D(ctx, cam, lerpW(gu, 85), lerpW(gu, 108), '#1f2937', 2.6);
+            this.drawPoly3D(ctx, cam, [lerpW(gu - 0.012, 107), lerpW(gu + 0.012, 107), lerpW(gu + 0.012, 112), lerpW(gu - 0.012, 112)], '#d97706');
+          }
+        } else if (layout === 'bakery') {
           // Glowing brick wood-fired bread oven on back wall
           this.drawPoly3D(ctx, cam, [lerpW(0.08, 22), lerpW(0.28, 22), lerpW(0.28, 86), lerpW(0.08, 86)], '#8c3b28', '#472d1b', 1.6);
           const flicker = 0.85 + Math.sin(animTime * 11) * 0.15;
@@ -1263,7 +1384,7 @@ class _Mixin {
 
         // Venue Name Plaque mounted high on back wall (skip for supermarkets so real brand logo lightbox stays unobstructed)
         const np = this.projectWorldPt(cam, 380, yMin + 1, isCathedral ? 82 : 112);
-        if (!isSupermarket && np && np.cz > 24) {
+        if (!isSupermarket && !isHardRock && np && np.cz > 24) {
           const fs = clamp(Math.round((11 * this.focal) / np.cz), 9, 17);
           ctx.save();
           ctx.font = `700 ${fs}px Georgia, serif`;
@@ -1292,8 +1413,16 @@ class _Mixin {
           2
         );
         this.drawPoly3D(ctx, cam, [[344, yMax - 1.5, 42], [416, yMax - 1.5, 42], [416, yMax - 1.5, 60], [344, yMax - 1.5, 60]], isEvening ? '#1e293b' : isGolden ? '#fde68a' : '#bae6fd');
+        if (isHardRock) {
+          // Twin cast-brass electric guitar door handles inside the exit glass doors (IMG00272)
+          for (const side of [-1, 1]) {
+            const hx = 380 + side * 10;
+            this.drawPoly3D(ctx, cam, [[hx - 4, yMax - 1.8, 18], [hx + 4, yMax - 1.8, 18], [hx + 4.5, yMax - 1.8, 28], [hx - 4.5, yMax - 1.8, 28]], '#ca8a04', '#fef08a', 0.9);
+            this.drawLine3D(ctx, cam, [hx, yMax - 2.0, 28], [hx, yMax - 2.0, 44], '#eab308', 2.4);
+          }
+        }
         // Flanking street-facing storefront windows looking out to real time-of-day Lisboa
-        if (!isBar && !isAquarium && !isTheatre && !isArena) {
+        if (!isBar && !isHardRock && !isAquarium && !isTheatre && !isArena) {
           drawWindowView3D([[122, yMax - 1.2, 42], [274, yMax - 1.2, 42], [274, yMax - 1.2, 98], [122, yMax - 1.2, 98]], isUniversity);
           drawWindowView3D([[486, yMax - 1.2, 42], [638, yMax - 1.2, 42], [638, yMax - 1.2, 98], [486, yMax - 1.2, 98]], isUniversity);
         }
@@ -1315,7 +1444,79 @@ class _Mixin {
         }
       } else {
         // Side wall decorative frames / jellyfish tanks / mall balconies / library shelves / windows
-        if (isAquarium) {
+        if (isHardRock) {
+          if (wallKind === 'west') {
+            // Curved cream-and-mahogany Art Deco mezzanine balcony (IMG00260), staircase (IMG00269) & Soulfly 1998 signed football (IMG00263)
+            this.drawPoly3D(ctx, cam, [lerpW(0.24, 86), lerpW(0.98, 86), lerpW(0.98, 114), lerpW(0.24, 114)], '#dfd6c5', '#5c3826', 1.4);
+            this.drawPoly3D(ctx, cam, [lerpW(0.24, 114), lerpW(0.98, 114), lerpW(0.98, 128), lerpW(0.24, 128)], 'rgba(186, 230, 253, 0.24)', '#b48a3e', 1.2);
+            this.drawLine3D(ctx, cam, lerpW(0.24, 128), lerpW(0.98, 128), '#6b4226', 3.0);
+            for (const su of [0.36, 0.56, 0.76, 0.90]) {
+              const dp = this.projectWorldPt(cam, ...lerpW(su, 100));
+              if (dp && dp.cz > 20 && dp.cz < 640) {
+                const dr = clamp((6.5 * this.focal) / dp.cz, 3, 14);
+                ctx.fillStyle = '#f5ecd7';
+                ctx.beginPath();
+                ctx.arc(dp.x, dp.y, dr, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.arc(dp.x, dp.y, dr * 0.45, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+            for (let si = 0; si < 9; si += 1) {
+              const sz = 6 + si * 9;
+              const su0 = 0.04 + si * 0.022;
+              this.drawPoly3D(ctx, cam, [lerpW(su0, sz), lerpW(su0 + 0.09, sz), lerpW(su0 + 0.09, sz + 3.2), lerpW(su0, sz + 3.2)], '#1e1916', '#f8fafc', 1.0);
+            }
+            this.drawLine3D(ctx, cam, lerpW(0.04, 24), lerpW(0.24, 102), '#cbd5e1', 2.4);
+            this.drawPoly3D(ctx, cam, [lerpW(0.32, 42), lerpW(0.45, 42), lerpW(0.45, 72), lerpW(0.32, 72)], '#581c2c', '#b48a3e', 2.0);
+            const fbPt = this.projectWorldPt(cam, ...lerpW(0.385, 57));
+            if (fbPt && fbPt.cz > 20 && fbPt.cz < 620) {
+              const fr = clamp((8.2 * this.focal) / fbPt.cz, 3.5, 16);
+              ctx.fillStyle = '#f8fafc';
+              ctx.beginPath();
+              ctx.arc(fbPt.x, fbPt.y, fr, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#18181b';
+              ctx.beginPath();
+              ctx.arc(fbPt.x, fbPt.y, fr * 0.36, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            for (const pu of [0.54, 0.72, 0.88]) {
+              this.drawPoly3D(ctx, cam, [lerpW(pu - 0.06, 134), lerpW(pu + 0.06, 134), lerpW(pu + 0.06, 158), lerpW(pu - 0.06, 158)], '#fef3c7', '#b48a3e', 1.4);
+              this.drawPoly3D(ctx, cam, [lerpW(pu - 0.04, 138), lerpW(pu + 0.04, 138), lerpW(pu + 0.04, 154), lerpW(pu - 0.04, 154)], '#3b2319');
+            }
+          } else {
+            // East Memorabilia Gallery Wall (IMG00267, IMG00270, IMG00271)
+            for (const pu of [0.06, 0.32, 0.62, 0.92]) {
+              this.drawPoly3D(ctx, cam, [lerpW(pu - 0.018, 0), lerpW(pu + 0.018, 0), lerpW(pu + 0.018, ceilZ - 8), lerpW(pu - 0.018, ceilZ - 8)], '#22130e', '#5c3826', 0.8);
+            }
+            this.drawPoly3D(ctx, cam, [lerpW(0.11, 52), lerpW(0.26, 52), lerpW(0.26, 128), lerpW(0.11, 128)], '#fef3c7', '#b48a3e', 2.0);
+            this.drawPoly3D(ctx, cam, [lerpW(0.14, 60), lerpW(0.23, 60), lerpW(0.23, 82), lerpW(0.14, 82)], '#15803d', '#052e16', 1.0);
+            this.drawLine3D(ctx, cam, lerpW(0.185, 80), lerpW(0.185, 118), '#1c1917', 2.6);
+            this.drawPoly3D(ctx, cam, [lerpW(0.38, 40), lerpW(0.56, 40), lerpW(0.56, 126), lerpW(0.38, 126)], '#f5ecd7', '#b48a3e', 2.2);
+            this.drawPoly3D(ctx, cam, [lerpW(0.41, 48), lerpW(0.53, 48), lerpW(0.53, 98), lerpW(0.41, 98)], '#4e2f1a', '#29150b', 1.0);
+            this.drawPoly3D(ctx, cam, [lerpW(0.43, 94), lerpW(0.51, 94), lerpW(0.50, 112), lerpW(0.44, 112)], '#6b4226', '#fef08a', 0.8);
+            this.drawPoly3D(ctx, cam, [lerpW(0.68, 86), lerpW(0.86, 86), lerpW(0.86, 124), lerpW(0.68, 124)], '#291810', '#d4a74a', 2.0);
+            const cymPt = this.projectWorldPt(cam, ...lerpW(0.77, 105));
+            if (cymPt && cymPt.cz > 20 && cymPt.cz < 620) {
+              const cr = clamp((9.2 * this.focal) / cymPt.cz, 4, 18);
+              ctx.fillStyle = '#eab308';
+              ctx.beginPath();
+              ctx.arc(cymPt.x, cymPt.y, cr, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#78350f';
+              ctx.beginPath();
+              ctx.arc(cymPt.x, cymPt.y, cr * 0.22, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            this.drawPoly3D(ctx, cam, [lerpW(0.69, 44), lerpW(0.85, 44), lerpW(0.85, 76), lerpW(0.69, 76)], '#18181b', '#d4a74a', 1.8);
+            this.drawPoly3D(ctx, cam, [lerpW(0.72, 60), lerpW(0.82, 60), lerpW(0.82, 72), lerpW(0.72, 72)], '#e2e8f0');
+            this.drawPoly3D(ctx, cam, [lerpW(0.72, 48), lerpW(0.755, 48), lerpW(0.755, 57), lerpW(0.72, 57)], '#dc2626');
+            this.drawPoly3D(ctx, cam, [lerpW(0.785, 48), lerpW(0.82, 48), lerpW(0.82, 57), lerpW(0.785, 57)], '#2563eb');
+          }
+        } else if (isAquarium) {
           if (wallKind === 'west') {
             // Antarctic Magellanic Penguin Habitat (Oceanario DSCF0786.JPG): striated basalt cliff, pale rocky shelf, turquoise splash pool & 3 Magellanic penguins
             this.drawPoly3D(ctx, cam, [lerpW(0.08, 36), lerpW(0.92, 36), lerpW(0.92, 128), lerpW(0.08, 128)], '#334155', '#0f172a', 2.0);
@@ -1528,6 +1729,15 @@ class _Mixin {
             // Checkout lane number sign pole
             this.drawLine3D(ctx, cam, [522, 132, counterH], [522, 132, counterH + 46], '#475569', 2.4);
             this.drawBox3D(ctx, cam, 512, 128, 532, 136, counterH + 44, counterH + 58, { front: smBrand.primary, side: smBrand.dark, top: smBrand.accent, stroke: '#f8fafc', lineWidth: 1.0 });
+          } else if (isHardRock) {
+            // Hard Rock Cafe bar counter: gleaming chrome beer tap towers & chilled citrus cocktails on white cocktail napkins (IMG00257)
+            for (const tx of [254, 286]) {
+              this.drawBox3D(ctx, cam, tx - 5, 146, tx + 5, 158, counterH, counterH + 22, { front: '#e2e8f0', side: '#94a3b8', top: '#f8fafc', stroke: '#334155', lineWidth: 1.0 });
+            }
+            for (const [gx, col] of [[324, '#facc15'], [358, '#fb923c'], [404, '#fde047']]) {
+              this.drawBox3D(ctx, cam, gx - 8, 148, gx + 8, 162, counterH, counterH + 1.2, { front: '#f8fafc', side: '#e2e8f0', top: '#ffffff' });
+              this.drawBox3D(ctx, cam, gx - 4.5, 151, gx + 4.5, 159, counterH + 1.2, counterH + 9.5, { front: col, side: col, top: '#fef9c3', stroke: '#ffffff', lineWidth: 0.9 });
+            }
           } else if (layout === 'cafe') {
             // Gleaming brass espresso machine + animated steam puffs
             this.drawBox3D(ctx, cam, 244, 138, 286, 164, counterH, counterH + 16, { front: '#d97706', side: '#b45309', top: '#fde047', stroke: '#451a03' });
@@ -1618,6 +1828,12 @@ class _Mixin {
             this.drawLine3D(ctx, cam, [crabX, crabY, 33], [crabX + lx * 0.55, crabY + ly * 0.55, 36.5], '#dc2626', 2.0);
             this.drawLine3D(ctx, cam, [crabX + lx * 0.55, crabY + ly * 0.55, 36.5], [crabX + lx, crabY + ly, 29.8], '#f8fafc', 1.6);
           }
+        } else if (isHardRock) {
+          // Illuminated rock memorabilia glass showcase: miniature electric guitar, gold vinyl disc & Xutos & Pontapes cymbal
+          this.drawBox3D(ctx, cam, 68, 210, 130, 316, 24, 42, { front: 'rgba(254, 243, 199, 0.34)', side: 'rgba(254, 243, 199, 0.28)', top: '#fef9c3', stroke: '#b48a3e', lineWidth: 1.6 });
+          this.drawBox3D(ctx, cam, 82, 224, 114, 250, 25, 32, { front: '#991b1b', side: '#7f1d1d', top: '#b91c1c', stroke: '#fde047', lineWidth: 0.9 });
+          this.drawLine3D(ctx, cam, [98, 248, 30], [98, 274, 30], '#18181b', 2.8);
+          this.drawBox3D(ctx, cam, 86, 282, 112, 306, 25, 29, { front: '#ca8a04', side: '#a16207', top: '#eab308', stroke: '#fef08a', lineWidth: 0.9 });
         } else if (isMall) {
           // Boutique Fashion Display Platform with two dressed mannequins!
           this.drawBox3D(ctx, cam, 68, 210, 130, 316, 24, 54, { front: 'rgba(224,242,254,0.45)', side: 'rgba(186,230,253,0.45)', top: '#f8fafc', stroke: '#94a3b8', lineWidth: 1 });
@@ -1738,7 +1954,8 @@ class _Mixin {
         dist: Math.hypot(636 - cam.camX, ty + 27 - cam.camY),
         draw: () => {
           const topCol =
-            isOrienteGrill ? '#3b2316'
+            isHardRock ? '#221510'
+              : isOrienteGrill ? '#3b2316'
               : layout === 'restaurant' ? '#1e3a5f'
                 : isCathedral ? '#6b4628'
                   : isBar ? '#3b1c4a'
@@ -1749,7 +1966,7 @@ class _Mixin {
                             : isArena ? '#1e293b'
                               : isLibrary ? '#78350f'
                                 : '#e7dcc8';
-          const bodyCol = isOrienteGrill ? '#28170e' : layout === 'restaurant' ? '#162b47' : isAquarium ? '#082f49' : isMall ? '#94a3b8' : isUniversity || isArena ? '#334155' : isTheatre ? '#7f1d1d' : '#5c3a21';
+          const bodyCol = isHardRock ? '#170f0b' : isOrienteGrill ? '#28170e' : layout === 'restaurant' ? '#162b47' : isAquarium ? '#082f49' : isMall ? '#94a3b8' : isUniversity || isArena ? '#334155' : isTheatre ? '#7f1d1d' : '#5c3a21';
           this.drawBox3D(ctx, cam, 590, ty, 682, ty + 54, 0, isCathedral || isAquarium || isTheatre ? 18 : 24, {
             front: bodyCol,
             side: shadeColor(bodyCol, 0.85),
@@ -2057,6 +2274,35 @@ class _Mixin {
             ctx.beginPath();
             ctx.arc(fp.x, fp.y, clamp((2.6 * this.focal) / fp.cz, 1.4, 4.0), 0, Math.PI * 2);
             ctx.fill();
+          }
+        }
+      }
+    } else if (isHardRock) {
+      // Clusters of glowing amber blown-glass horn/trumpet pendant chandeliers above the bar (IMG00258)
+      for (const lx of [228, 380, 532]) {
+        const ly = lx === 380 ? 162 : 178;
+        for (const [dx, drop] of [[-12, 34], [0, 44], [11, 28]]) {
+          this.drawLine3D(ctx, cam, [lx + dx * 0.4, ly, ceilZ], [lx + dx, ly, ceilZ - drop], '#b45309', 2.4);
+          const hp = this.projectWorldPt(cam, lx + dx, ly, ceilZ - drop - 3);
+          if (hp && hp.cz > 18) {
+            const hr = clamp((6.8 * this.focal) / hp.cz, 2.8, 14);
+            if (typeof ctx.createRadialGradient === 'function') {
+              const ag = ctx.createRadialGradient(hp.x, hp.y, 1, hp.x, hp.y, hr * 3.8);
+              ag.addColorStop(0, 'rgba(255, 240, 175, 0.78)');
+              ag.addColorStop(0.45, 'rgba(245, 158, 11, 0.34)');
+              ag.addColorStop(1, 'rgba(217, 119, 6, 0)');
+              ctx.fillStyle = ag;
+              ctx.beginPath();
+              ctx.arc(hp.x, hp.y, hr * 3.8, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(hp.x, hp.y, hr * 0.72, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
           }
         }
       }
