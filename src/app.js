@@ -205,6 +205,9 @@ function speakPendingDialogue(dialogue) {
       if (engine.markSeatedMealServed(seq)) {
         soundEngine.playEffect('serve-plate');
       }
+    },
+    onCancel: () => {
+      engine.setSeatedMealFallbackDelay(seq, 1.0);
     }
   });
   if (!started) {
@@ -3885,10 +3888,13 @@ function frame(now) {
   }
 
   // Speak standalone player emotes triggered outside multi-turn conversations out loud!
+  const orderingInProgress = Boolean(state.seatedDining && state.seatedDining.served === false);
   const curPlayerEmote = state.player.emoteText || '';
   if (curPlayerEmote && curPlayerEmote !== lastSpokenPlayerEmote) {
     lastSpokenPlayerEmote = curPlayerEmote;
-    soundEngine.speakPortuguese(curPlayerEmote, { priority: true, voiceSeed: 1 });
+    if (!orderingInProgress && !soundEngine.isConversationActive()) {
+      soundEngine.speakPortuguese(curPlayerEmote, { priority: true, voiceSeed: 1 });
+    }
   } else if (!curPlayerEmote) {
     lastSpokenPlayerEmote = '';
   }
@@ -3899,7 +3905,9 @@ function frame(now) {
     const cur = rp.emoteText || '';
     if (cur && cur !== prev) {
       lastSpokenRemoteEmotes.set(rp.id, cur);
-      soundEngine.speakPortuguese(cur, { priority: true, voiceSeed: (rp.slot || 2) * 7 });
+      if (!orderingInProgress && !soundEngine.isConversationActive()) {
+        soundEngine.speakPortuguese(cur, { priority: false, cancelExisting: false, voiceSeed: (rp.slot || 2) * 7 });
+      }
     } else if (!cur && prev) {
       lastSpokenRemoteEmotes.delete(rp.id);
     }

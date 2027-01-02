@@ -29,6 +29,7 @@ export class LisboaSoundEngine {
     this.spokenHistory = [];
     this.dialogueTimer = null;
     this.dialogueSeq = 0;
+    this.activeConversation = null;
     this.speechAudioEl = null;
     this.serverTtsUnavailable = false;
     this.cachedPtPtVoices = [];
@@ -1610,11 +1611,20 @@ export class LisboaSoundEngine {
     }
   }
 
-  clearDialogueQueue() {
+  isConversationActive() {
+    return Boolean(this.activeConversation);
+  }
+
+  clearDialogueQueue(invokeCancel = true) {
     this.dialogueSeq += 1;
     if (this.dialogueTimer) {
       clearTimeout(this.dialogueTimer);
       this.dialogueTimer = null;
+    }
+    const prev = this.activeConversation;
+    this.activeConversation = null;
+    if (invokeCancel && typeof prev?.onCancel === 'function') {
+      prev.onCancel();
     }
   }
 
@@ -1860,13 +1870,20 @@ export class LisboaSoundEngine {
     const validTurns = (Array.isArray(turns) ? turns : []).filter((t) => t && String(t.text || '').trim());
     if (validTurns.length === 0 || this.disposed || this.muted) return false;
 
-    this.clearDialogueQueue();
+    this.clearDialogueQueue(false);
     this.stopSpeechAudioElement();
     const seq = this.dialogueSeq;
+    this.activeConversation = {
+      seq,
+      onCancel: typeof opts?.onCancel === 'function' ? opts.onCancel : null
+    };
     let completed = false;
     const finish = () => {
       if (completed || this.disposed || this.dialogueSeq !== seq) return;
       completed = true;
+      if (this.activeConversation?.seq === seq) {
+        this.activeConversation = null;
+      }
       if (this.dialogueTimer) {
         clearTimeout(this.dialogueTimer);
         this.dialogueTimer = null;
@@ -1990,7 +2007,7 @@ export class LisboaSoundEngine {
 
   dispose() {
     this.disposed = true;
-    this.clearDialogueQueue();
+    this.clearDialogueQueue(false);
     this.stopSpeechAudioElement();
     this.speechAudioEl = null;
     for (const key of ['crackleTimer', 'fadoTimer', 'folkTimer', 'cafeTimer', 'railTimer', 'organTimer']) {

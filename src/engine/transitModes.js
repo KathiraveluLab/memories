@@ -1421,7 +1421,6 @@ class _Mixin {
       const purchaseMsg = isGlass
         ? `Received a glass of ${item.name} and sat at the terrace table in ${spot.name} (${district.shortName}) (-${item.costEur.toFixed(2)} EUR, +${item.fullnessDelta} Fullness, +${item.energyDelta} Energy).`
         : `Received a plate of ${item.name} and sat at the dining table in ${spot.name} (${district.shortName}) (-${item.costEur.toFixed(2)} EUR, +${item.fullnessDelta} Fullness, +${item.energyDelta} Energy).`;
-      this.triggerSharedToast({ itemName: item.name, preserveIndoorActivity: true, silentSpeech: true });
       const orderPt = buildPortugueseOrderRequest(item);
       const ptItem = toSpokenPortugueseItemName(item.name);
       const servePt = isGlass

@@ -5131,3 +5131,110 @@ test('Food & drink classification accuracy and realistic plate/cup/glass/bottle/
     assert.ok(tCtx.getDraws() >= 3, `Tabletop dish ${d.itemName} drew too few primitives`);
   }
 });
+
+test('Casa da Rosa back-to-back orders never emit Saude toast and always serve food even if interrupted', async () => {
+  const { LisboaSoundEngine } = await import('../src/audio.js');
+  const eng = new MemoriesGameEngine();
+  const state = eng.getState();
+  eng.globalTransitSynced = true;
+
+  assert.equal(eng.enterVenue('casa-da-rosa').ok, true);
+
+  const items = ['item-pao-mafra', 'item-pao-chourico', 'item-padaria-nata', 'item-queijada'];
+  const spoken = [];
+  const mockSynth = {
+    getVoices: () => [{ name: 'Joana', lang: 'pt-PT' }],
+    cancel: () => {},
+    speak: (utt) => {
+      spoken.push(utt);
+    }
+  };
+  const audio = new LisboaSoundEngine({ speechSynth: mockSynth });
+  audio.setMuted(false);
+
+  for (let idx = 0; idx < items.length; idx += 1) {
+    const itemId = items[idx];
+    const prevIntentId = state.lastTransitIntent?.id || 0;
+    const res = eng.purchaseVenueItem(itemId);
+    assert.equal(res.ok, true, `Order ${idx + 1} (${itemId}) must succeed`);
+    assert.notEqual(
+      state.lastTransitIntent?.action,
+      'cafe-toast',
+      `Order ${idx + 1} (${itemId}) must NOT emit cafe-toast`
+    );
+    assert.equal(
+      state.lastTransitIntent?.id || 0,
+      prevIntentId,
+      `Order ${idx + 1} (${itemId}) must NOT emit any transit intent`
+    );
+    assert.notEqual(
+      state.player.emoteText,
+      'Saude!',
+      `Order ${idx + 1} (${itemId}) must NOT overwrite order emote with Saude!`
+    );
+    assert.ok(state.seatedDining, `Order ${idx + 1} (${itemId}) must create seatedDining`);
+    assert.equal(state.seatedDining.active, true);
+    assert.equal(state.seatedDining.itemId, itemId);
+    assert.equal(state.seatedDining.served, false, `Order ${idx + 1} (${itemId}) waits for dialogue`);
+
+    const orderSeq = state.spokenDialogue.seq;
+    const orderEmoteBefore = state.player.emoteText;
+    let cancelled = false;
+    const started = audio.speakConversation(state.spokenDialogue.turns, {
+      onComplete: () => {
+        eng.markSeatedMealServed(orderSeq);
+      },
+      onCancel: () => {
+        cancelled = true;
+        eng.setSeatedMealFallbackDelay(orderSeq, 1.0);
+      }
+    });
+    assert.equal(started, true);
+    assert.equal(audio.isConversationActive(), true);
+
+    if (idx === 1) {
+      // Simulate incoming remote cafeToast while Pao com Chourico is awaiting waiter dialogue
+      eng.syncGlobalTransit({
+        cafeToast: {
+          id: 901,
+          locationKey: 'venue:casa-da-rosa',
+          locationName: 'Casa da Rosa - Padaria',
+          speakerName: 'Companion',
+          itemName: 'Pao com Chourico',
+          text: 'Saude! Um brinde a Lisboa at Casa da Rosa - Padaria!'
+        }
+      });
+      assert.equal(
+        state.player.emoteText,
+        orderEmoteBefore,
+        'Incoming remote cafeToast must NOT overwrite player order emote while waiting for food'
+      );
+      assert.notEqual(state.player.emoteText, 'Saude!');
+    }
+
+    if (idx === 3) {
+      // Simulate an explicit priority speech interruption during Queijada de Canela dialogue
+      assert.equal(audio.speakPortuguese('Ola!', { priority: true, voiceSeed: 1 }), true);
+      assert.equal(cancelled, true, 'onCancel must fire when priority speech interrupts an active conversation');
+      assert.equal(audio.isConversationActive(), false);
+      assert.ok(
+        state.seatedDining.serveDelaySec <= 1.0,
+        `Expected serveDelaySec <= 1.0 after cancellation, got ${state.seatedDining.serveDelaySec}`
+      );
+      for (let t = 0; t < 24; t += 1) eng.tick(0.05, { x: 0, y: 0 });
+      assert.equal(state.seatedDining.served, true, 'Queijada de Canela must still be served promptly after interruption');
+    } else {
+      // Walk all 3 dialogue turns cleanly to completion
+      const startLen = spoken.length;
+      spoken[startLen - 1].onend?.();
+      await new Promise((r) => setTimeout(r, 290));
+      spoken[startLen].onend?.();
+      await new Promise((r) => setTimeout(r, 270));
+      spoken[startLen + 1].onend?.();
+      assert.equal(audio.isConversationActive(), false);
+      assert.equal(state.seatedDining.served, true, `Order ${idx + 1} (${itemId}) must transition to served === true`);
+    }
+  }
+
+  audio.dispose();
+});

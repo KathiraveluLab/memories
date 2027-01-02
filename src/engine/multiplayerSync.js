@@ -853,7 +853,10 @@ class _Mixin {
           text: ct.text || `Saude! Um brinde a Lisboa at ${myLoc.locationName}!`,
           timer: 4.5
         };
-        this.triggerEmote('Saude!', 3.6);
+        const waitingForOrder = Boolean(this.state.seatedDining && this.state.seatedDining.served === false);
+        if (!waitingForOrder) {
+          this.triggerEmote('Saude!', 3.6);
+        }
         this.state.statusMessage = `${this.state.sharedToast.speakerName} raised a toast at ${this.state.sharedToast.locationName}: "${this.state.sharedToast.text}"`;
       }
     }
