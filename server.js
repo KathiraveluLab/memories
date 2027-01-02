@@ -168,6 +168,23 @@ export function createMultiplayerServer({
     return { nextIndex: nextIdx, nextDirection: nextDir };
   }
 
+  function getPrevWaypointStep(line, currentIndex, direction) {
+    const len = line.waypoints.length;
+    if (line.loopType === 'cycle') {
+      return { prevIndex: (currentIndex - 1 + len) % len, prevDirection: 1 };
+    }
+    let prevIdx = currentIndex - direction;
+    let prevDir = direction;
+    if (prevIdx < 0) {
+      prevDir = -1;
+      prevIdx = 1;
+    } else if (prevIdx >= len) {
+      prevDir = 1;
+      prevIdx = len - 2;
+    }
+    return { prevIndex: prevIdx, prevDirection: prevDir };
+  }
+
   function findNextStopName(line, fromIndex, direction) {
     const len = line.waypoints.length;
     let idx = fromIndex;
@@ -253,6 +270,7 @@ export function createMultiplayerServer({
       direction: 1,
       dwellRemaining: wp.stopId ? 2.5 : 0,
       yielding: false,
+      yieldReason: null,
       currentStopId: wp.stopId || null,
       currentStopName: wp.stopName || null,
       nextStopName: findNextStopName(line, startIdx, 1),
@@ -471,6 +489,7 @@ export function createMultiplayerServer({
   }
 
   function shouldServerVehicleYield(vehicle, nextHeading, stepDist = 8) {
+    vehicle.yieldReason = null;
     const probeVehicle = { ...vehicle, heading: nextHeading };
     const nextStepVehicle = {
       ...vehicle,
@@ -479,23 +498,31 @@ export function createMultiplayerServer({
       heading: nextHeading
     };
     const blocksPerson = (px, py, radius = 13) =>
-      isPedestrianAheadOfVehicle(vehicle, px, py, radius) ||
-      isPedestrianAheadOfVehicle(probeVehicle, px, py, radius) ||
       pointIntersectsVehicle(px, py, radius, probeVehicle) ||
-      pointIntersectsVehicle(px, py, radius, nextStepVehicle);
+      pointIntersectsVehicle(px, py, radius, nextStepVehicle) ||
+      (isPointInVehicleLane(px, py) &&
+        (isPedestrianAheadOfVehicle(vehicle, px, py, radius) ||
+          isPedestrianAheadOfVehicle(probeVehicle, px, py, radius)));
 
     for (const p of players.values()) {
       if (p.mode !== 'overworld' || p.ridingVehicleId) continue;
-      if (blocksPerson(p.x, p.y, 13)) return true;
+      if (blocksPerson(p.x, p.y, 13)) {
+        vehicle.yieldReason = 'pedestrian';
+        return true;
+      }
     }
     for (const npc of sharedNpcs) {
       if (isPointInVehicleLane(npc.x, npc.y) && blocksPerson(npc.x, npc.y, 13)) {
+        vehicle.yieldReason = 'pedestrian';
         return true;
       }
     }
     for (const other of transitVehicles) {
       if (other.id === vehicle.id) continue;
-      if (shouldYieldToOtherVehicle(vehicle, other, nextHeading, stepDist)) return true;
+      if (shouldYieldToOtherVehicle(vehicle, other, nextHeading, stepDist)) {
+        vehicle.yieldReason = 'traffic';
+        return true;
+      }
     }
     return false;
   }
@@ -509,8 +536,13 @@ export function createMultiplayerServer({
       }
       const line = TRANSIT_LINES.find((l) => l.id === vehicle.id);
       if (!line) continue;
+      if (vehicle.courtesyHoldRemaining > 0) {
+        vehicle.courtesyHoldRemaining = Math.max(0, vehicle.courtesyHoldRemaining - dt);
+      }
       if (vehicle.dwellRemaining > 0) {
         vehicle.yielding = false;
+        vehicle.yieldReason = null;
+        vehicle.yieldTicks = 0;
         vehicle.dwellRemaining = Math.max(0, vehicle.dwellRemaining - dt);
         continue;
       }
@@ -528,6 +560,7 @@ export function createMultiplayerServer({
         if (blocked) {
           vehicle.waitingForUturn = true;
           vehicle.yielding = true;
+          vehicle.yieldReason = 'traffic';
           continue;
         }
         vehicle.x = startLane.x;
@@ -542,26 +575,111 @@ export function createMultiplayerServer({
       vehicle.intentHeading = nextHeading;
       const moveDist = line.speedPxPerSec * dt;
 
+      if (vehicle.reverseTicks > 0) {
+        const backLane = getLanePoint(prevWp, segHeading, line);
+        const rdx = backLane.x - vehicle.x;
+        const rdy = backLane.y - vehicle.y;
+        const rDist = Math.hypot(rdx, rdy);
+        if (rDist <= 1.2) {
+          const prevStep = getPrevWaypointStep(line, vehicle.waypointIndex, vehicle.direction);
+          vehicle.waypointIndex = prevStep.prevIndex;
+          vehicle.direction = prevStep.prevDirection;
+          vehicle.reverseTicks -= 1;
+          if (vehicle.reverseTicks <= 0) {
+            vehicle.dwellRemaining = 2.2;
+            vehicle.courtesyHoldRemaining = 2.8;
+            vehicle.yielding = false;
+            vehicle.yieldReason = null;
+            vehicle.yieldTicks = 0;
+          }
+          continue;
+        }
+        const backStep = Math.min(moveDist * 0.7, rDist);
+        const bx = vehicle.x + (rdx / rDist) * backStep;
+        const by = vehicle.y + (rdy / rDist) * backStep;
+        const cand = { ...vehicle, x: bx, y: by };
+        let blockedBack = transitVehicles.some((o) => o.id !== vehicle.id && vehiclesOverlapOBB(cand, o, 0.5));
+        if (!blockedBack) {
+          for (const p of players.values()) {
+            if (p.mode === 'overworld' && !p.ridingVehicleId && pointIntersectsVehicle(p.x, p.y, 13, cand)) {
+              blockedBack = true;
+              break;
+            }
+          }
+        }
+        if (blockedBack) {
+          vehicle.reverseTicks = 0;
+          vehicle.dwellRemaining = 2.2;
+          vehicle.courtesyHoldRemaining = 2.8;
+          vehicle.yielding = false;
+          vehicle.yieldReason = null;
+          vehicle.yieldTicks = 0;
+          continue;
+        }
+        vehicle.x = bx;
+        vehicle.y = by;
+        vehicle.reverseTicks -= 1;
+        vehicle.yielding = false;
+        vehicle.yieldReason = null;
+        vehicle.yieldTicks = 0;
+        if (vehicle.reverseTicks === 0) {
+          vehicle.dwellRemaining = 2.2;
+          vehicle.courtesyHoldRemaining = 2.8;
+        }
+        continue;
+      }
+
+      const tryServerReverseCourtesy = () => {
+        vehicle.yieldTicks = (vehicle.yieldTicks || 0) + 1;
+        if (vehicle.yieldTicks < 16) return false;
+        const mutualBlocker = transitVehicles.find(
+          (o) =>
+            o.id !== vehicle.id &&
+            o.yielding &&
+            (o.yieldTicks || 0) >= 8 &&
+            Math.hypot(o.x - vehicle.x, o.y - vehicle.y) < 160 &&
+            ((vehicle.mode === 'bus' && o.mode === 'tram') ||
+              (vehicle.mode === o.mode && String(vehicle.id) > String(o.id)))
+        );
+        const asymmetricBlocker =
+          vehicle.yieldReason === 'traffic' &&
+          vehicle.yieldTicks >= 36 &&
+          transitVehicles.find(
+            (o) => o.id !== vehicle.id && Math.hypot(o.x - vehicle.x, o.y - vehicle.y) < 160
+          );
+        if (!mutualBlocker && !asymmetricBlocker) return false;
+        vehicle.reverseTicks = 24;
+        vehicle.yielding = false;
+        vehicle.yieldReason = null;
+        vehicle.yieldTicks = 0;
+        return true;
+      };
+
       const afterCornerStep = getNextWaypointStep(line, step.nextIndex, step.nextDirection);
       const afterCornerWp = line.waypoints[afterCornerStep.nextIndex];
       const outHeading = afterCornerWp ? Math.atan2(afterCornerWp.y - targetWp.y, afterCornerWp.x - targetWp.x) : segHeading;
       const isCornerAhead = Math.abs(Math.cos(segHeading - outHeading)) < 0.3;
       if (isCornerAhead && dist > 36 && dist < 110) {
         const cornerOccupied = transitVehicles.some((o) => {
-          if (o.id === vehicle.id) return false;
+          if (o.id === vehicle.id || o.reverseTicks > 0 || (o.courtesyHoldRemaining || 0) > 0) return false;
           const od = Math.hypot(o.x - laneTarget.x, o.y - laneTarget.y);
-          return od < 56 || (od < 105 && String(o.id) < String(vehicle.id) && !o.yielding);
+          return (od < 56 && (!o.yielding || String(o.id) < String(vehicle.id))) || (od < 105 && String(o.id) < String(vehicle.id) && !o.yielding);
         });
         if (cornerOccupied) {
+          vehicle.yieldReason = 'traffic';
+          if (tryServerReverseCourtesy()) continue;
           vehicle.yielding = true;
           continue;
         }
       }
       if (shouldServerVehicleYield(vehicle, nextHeading, moveDist)) {
+        if (tryServerReverseCourtesy()) continue;
         vehicle.yielding = true;
         continue;
       }
       vehicle.yielding = false;
+      vehicle.yieldReason = null;
+      vehicle.yieldTicks = 0;
       vehicle.scrollOffset = (vehicle.scrollOffset + dt * (vehicle.mode === 'bus' ? 165 : 130)) % 100000;
       vehicle.currentStopId = null;
       vehicle.currentStopName = null;
@@ -712,6 +830,7 @@ export function createMultiplayerServer({
         direction: v.direction,
         dwellRemaining: Math.round(v.dwellRemaining * 100) / 100,
         yielding: v.yielding,
+        yieldReason: v.yieldReason || null,
         currentStopId: v.currentStopId,
         currentStopName: v.currentStopName,
         nextStopName: v.nextStopName,

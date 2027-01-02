@@ -2568,7 +2568,7 @@ function refreshUi(force = false) {
   if (tram) {
     const tNum = tram.routeNumber || '28E';
     dom.liveTramStatus.textContent = tram.yielding
-      ? `[TRAM ${tNum}] Yielding to pedestrian`
+      ? `[TRAM ${tNum}] Yielding to ${tram.yieldReason === 'traffic' ? 'traffic' : 'pedestrian'}`
       : tram.currentStopName
         ? `[TRAM ${tNum}] At ${tram.currentStopName.split(' (')[0]}`
         : `[TRAM ${tNum}] -> ${tram.nextStopName.split(' (')[0]}`;
@@ -2576,7 +2576,7 @@ function refreshUi(force = false) {
   if (bus) {
     const bNum = bus.routeNumber || '737';
     dom.liveBusStatus.textContent = bus.yielding
-      ? `[BUS ${bNum}] Yielding to pedestrian`
+      ? `[BUS ${bNum}] Yielding to ${bus.yieldReason === 'traffic' ? 'traffic' : 'pedestrian'}`
       : bus.currentStopName
         ? `[BUS ${bNum}] At ${bus.currentStopName.split(' (')[0]}`
         : `[BUS ${bNum}] -> ${bus.nextStopName.split(' (')[0]}`;

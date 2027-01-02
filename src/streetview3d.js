@@ -241,6 +241,7 @@ export class LisboaStreetView3DRenderer {
 
   render(ctx, state, nearbyInteraction, animTime = 0) {
     this.lastHitTargets = [];
+    this.terrainHorizonReady = false;
     const cam = this.buildCamera(state, animTime);
     const phase = getDayPhase(state.minutesOfDay);
     const monthInfo = getMonthInfo(state.month);
@@ -264,8 +265,8 @@ export class LisboaStreetView3DRenderer {
     const occluders = this.collectOccluders(cam, state, nearbyInteraction, monthInfo);
     const sorted = sortOccludersBackToFront(occluders, cam.camX, cam.camY);
 
-    // 5. Render back-to-front in exact topological order
-    for (const item of sorted) {
+    // 5. Render back-to-front in exact topological order with true terrain hill-crest occlusion clipping
+    const drawItem = (item) => {
       if (item.kind === 'venue') {
         this.drawVenue3D(ctx, cam, item.venue, item.visited, item.highlighted, isEvening, isGolden, animTime);
       } else if (item.kind === 'metro') {
@@ -317,6 +318,83 @@ export class LisboaStreetView3DRenderer {
       } else if (item.kind === 'person') {
         this.drawPerson3D(ctx, cam, item.person, isEvening, monthInfo, animTime);
       }
+    };
+
+    const getEstTopZ = (kind) => {
+      if (kind === 'person' || kind === 'jogger') return 38;
+      if (kind === 'vehicle') return 54;
+      if (kind === 'stop' || kind === 'funicular-car' || kind === 'funicular-station') return 60;
+      if (kind === 'lamp') return 70;
+      if (kind === 'tree') return 80;
+      if (kind === 'bench' || kind === 'riverside-bench' || kind === 'street-prop') return 45;
+      if (kind === 'seasonal-prop') return 95;
+      return 240;
+    };
+
+    const isWideBoxKind = (kind) =>
+      kind === 'venue' ||
+      kind === 'residential' ||
+      kind === 'city-district-spot' ||
+      kind === 'vehicle' ||
+      kind === 'metro' ||
+      kind === 'monument' ||
+      kind === 'ferry' ||
+      kind === 'santa-justa';
+
+    for (const item of sorted) {
+      if (
+        !cam.isCableCar &&
+        this.terrainHorizonReady &&
+        item.kind !== 'cablecar-line' &&
+        item.kind !== 'bairro-party-arch' &&
+        item.kind !== 'decor-arch'
+      ) {
+        const refX = clamp(cam.camX, item.x0, item.x1);
+        const refY = clamp(cam.camY, item.y0, item.y1);
+        const gz = getTerrainElevation(refX, refY);
+        const basePt = this.projectWorldPt(cam, refX, refY, gz);
+        if (basePt && basePt.cz > 60) {
+          let sx0 = basePt.x - 10;
+          let sx1 = basePt.x + 10;
+          if (isWideBoxKind(item.kind)) {
+            let minSx = Infinity;
+            let maxSx = -Infinity;
+            const corners = [
+              [item.x0, item.y0],
+              [item.x1, item.y0],
+              [item.x1, item.y1],
+              [item.x0, item.y1]
+            ];
+            for (const [cx, cy] of corners) {
+              const cp = this.projectWorldPt(cam, cx, cy, getTerrainElevation(cx, cy));
+              if (!cp) continue;
+              if (cp.x < minSx) minSx = cp.x;
+              if (cp.x > maxSx) maxSx = cp.x;
+            }
+            if (Number.isFinite(minSx) && Number.isFinite(maxSx)) {
+              sx0 = minSx;
+              sx1 = maxSx;
+            }
+          }
+          const hillY = this.getTerrainOccluderSpanY(sx0, sx1, basePt.cz);
+          if (basePt.y > hillY + 2) {
+            const topPt = this.projectWorldPt(cam, refX, refY, gz + getEstTopZ(item.kind));
+            if (topPt && topPt.y > hillY + 2) {
+              continue; // Fully behind closer hill crest
+            }
+            if (typeof ctx.clip === 'function') {
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(0, 0, this.viewWidth, Math.max(0, Math.ceil(hillY) + 1));
+              ctx.clip();
+              drawItem(item);
+              ctx.restore();
+              continue;
+            }
+          }
+        }
+      }
+      drawItem(item);
     }
 
     // 7. Weather atmosphere overlay (Atlantic rain streaks, summer sunbeams, drifting blossoms/confetti/autumn leaves)

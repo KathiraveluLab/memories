@@ -83,6 +83,7 @@ export class MemoriesGameEngine {
     this.updateVehicles(dt);
     this.updateFuniculars(dt);
     this.updateCableCars(dt);
+    this.state.player.hasMoveInput = Math.hypot(Number(input?.x) || 0, Number(input?.y) || 0) > 0.01;
     this.updateNpcs(dt);
     this.updateJoggers(dt);
     this.syncLocalNeighborhoodLife(false);

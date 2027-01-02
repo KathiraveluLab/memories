@@ -1024,7 +1024,7 @@ class _Mixin {
           );
           const waiterPt = this.projectWorldPt(cam, ...lerpGround(doorU, 13));
           if (waiterPt && waiterPt.cz > 18) {
-            const ws = clamp(this.focal / waiterPt.cz, 0.3, 1.3);
+            const ws = clamp(this.focal / waiterPt.cz, 0.3, 10);
             ctx.fillStyle = '#1f1612';
             ctx.fillRect(waiterPt.x - 3.6 * ws, waiterPt.y - 4 * ws, 7.2 * ws, 13 * ws);
             ctx.fillStyle = '#f8fafc';
@@ -1935,7 +1935,7 @@ class _Mixin {
           this.drawLine3D(ctx, cam, [x0 + 14, y1 + 0.5, gz + 48], [x1 - 14, y1 + 0.5, gz + 48], '#cbd5e1', 1.4);
           const catPt = this.projectWorldPt(cam, x0 + 26, y1 - 4, gz + 54);
           if (catPt && catPt.cz < 420) {
-            const cs = clamp(this.focal / catPt.cz, 0.35, 1.3);
+            const cs = clamp(this.focal / catPt.cz, 0.35, 10);
             ctx.fillStyle = '#5c4b3c';
             ctx.fillRect(catPt.x - 3 * cs, catPt.y - 2 * cs, 6 * cs, 3.6 * cs);
             ctx.beginPath();
@@ -1967,7 +1967,7 @@ class _Mixin {
             }
             const fPt = this.projectWorldPt(cam, bx, by, gz + 78);
             if (fPt && fPt.cz < 580) {
-              const fs = clamp(this.focal / fPt.cz, 0.35, 1.3);
+              const fs = clamp(this.focal / fPt.cz, 0.35, 10);
               ctx.fillStyle = shadeColor('#d6cbb5', 1.0, isEvening);
               ctx.beginPath();
               ctx.arc(fPt.x, fPt.y, 2.2 * fs, 0, Math.PI * 2);
@@ -2209,7 +2209,7 @@ class _Mixin {
           // Seated tuxedo cat by wall (DSCF0985.JPG) & tabby cat peeking between merlons (DSCF1014.JPG)
           const cat1 = this.projectWorldPt(cam, cx - 28, y1 - 10, gz + 6);
           if (cat1 && cat1.cz > 18 && cat1.cz < 480) {
-            const cs = clamp(this.focal / cat1.cz, 0.35, 1.3);
+            const cs = clamp(this.focal / cat1.cz, 0.35, 10);
             ctx.fillStyle = '#18181b';
             ctx.beginPath();
             ctx.ellipse(cat1.x, cat1.y, 4 * cs, 5 * cs, 0, 0, Math.PI * 2);
@@ -2221,7 +2221,7 @@ class _Mixin {
           }
           const cat2 = this.projectWorldPt(cam, x0 + 62, y1 - 21, gz + 67);
           if (cat2 && cat2.cz > 18 && cat2.cz < 520) {
-            const cs = clamp(this.focal / cat2.cz, 0.35, 1.2);
+            const cs = clamp(this.focal / cat2.cz, 0.35, 10);
             ctx.fillStyle = '#5c4b3c';
             ctx.beginPath();
             ctx.arc(cat2.x, cat2.y, 2.8 * cs, 0, Math.PI * 2);
@@ -2529,7 +2529,7 @@ class _Mixin {
           for (let si = 0; si < 5; si += 1) {
             const sp = this.projectWorldPt(cam, cx - 26 + si * 13, y1 - 4, terraceZ + 9);
             if (sp && sp.cz > 24 && sp.cz < 580) {
-              const ss = clamp(this.focal / sp.cz, 0.3, 1.3);
+              const ss = clamp(this.focal / sp.cz, 0.3, 10);
               ctx.fillStyle = '#0f172a';
               ctx.beginPath();
               ctx.moveTo(sp.x - 4 * ss, sp.y + 9 * ss);

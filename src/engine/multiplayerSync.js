@@ -541,6 +541,7 @@ class _Mixin {
         local.direction = sv.direction;
         local.dwellRemaining = sv.dwellRemaining;
         local.yielding = Boolean(sv.yielding);
+        local.yieldReason = sv.yieldReason || null;
         local.currentStopId = sv.currentStopId || null;
         local.currentStopName = sv.currentStopName || null;
         local.nextStopName = sv.nextStopName || local.nextStopName;

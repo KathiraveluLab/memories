@@ -15,7 +15,7 @@ export function getVehicleDimensions(vehicleOrMode) {
 
 export function getVehicleLaneOffset(lineOrId) {
   const id = typeof lineOrId === 'string' ? lineOrId : lineOrId?.id;
-  // Historic Tram 28E runs along its dedicated single-track ridge rail on y = 610
+  // Historic single-track Tram 28E runs along centerline; double-track Tram 15E/24E & buses use right-hand lanes
   if (id === 'tram-28e') return 0;
   // Right-hand lane center (Portuguese driving): 2 * 13.5 = 27 center-to-center vs 21 combined bus width (6 units clear gap)
   return 13.5;
@@ -56,11 +56,16 @@ export function getWaypointLaneTarget(line, prevIdx, targetIdx, targetDir) {
   const afterStep = getNextWpStepLocal(line, targetIdx, targetDir);
   const afterWp = line.waypoints[afterStep.nextIndex] || targetWp;
   const seg2 = Math.atan2(afterWp.y - targetWp.y, afterWp.x - targetWp.x);
-  // At 90-degree corners, offset along BOTH incoming and outgoing right-hand normals so buses never drift diagonally across the centerline
-  if (Math.hypot(afterWp.x - targetWp.x, afterWp.y - targetWp.y) > 1 && Math.abs(Math.cos(seg1 - seg2)) < 0.3) {
+  // Smooth clamped miter bisector between incoming and outgoing right-hand normals at every OSM road bend
+  const bx = -Math.sin(seg1) - Math.sin(seg2);
+  const by = Math.cos(seg1) + Math.cos(seg2);
+  const bLenSq = bx * bx + by * by;
+  if (Math.hypot(afterWp.x - targetWp.x, afterWp.y - targetWp.y) > 1 && bLenSq > 0.25) {
+    const bLen = Math.sqrt(bLenSq);
+    const miterScale = Math.min(1.32, 2 / bLen) * off;
     return {
-      x: targetWp.x - Math.sin(seg1) * off - Math.sin(seg2) * off,
-      y: targetWp.y + Math.cos(seg1) * off + Math.cos(seg2) * off
+      x: targetWp.x + (bx / bLen) * miterScale,
+      y: targetWp.y + (by / bLen) * miterScale
     };
   }
   return getLanePoint(targetWp, seg1, line);
@@ -87,8 +92,8 @@ export function pointIntersectsVehicle(px, py, radius, vehicle) {
 export function isPedestrianAheadOfVehicle(vehicle, px, py, radius = DEFAULT_PLAYER_RADIUS) {
   const { halfLen, halfWidth } = getVehicleDimensions(vehicle);
   const { localX, localY } = toVehicleLocal(px, py, vehicle);
-  const inFront = localX > -halfLen - radius - 2 && localX < halfLen + VEHICLE_BRAKE_LOOKAHEAD;
-  const inLane = Math.abs(localY) < halfWidth + radius + 3;
+  const inFront = localX > -halfLen * 0.2 && localX < halfLen + VEHICLE_BRAKE_LOOKAHEAD;
+  const inLane = Math.abs(localY) < halfWidth + radius - 1;
   return inFront && inLane;
 }
 
@@ -154,26 +159,35 @@ export function isVehicleAheadOfVehicle(vehicle, other, nextHeading, stepDist = 
   const heading = Number.isFinite(nextHeading) ? nextHeading : vehicle.heading || 0;
   const fx = Math.cos(heading);
   const fy = Math.sin(heading);
+  const actualStep = { ...vehicle, x: vehicle.x + fx * stepDist, y: vehicle.y + fy * stepDist, heading };
   const stepX = vehicle.x + fx * (stepDist + 4);
   const stepY = vehicle.y + fy * (stepDist + 4);
   const curRot = { ...vehicle, heading };
   const stepped = { ...vehicle, x: stepX, y: stepY, heading };
   const otherLocal = toVehicleLocal(other.x, other.y, curRot);
 
-  // 1. Hard swept OBB overlap guard (checks next stepped position of BOTH vehicles along their active headings)
+  // 1. Hard swept OBB overlap guard on actual step (imminent), plus 4u cushion (yieldable via tie-breaker)
   const oh = other.heading || 0;
   const otherStepped = { ...other, x: other.x + Math.cos(oh) * 4, y: other.y + Math.sin(oh) * 4, heading: oh };
   if (
-    vehiclesOverlapOBB(stepped, other, 1.5) ||
-    vehiclesOverlapOBB(stepped, otherStepped, 1.0) ||
-    vehiclesOverlapOBB(curRot, other, 0.8)
+    vehiclesOverlapOBB(actualStep, other, 0.6) ||
+    vehiclesOverlapOBB(curRot, other, 0.4)
   ) {
     const turningNow = Math.cos(heading - (vehicle.heading || 0)) < 0.95;
-    const nextDist = Math.hypot(other.x - stepX, other.y - stepY);
+    const nextDist = Math.hypot(other.x - actualStep.x, other.y - actualStep.y);
+    if (!vehiclesOverlapOBB(actualStep, other, 0.15) && nextDist > curDist + 0.05) {
+      return { conflict: false, imminent: false };
+    }
     if (!turningNow && otherLocal.localX < -dims.halfLen * 0.35 && nextDist > curDist + 0.05) {
       return { conflict: false, imminent: false };
     }
     return { conflict: true, imminent: true };
+  }
+  if (
+    vehiclesOverlapOBB(stepped, other, 1.5) ||
+    vehiclesOverlapOBB(stepped, otherStepped, 1.0)
+  ) {
+    return { conflict: true, imminent: false };
   }
 
   // 2. Opposing vehicles on parallel right-hand lanes glide smoothly past each other
@@ -202,15 +216,33 @@ export function isVehicleAheadOfVehicle(vehicle, other, nextHeading, stepDist = 
 export function shouldYieldToOtherVehicle(vehicle, other, nextHeading, stepDist = 8) {
   const res = isVehicleAheadOfVehicle(vehicle, other, nextHeading, stepDist);
   if (!res.conflict) return false;
-  if (res.imminent) return true;
 
-  // If the other vehicle is paused waiting to U-turn at a terminus, let passing mainline traffic clear it cleanly
+  const otherHeading = Number.isFinite(other.intentHeading) ? other.intentHeading : (other.heading || 0);
+  const otherRes = isVehicleAheadOfVehicle(other, vehicle, otherHeading, Math.max(stepDist, 8));
+
+  if (res.imminent) {
+    const fx = Math.cos(nextHeading);
+    const fy = Math.sin(nextHeading);
+    const actualStep = { ...vehicle, x: vehicle.x + fx * stepDist, y: vehicle.y + fy * stepDist, heading: nextHeading };
+    if (vehiclesOverlapOBB(actualStep, other, 0.25)) return true;
+    if (other.waitingForUturn || other.reverseTicks > 0 || (other.courtesyHoldRemaining || 0) > 0) return false;
+    if (otherRes.conflict && !(other.dwellRemaining > 0)) {
+      if (!otherRes.imminent) return true;
+      return (
+        (vehicle.mode === 'bus' && other.mode === 'tram') ||
+        (vehicle.mode === other.mode && String(vehicle.id) > String(other.id))
+      );
+    }
+    return true;
+  }
+
+  // If the other vehicle is paused waiting to U-turn at a terminus or reversing in courtesy, let passing traffic clear it cleanly
   if (other.waitingForUturn) return false;
+  if (other.reverseTicks > 0 || (other.courtesyHoldRemaining || 0) > 0) return false;
 
   // Deterministic deadlock-free priority tie-breaker using intended heading so U-turning/turning vehicles never mutually deadlock
-  const otherHeading = Number.isFinite(other.intentHeading) ? other.intentHeading : (other.heading || 0);
-  const otherRes = isVehicleAheadOfVehicle(other, vehicle, otherHeading, stepDist);
   if (otherRes.conflict && !(other.dwellRemaining > 0)) {
+    if (otherRes.imminent) return false;
     return String(vehicle.id) > String(other.id);
   }
   return true;

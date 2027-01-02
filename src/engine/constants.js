@@ -610,21 +610,46 @@ export function circleIntersectsRect(cx, cy, radius, rect) {
   return dx * dx + dy * dy < radius * radius;
 }
 
-// Precompute real-GPS transit polyline segments for fast vehicle-lane checks
+// Precompute real-GPS transit polyline segments with a 400u spatial hash for O(1) vehicle-lane checks
+const VEHICLE_LANE_CELL = 400;
 const VEHICLE_LANE_SEGS = [];
+const VEHICLE_LANE_GRID = new Map();
+function addVehicleLaneSeg(x0, y0, x1, y1, hw) {
+  const seg = [x0, y0, x1, y1, hw];
+  VEHICLE_LANE_SEGS.push(seg);
+  const pad = hw + 36;
+  const gx0 = Math.floor((Math.min(x0, x1) - pad) / VEHICLE_LANE_CELL);
+  const gx1 = Math.floor((Math.max(x0, x1) + pad) / VEHICLE_LANE_CELL);
+  const gy0 = Math.floor((Math.min(y0, y1) - pad) / VEHICLE_LANE_CELL);
+  const gy1 = Math.floor((Math.max(y0, y1) + pad) / VEHICLE_LANE_CELL);
+  for (let gx = gx0; gx <= gx1; gx += 1) {
+    for (let gy = gy0; gy <= gy1; gy += 1) {
+      const key = `${gx},${gy}`;
+      let bucket = VEHICLE_LANE_GRID.get(key);
+      if (!bucket) {
+        bucket = [];
+        VEHICLE_LANE_GRID.set(key, bucket);
+      }
+      bucket.push(seg);
+    }
+  }
+}
 for (const line of TRANSIT_LINES) {
   const wps = line.waypoints || [];
+  const hw = line.id === 'tram-28e' ? 14 : 25;
   for (let i = 0; i < wps.length - 1; i += 1) {
-    VEHICLE_LANE_SEGS.push([wps[i].x, wps[i].y, wps[i + 1].x, wps[i + 1].y, line.mode === 'tram' ? 14 : 18]);
+    addVehicleLaneSeg(wps[i].x, wps[i].y, wps[i + 1].x, wps[i + 1].y, hw);
   }
   if (line.loopType === 'cycle' && wps.length >= 2) {
-    VEHICLE_LANE_SEGS.push([wps[wps.length - 1].x, wps[wps.length - 1].y, wps[0].x, wps[0].y, line.mode === 'tram' ? 14 : 18]);
+    addVehicleLaneSeg(wps[wps.length - 1].x, wps[wps.length - 1].y, wps[0].x, wps[0].y, hw);
   }
 }
 
 export function isPointInVehicleLane(px, py, extraMargin = 0) {
-  for (let i = 0; i < VEHICLE_LANE_SEGS.length; i += 1) {
-    const s = VEHICLE_LANE_SEGS[i];
+  const bucket = VEHICLE_LANE_GRID.get(`${Math.floor(px / VEHICLE_LANE_CELL)},${Math.floor(py / VEHICLE_LANE_CELL)}`);
+  if (!bucket) return false;
+  for (let i = 0; i < bucket.length; i += 1) {
+    const s = bucket[i];
     if (pointToSegmentProjection(px, py, s[0], s[1], s[2], s[3]).dist <= s[4] + extraMargin) {
       return true;
     }
@@ -766,6 +791,23 @@ export function getNextWaypointIndex(line, currentIndex, direction) {
     nextIdx = 1;
   }
   return { nextIndex: nextIdx, nextDirection: nextDir };
+}
+
+export function getPrevWaypointIndex(line, currentIndex, direction) {
+  const len = line.waypoints.length;
+  if (line.loopType === 'cycle') {
+    return { prevIndex: (currentIndex - 1 + len) % len, prevDirection: 1 };
+  }
+  let prevIdx = currentIndex - direction;
+  let prevDir = direction;
+  if (prevIdx < 0) {
+    prevDir = -1;
+    prevIdx = 1;
+  } else if (prevIdx >= len) {
+    prevDir = 1;
+    prevIdx = len - 2;
+  }
+  return { prevIndex: prevIdx, prevDirection: prevDir };
 }
 
 export function findUpcomingStopName(line, fromIndex, direction) {

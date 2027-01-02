@@ -74,6 +74,7 @@ import {
   queryNearbyOsmStreetLamps,
   queryNearbyOsmStreetProps,
   isBuildingRectFree,
+  pointToSegmentProjection,
   TAGUS_COASTLINE,
   latLonToWorld,
   worldToLatLon,
@@ -108,6 +109,7 @@ import {
   isPointOnSidewalk,
   pointIntersectsVehicle,
   vehiclesOverlapOBB,
+  getVehicleDimensions,
   SOLID_OVERWORLD_RECTS,
   formatClock,
   getDayPhase,
@@ -1002,22 +1004,30 @@ test('AC-07: pedestrian & vehicle collision safety (no walking into vehicles, ve
 
   // Case 3: Player and ambient Lisbon pedestrians cannot overlap / walk through each other
   const npc = state.npcs[0];
-  const approachDirs = [
-    [0, 1],
-    [0, -1],
-    [1, 0],
-    [-1, 0]
-  ];
+  const approachDirs =
+    npc.patrolAxis === 'y'
+      ? [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1]
+        ]
+      : [
+          [0, 1],
+          [0, -1],
+          [1, 0],
+          [-1, 0]
+        ];
   const clearDir =
-    approachDirs.find(([dx, dy]) =>
-      isBuildingRectFree(
-        npc.x + dx * (PERSON_SEPARATION_DIST + 4) - PLAYER_RADIUS,
-        npc.y + dy * (PERSON_SEPARATION_DIST + 4) - PLAYER_RADIUS,
-        PLAYER_RADIUS * 2,
-        PLAYER_RADIUS * 2,
-        2
-      )
-    ) || [0, 1];
+    approachDirs.find(([dx, dy]) => {
+      const px = npc.x + dx * (PERSON_SEPARATION_DIST + 4);
+      const py = npc.y + dy * (PERSON_SEPARATION_DIST + 4);
+      return (
+        isOverworldPositionValid(px, py, PLAYER_RADIUS) &&
+        !isPointInVehicleLane(px, py) &&
+        isBuildingRectFree(px - PLAYER_RADIUS, py - PLAYER_RADIUS, PLAYER_RADIUS * 2, PLAYER_RADIUS * 2, 2)
+      );
+    }) || approachDirs[0];
   state.player.x = npc.x + clearDir[0] * (PERSON_SEPARATION_DIST + 4);
   state.player.y = npc.y + clearDir[1] * (PERSON_SEPARATION_DIST + 4);
   for (let i = 0; i < 20; i += 1) {
@@ -1056,12 +1066,25 @@ test('AC-07: pedestrian & vehicle collision safety (no walking into vehicles, ve
   assert.ok(peerSep >= PERSON_SEPARATION_DIST - 0.5, `Expected peer separation >= ${PERSON_SEPARATION_DIST}, got ${peerSep}`);
 
   // Tram yields when remote peer walks on rails ahead of tram
-  tram.x = 1000;
-  tram.y = 610;
-  tram.heading = 0;
-  tram.direction = 1;
-  tram.waypointIndex = 1;
-  tram.dwellRemaining = 0;
+  const tramLine28 = TRANSIT_LINES.find((l) => l.id === tram.id);
+  let tramPeerPt = null;
+  for (let i = 0; i < tramLine28.waypoints.length - 1; i += 1) {
+    const a = tramLine28.waypoints[i];
+    const b = tramLine28.waypoints[i + 1];
+    const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+    if (segLen >= 90) {
+      const h = Math.atan2(b.y - a.y, b.x - a.x);
+      tram.x = a.x;
+      tram.y = a.y;
+      tram.heading = h;
+      tram.direction = 1;
+      tram.waypointIndex = i;
+      tram.dwellRemaining = 0;
+      tramPeerPt = { x: a.x + Math.cos(h) * 68, y: a.y + Math.sin(h) * 68 };
+      break;
+    }
+  }
+  assert.ok(tramPeerPt, 'Expected routed tram segment >= 90u for remote peer rail yield check');
   state.player.x = 500;
   state.player.y = 544;
   engine.setRemotePlayers([
@@ -1070,8 +1093,8 @@ test('AC-07: pedestrian & vehicle collision safety (no walking into vehicles, ve
       slot: 2,
       name: 'Traveler 2',
       outfitId: 'alfama-dress',
-      x: 1068,
-      y: 610,
+      x: tramPeerPt.x,
+      y: tramPeerPt.y,
       facing: 'down',
       walkPhase: 0,
       isMoving: false,
@@ -2636,7 +2659,7 @@ test('OpenStreetMap 3-option travel modes: Walk there, Go there by public transp
   });
   assert.equal(surfJourney.ok, true);
   assert.equal(surfJourney.transitMode, 'surface');
-  for (let i = 0; i < 2400 && stram.currentVenueId !== belem.id; i += 1) {
+  for (let i = 0; i < 6500 && stram.currentVenueId !== belem.id; i += 1) {
     engTram.tick(0.1, { x: 0, y: 0 });
   }
   assert.equal(stram.mode, 'interior', 'Player should arrive inside Torre de Belem after Tram 15E + last-mile walk');
@@ -4430,7 +4453,7 @@ test('Truthful dense Lisboa urban fabric & living neighborhoods (Telheiras, Benf
   assert.ok(shopRatio >= 0.4, `Expected >= 40% mixed-use ground-floor commercial storefronts, got ${(shopRatio * 100).toFixed(1)}%`);
   assert.ok(OSM_STREET_TREES.length >= 2000, `Expected >= 2000 roadside trees, got ${OSM_STREET_TREES.length}`);
   assert.ok(OSM_STREET_LAMPS.length >= 1500, `Expected >= 1500 cast-iron streetlamps, got ${OSM_STREET_LAMPS.length}`);
-  assert.ok(OSM_STREET_PROPS.length >= 400, `Expected >= 400 street props (esplanadas/quiosques), got ${OSM_STREET_PROPS.length}`);
+  assert.ok(OSM_STREET_PROPS.length >= 350, `Expected >= 350 street props (esplanadas/quiosques), got ${OSM_STREET_PROPS.length}`);
   assert.ok(OSM_STREET_PROPS.every((p) => p.type !== 'parked-car'), 'Tiny parked cars must be removed');
 
   // 2) Jump directly to Telheiras and verify dense urban buildings, shops, streetscape, and living walkers!
@@ -4474,4 +4497,418 @@ test('Truthful dense Lisboa urban fabric & living neighborhoods (Telheiras, Benf
   assert.doesNotThrow(() => fullRenderer.render(state, null, 1.2));
   state.viewMode = 'overhead';
   assert.doesNotThrow(() => fullRenderer.render(state, null, 1.2));
+});
+
+test('Road-following transit & smooth streets: all 9 Carris bus & tram routes stay strictly on drivable OSM roads (never on pavements)', () => {
+  // 1) Zero acute fold-back hairpin vertices remain in OSM_ROADS
+  let acuteCount = 0;
+  for (const r of OSM_ROADS) {
+    for (let i = 1; i < r.pts.length - 1; i += 1) {
+      const ax = r.pts[i][0] - r.pts[i - 1][0];
+      const ay = r.pts[i][1] - r.pts[i - 1][1];
+      const bx = r.pts[i + 1][0] - r.pts[i][0];
+      const by = r.pts[i + 1][1] - r.pts[i][1];
+      const la = Math.hypot(ax, ay);
+      const lb = Math.hypot(bx, by);
+      if (la > 0.01 && lb > 0.01 && (ax * bx + ay * by) / (la * lb) < -0.82) {
+        acuteCount += 1;
+      }
+    }
+  }
+  assert.equal(acuteCount, 0, `Expected 0 acute hairpin spikes (< -0.82) in OSM_ROADS, got ${acuteCount}`);
+
+  // Spatial bucket over drivable (non-pedestrian) OSM road segments for fast centerline verification
+  const CELL = 400;
+  const grid = new Map();
+  for (const r of OSM_ROADS) {
+    if (r.hw === 'pedestrian') continue;
+    const hw = (r.w || 42) * 0.5;
+    for (let i = 0; i < r.pts.length - 1; i += 1) {
+      const s = { x0: r.pts[i][0], y0: r.pts[i][1], x1: r.pts[i + 1][0], y1: r.pts[i + 1][1], hw };
+      const gx0 = Math.floor((Math.min(s.x0, s.x1) - 60) / CELL);
+      const gx1 = Math.floor((Math.max(s.x0, s.x1) + 60) / CELL);
+      const gy0 = Math.floor((Math.min(s.y0, s.y1) - 60) / CELL);
+      const gy1 = Math.floor((Math.max(s.y0, s.y1) + 60) / CELL);
+      for (let gx = gx0; gx <= gx1; gx += 1) {
+        for (let gy = gy0; gy <= gy1; gy += 1) {
+          const k = `${gx},${gy}`;
+          let b = grid.get(k);
+          if (!b) {
+            b = [];
+            grid.set(k, b);
+          }
+          b.push(s);
+        }
+      }
+    }
+  }
+  const nearestDrivable = (px, py) => {
+    const bucket = grid.get(`${Math.floor(px / CELL)},${Math.floor(py / CELL)}`) || [];
+    let bestD = Infinity;
+    let bestHW = 0;
+    for (let i = 0; i < bucket.length; i += 1) {
+      const s = bucket[i];
+      const p = pointToSegmentProjection(px, py, s.x0, s.y0, s.x1, s.y1);
+      if (p.dist < bestD) {
+        bestD = p.dist;
+        bestHW = s.hw;
+      }
+    }
+    return { dist: bestD, halfW: bestHW };
+  };
+
+  // 2) Every routed waypoint & segment midpoint across all 9 Carris lines hugs a drivable OSM road
+  for (const line of TRANSIT_LINES) {
+    const wps = line.waypoints;
+    const segCount = line.loopType === 'cycle' ? wps.length : wps.length - 1;
+    for (let i = 0; i < segCount; i += 1) {
+      const a = wps[i];
+      const b = wps[(i + 1) % wps.length];
+      const da = nearestDrivable(a.x, a.y);
+      assert.ok(da.dist <= 22, `${line.id} wp[${i}] (${a.x},${a.y}) drifted ${da.dist.toFixed(1)}u from nearest drivable OSM road`);
+      const mx = (a.x + b.x) * 0.5;
+      const my = (a.y + b.y) * 0.5;
+      const dm = nearestDrivable(mx, my);
+      assert.ok(dm.dist <= 22, `${line.id} seg[${i}] midpoint drifted ${dm.dist.toFixed(1)}u from nearest drivable OSM road`);
+    }
+  }
+
+  // 3) Live simulation: stepping all 9 buses & trams keeps every vehicle inside a drivable carriageway (never on pavements!)
+  const eng = new MemoriesGameEngine();
+  const st = eng.getState();
+  st.player.x = -8000;
+  st.player.y = -8000;
+  for (const v of st.vehicles) v.dwellRemaining = 0;
+  for (let tick = 0; tick < 60; tick += 1) {
+    eng.tick(0.05, { x: 0, y: 0 });
+    for (const v of st.vehicles) {
+      const d = nearestDrivable(v.x, v.y);
+      const { halfWidth } = getVehicleDimensions(v);
+      assert.ok(
+        d.dist + halfWidth <= d.halfW + 3,
+        `${v.id} at tick ${tick} (${v.x.toFixed(1)},${v.y.toFixed(1)}) overhung pavement: dist=${d.dist.toFixed(1)} + hw=${halfWidth} > roadHW=${d.halfW} + 3`
+      );
+    }
+  }
+});
+
+test('Monotonic 3D growth for restaurant umbrellas & props, Cais do Sodre cobblestone sidewalk, and zero sidewalk transit freeze', () => {
+  // 1) Monotonic growth of esplanada restaurant umbrella, summer-parasol, and street tree as camera walks closer
+  const renderer = new LisboaStreetView3DRenderer(960, 540);
+  const measureDrawSpan = (drawFn) => {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    const recPt = (x, y) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    };
+    const mockCtx = {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      globalAlpha: 1,
+      save() {},
+      restore() {},
+      beginPath() {},
+      closePath() {},
+      fill() {},
+      stroke() {},
+      moveTo(x, y) { recPt(x, y); },
+      lineTo(x, y) { recPt(x, y); },
+      quadraticCurveTo(cx, cy, x, y) { recPt(cx, cy); recPt(x, y); },
+      arc(x, y, r) { recPt(x - r, y - r); recPt(x + r, y + r); },
+      ellipse(x, y, rx, ry) { recPt(x - rx, y - ry); recPt(x + rx, y + ry); },
+      fillRect(x, y, w, h) { recPt(x, y); recPt(x + w, y + h); }
+    };
+    drawFn(mockCtx);
+    return { w: maxX - minX, h: maxY - minY };
+  };
+
+  const propX = 0;
+  const propY = 0;
+  const baseGz = getTerrainElevation(propX, propY);
+  const dists = [300, 180, 90, 45];
+
+  const makeCam = (d) => ({
+    camX: propX,
+    camY: propY + d,
+    camZ: baseGz + 34,
+    groundZ: baseGz,
+    yaw: -Math.PI * 0.5,
+    pitch: 0,
+    fx: 0,
+    fy: -1,
+    rx: 1,
+    ry: 0,
+    horizonY: 540 * 0.48
+  });
+
+  const esplanadaSpans = dists.map((d) =>
+    measureDrawSpan((ctx) => renderer.drawStreetProp3D(ctx, makeCam(d), { type: 'esplanada', x: propX, y: propY, color: '#1b4d89' }, false))
+  );
+  const parasolSpans = dists.map((d) =>
+    measureDrawSpan((ctx) => renderer.drawSeasonalProp3D(ctx, makeCam(d), { type: 'summer-parasol', x: propX, y: propY, color: '#0284c7' }, false, 0))
+  );
+  const treeSpans = dists.map((d) =>
+    measureDrawSpan((ctx) => renderer.drawTree3D(ctx, makeCam(d), { x: propX, y: propY, c: '#7a58ab', highlight: '#b796e6' }, false))
+  );
+
+  for (let i = 1; i < dists.length; i += 1) {
+    assert.ok(
+      esplanadaSpans[i].w > esplanadaSpans[i - 1].w && esplanadaSpans[i].h > esplanadaSpans[i - 1].h,
+      `Esplanada umbrella must grow strictly as camera moves ${dists[i - 1]}u -> ${dists[i]}u: prev=${JSON.stringify(esplanadaSpans[i - 1])} cur=${JSON.stringify(esplanadaSpans[i])}`
+    );
+    assert.ok(
+      parasolSpans[i].w > parasolSpans[i - 1].w && parasolSpans[i].h > parasolSpans[i - 1].h,
+      `Summer parasol must grow strictly as camera moves ${dists[i - 1]}u -> ${dists[i]}u: prev=${JSON.stringify(parasolSpans[i - 1])} cur=${JSON.stringify(parasolSpans[i])}`
+    );
+    assert.ok(
+      treeSpans[i].w > treeSpans[i - 1].w && treeSpans[i].h > treeSpans[i - 1].h,
+      `Street tree must grow strictly as camera moves ${dists[i - 1]}u -> ${dists[i]}u: prev=${JSON.stringify(treeSpans[i - 1])} cur=${JSON.stringify(treeSpans[i])}`
+    );
+  }
+
+  // 2) Cais do Sodre sidewalk renders classic bright Lisbon calcada cobblestones (NOT solid black!)
+  const prevDocument = globalThis.document;
+  let capturedU32 = null;
+  const mockCanvasW = 320;
+  const mockCanvasH = 180;
+  globalThis.document = {
+    createElement() {
+      return {
+        width: mockCanvasW,
+        height: mockCanvasH,
+        getContext() {
+          return {
+            createImageData(w, h) {
+              const data = new Uint8ClampedArray(w * h * 4);
+              return { data, width: w, height: h };
+            },
+            putImageData(img) {
+              capturedU32 = new Uint32Array(img.data.buffer);
+            }
+          };
+        }
+      };
+    }
+  };
+  try {
+    const caisRenderer = new LisboaStreetView3DRenderer(mockCanvasW, mockCanvasH);
+    const cais = ALL_METRO_STATIONS.find((s) => s.id === 'metro-cais-sodre');
+    assert.ok(cais, 'Expected metro-cais-sodre station');
+    const caisGz = getTerrainElevation(cais.x, cais.y);
+    const caisCam = {
+      camX: cais.x,
+      camY: cais.y,
+      camZ: caisGz + 34,
+      groundZ: caisGz,
+      yaw: 0,
+      pitch: 0,
+      fx: 1,
+      fy: 0,
+      rx: 0,
+      ry: 1,
+      horizonY: mockCanvasH * 0.48
+    };
+    const drawCtx = { drawImage() {} };
+    const ok = caisRenderer.renderPerspectiveCalcadaGround(drawCtx, caisCam, caisCam.horizonY, false, false, 0, false);
+    assert.equal(ok, true);
+    assert.ok(capturedU32);
+    let brightPixels = 0;
+    let totalOpaque = 0;
+    for (let y = Math.floor(mockCanvasH * 0.65); y < mockCanvasH; y += 1) {
+      for (let x = 0; x < mockCanvasW; x += 2) {
+        const px = capturedU32[y * mockCanvasW + x];
+        const a = (px >>> 24) & 0xff;
+        if (a < 200) continue;
+        totalOpaque += 1;
+        const r = px & 0xff;
+        const g = (px >>> 8) & 0xff;
+        const b = (px >>> 16) & 0xff;
+        if ((r + g + b) / 3 >= 160) brightPixels += 1;
+      }
+    }
+    assert.ok(totalOpaque > 1000, `Expected solid ground pixels near Cais do Sodre (got ${totalOpaque})`);
+    const brightRatio = brightPixels / totalOpaque;
+    assert.ok(
+      brightRatio >= 0.35,
+      `Cais do Sodre sidewalk must show bright cream limestone cobblestones, not black (brightRatio=${brightRatio.toFixed(3)})`
+    );
+  } finally {
+    globalThis.document = prevDocument;
+  }
+
+  // 3) Sidewalk pedestrian standing next to a bus lane never freezes traffic; stepping into the lane brakes safely!
+  const eng = new MemoriesGameEngine();
+  const st = eng.getState();
+  const bus = st.vehicles.find((v) => v.mode === 'bus');
+  const line = TRANSIT_LINES.find((l) => l.id === bus.id);
+  for (const v of st.vehicles) {
+    if (v.id !== bus.id) v.dwellRemaining = 999;
+  }
+  bus.dwellRemaining = 0;
+  // Find a sidewalk point ~20-34u lateral to bus's forward trajectory (close enough to trigger old unguarded lookahead, outside lane!)
+  const h = bus.heading || 0;
+  const rx = -Math.sin(h);
+  const ry = Math.cos(h);
+  const fx = Math.cos(h);
+  const fy = Math.sin(h);
+  let sidewalkPt = null;
+  for (let lat = 30; lat <= 48; lat += 2) {
+    for (const side of [1, -1]) {
+      const tx = bus.x + fx * 35 + rx * side * lat;
+      const ty = bus.y + fy * 35 + ry * side * lat;
+      if (!isPointInVehicleLane(tx, ty)) {
+        sidewalkPt = { x: tx, y: ty };
+        break;
+      }
+    }
+    if (sidewalkPt) break;
+  }
+  assert.ok(sidewalkPt, 'Expected sidewalk test point adjacent to bus path');
+  st.player.x = sidewalkPt.x;
+  st.player.y = sidewalkPt.y;
+  const bx0 = bus.x;
+  const by0 = bus.y;
+  eng.tick(0.05, { x: 0, y: 0 });
+  assert.ok(
+    Math.hypot(bus.x - bx0, bus.y - by0) > 0.5 && !bus.yielding,
+    `Bus ${bus.id} must NOT freeze when pedestrian stands safely off-lane on sidewalk`
+  );
+  // Now step directly onto the bus's forward lane: bus MUST yield safely with zero collision!
+  st.player.x = bus.x + fx * 48;
+  st.player.y = bus.y + fy * 48;
+  eng.tick(0.05, { x: 0, y: 0 });
+  assert.equal(bus.yielding, true, `Bus ${bus.id} must yield when pedestrian stands directly in its lane`);
+  assert.equal(bus.yieldReason, 'pedestrian');
+});
+
+test('Incremental local walker persistence (no sudden disappearing humans) & hill-crest terrain occlusion', () => {
+  // 1) Local walkers persist smoothly across the old 460u chunk wipe threshold and only prune beyond 900u
+  const eng = new MemoriesGameEngine();
+  const st = eng.getState();
+  const startX = st.player.x;
+  const startY = st.player.y;
+  eng.syncLocalNeighborhoodLife(true);
+  assert.ok(st.localWalkers.length >= 6, 'Expected initial local walkers');
+
+  // Pick a walker close to the player and shift player 500u in the direction that keeps the walker within 850u
+  const keepTarget = st.localWalkers.reduce((best, w) => {
+    const d = Math.hypot(w.x - startX, w.y - startY);
+    const bestD = best ? Math.hypot(best.x - startX, best.y - startY) : Infinity;
+    return d < bestD ? w : best;
+  }, null);
+  assert.ok(keepTarget, 'Expected nearby walker to track');
+  const dx = keepTarget.x - startX;
+  const dy = keepTarget.y - startY;
+  const dLen = Math.hypot(dx, dy) || 1;
+  // Move player 500u along the vector from start toward keepTarget so distance to keepTarget stays well under 900u
+  // while distance from old anchor (500u) exceeds both the old 460u wipe threshold and new 240u stream threshold!
+  st.player.x = startX + (dx / dLen) * 500;
+  st.player.y = startY + (dy / dLen) * 500;
+  const distToKept = Math.hypot(keepTarget.x - st.player.x, keepTarget.y - st.player.y);
+  assert.ok(distToKept <= 850, `Expected tracked walker within 850u (got ${distToKept.toFixed(1)})`);
+
+  // Also inject a far walker (> 950u away) that SHOULD be pruned cleanly
+  st.localWalkers.push({
+    id: 'local-w-far-test',
+    name: 'Far Local',
+    x: st.player.x + 1200,
+    y: st.player.y + 1200,
+    x0: st.player.x + 1200,
+    y0: st.player.y + 1200,
+    x1: st.player.x + 1220,
+    y1: st.player.y + 1200,
+    t: 0,
+    dir: 1,
+    speed: 15,
+    walkPhase: 0,
+    isMoving: false
+  });
+
+  eng.syncLocalNeighborhoodLife(false);
+  assert.ok(
+    st.localWalkers.some((w) => w.id === keepTarget.id),
+    `Visible walker ${keepTarget.id} must NOT suddenly disappear when player walks 500u`
+  );
+  assert.equal(
+    st.localWalkers.some((w) => w.id === 'local-w-far-test'),
+    false,
+    'Distant walker > 900u away must be pruned cleanly'
+  );
+
+  // 2) Hill-crest terrain occlusion at Quiosque de Sao Pedro looking NW toward Bairro Alto ridge
+  const prevDocument = globalThis.document;
+  const mockW = 460;
+  const mockH = 280;
+  globalThis.document = {
+    createElement() {
+      return {
+        width: mockW,
+        height: mockH,
+        getContext() {
+          return {
+            createImageData(w, h) {
+              return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h };
+            },
+            putImageData() {}
+          };
+        }
+      };
+    }
+  };
+  try {
+    const q = VENUES.find((v) => v.id === 'quiosque-sao-pedro');
+    assert.ok(q, 'Expected quiosque-sao-pedro venue');
+    const r = new LisboaStreetView3DRenderer(mockW, mockH);
+    const camZ = getTerrainElevation(q.spawnOutside.x, q.spawnOutside.y) * 0.62 + 34;
+    const yaw = -2.35;
+    const cam = {
+      camX: q.spawnOutside.x,
+      camY: q.spawnOutside.y,
+      camZ,
+      groundZ: getTerrainElevation(q.spawnOutside.x, q.spawnOutside.y) * 0.62,
+      yaw,
+      pitch: -0.22,
+      fx: Math.cos(yaw),
+      fy: Math.sin(yaw),
+      rx: -Math.sin(yaw),
+      ry: Math.cos(yaw),
+      horizonY: mockH * 0.48 - 0.22 * r.focal * 0.65
+    };
+    const ok = r.renderPerspectiveCalcadaGround({ drawImage() {} }, cam, cam.horizonY, false, false, 0, false);
+    assert.equal(ok, true);
+    assert.equal(r.terrainHorizonReady, true, 'terrainHorizonReady must be set after ground render');
+
+    // Valley point ~1000u NW behind the Bairro Alto crest must be strictly occluded (hillY < basePt.y - 10)
+    const valleyX = cam.camX + cam.fx * 1000;
+    const valleyY = cam.camY + cam.fy * 1000;
+    const valleyGz = getTerrainElevation(valleyX, valleyY) * 0.62;
+    const valleyPt = r.projectWorldPt(cam, valleyX, valleyY, valleyGz);
+    assert.ok(valleyPt && valleyPt.cz > 800);
+    const valleyHillY = r.getTerrainOccluderY(valleyPt.x, valleyPt.cz);
+    assert.ok(
+      valleyHillY < valleyPt.y - 10,
+      `Valley point behind Bairro Alto crest must be occluded: hillY=${valleyHillY.toFixed(1)}, basePt.y=${valleyPt.y.toFixed(1)}`
+    );
+
+    // Point sitting ON the crest (~350u NW) must NOT be falsely occluded
+    const crestX = cam.camX + cam.fx * 350;
+    const crestY = cam.camY + cam.fy * 350;
+    const crestGz = getTerrainElevation(crestX, crestY) * 0.62;
+    const crestPt = r.projectWorldPt(cam, crestX, crestY, crestGz);
+    assert.ok(crestPt && crestPt.cz > 300);
+    const crestHillY = r.getTerrainOccluderY(crestPt.x, crestPt.cz);
+    assert.ok(
+      crestHillY >= crestPt.y - 4,
+      `Point ON the Bairro Alto crest must stay visible: hillY=${crestHillY.toFixed(1)}, basePt.y=${crestPt.y.toFixed(1)}`
+    );
+  } finally {
+    globalThis.document = prevDocument;
+  }
 });

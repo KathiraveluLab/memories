@@ -1238,6 +1238,8 @@ class _Mixin {
       ctx.strokeStyle = line.color || 'rgba(27, 122, 92, 0.45)';
       ctx.globalAlpha = 0.44;
       ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       ctx.setLineDash([12, 10]);
       ctx.beginPath();
       line.waypoints.forEach((wp, idx) => {
@@ -1249,43 +1251,34 @@ class _Mixin {
       ctx.restore();
     }
 
-    // Draw steel Lisbon streetcar rails for all 3 Carris Tram routes (28E, 15E Belem, 24E Rato)
+    // Draw steel Lisbon streetcar rails strictly along routed perpendicular normals for all 3 Carris Tram routes (28E, 15E, 24E)
     for (const line of TRANSIT_LINES) {
       if (line.mode !== 'tram') continue;
+      const wps = line.waypoints || [];
+      const segCount = line.loopType === 'cycle' ? wps.length : wps.length - 1;
       ctx.save();
       ctx.strokeStyle = '#535e6b';
       ctx.lineWidth = 2.4;
-      for (let i = 0; i < line.waypoints.length - 1; i += 1) {
-        const a = line.waypoints[i];
-        const b = line.waypoints[i + 1];
-        const horiz = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
-        if (horiz) {
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y - 7);
-          ctx.lineTo(b.x, b.y - 7);
-          ctx.moveTo(a.x, a.y + 7);
-          ctx.lineTo(b.x, b.y + 7);
-          ctx.stroke();
-        } else {
-          ctx.beginPath();
-          ctx.moveTo(a.x - 7, a.y);
-          ctx.lineTo(b.x - 7, b.y);
-          ctx.moveTo(a.x + 7, a.y);
-          ctx.lineTo(b.x + 7, b.y);
-          ctx.stroke();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const railOffsets = line.id === 'tram-28e' ? [-6.5, 6.5] : [-19, -8, 8, 19];
+      for (const side of railOffsets) {
+        ctx.beginPath();
+        for (let i = 0; i < segCount; i += 1) {
+          const a = wps[i];
+          const b = wps[(i + 1) % wps.length];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const len = Math.hypot(dx, dy);
+          if (len < 0.5) continue;
+          const nx = (-dy / len) * side;
+          const ny = (dx / len) * side;
+          ctx.moveTo(a.x + nx, a.y + ny);
+          ctx.lineTo(b.x + nx, b.y + ny);
         }
+        ctx.stroke();
       }
       ctx.restore();
-    }
-
-    const tramY = 610;
-    ctx.strokeStyle = 'rgba(72, 66, 58, 0.34)';
-    ctx.lineWidth = 2;
-    for (let tx = 200; tx <= 2200; tx += 16) {
-      ctx.beginPath();
-      ctx.moveTo(tx, tramY - 10);
-      ctx.lineTo(tx, tramY + 10);
-      ctx.stroke();
     }
   }
 

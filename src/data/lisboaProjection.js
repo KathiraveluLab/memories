@@ -68,15 +68,71 @@ export function isPointInTagusRiver(wx, wy, buffer = 0) {
   return wy > coastY - buffer;
 }
 
+// Sanitize acute fold-back hairpin spikes & duplicate vertices in OSM_ROADS before building segments
+for (let ri = 0; ri < OSM_ROADS.length; ri += 1) {
+  const r = OSM_ROADS[ri];
+  if (!Array.isArray(r.pts) || r.pts.length < 2) continue;
+  const dedup = [r.pts[0]];
+  for (let i = 1; i < r.pts.length; i += 1) {
+    const prev = dedup[dedup.length - 1];
+    if (Math.hypot(r.pts[i][0] - prev[0], r.pts[i][1] - prev[1]) >= 2) {
+      dedup.push(r.pts[i]);
+    }
+  }
+  if (dedup.length < 2) dedup.push(r.pts[r.pts.length - 1]);
+  let changed = true;
+  let guard = 0;
+  while (changed && dedup.length >= 3 && guard < 12) {
+    changed = false;
+    guard += 1;
+    for (let i = 1; i < dedup.length - 1; i += 1) {
+      const ax = dedup[i][0] - dedup[i - 1][0];
+      const ay = dedup[i][1] - dedup[i - 1][1];
+      const bx = dedup[i + 1][0] - dedup[i][0];
+      const by = dedup[i + 1][1] - dedup[i][1];
+      const la = Math.hypot(ax, ay);
+      const lb = Math.hypot(bx, by);
+      if (la > 0.01 && lb > 0.01 && (ax * bx + ay * by) / (la * lb) < -0.78) {
+        dedup.splice(i, 1);
+        changed = true;
+        i -= 1;
+      }
+    }
+  }
+  if (dedup.length >= 2) {
+    r.pts = dedup;
+  }
+}
+
 // Spatial hash index over all OSM road segments for O(1) rendering, collision, and street-name lookups
 export const ROAD_GRID_CELL = 500;
 export const OSM_ROAD_SEGMENTS = [];
 const ROAD_GRID = new Map();
+const ROAD_IDX_TO_SEGS = new Map();
+
+function insertRoadSegIntoGrid(seg) {
+  const gx0 = Math.floor(seg.minX / ROAD_GRID_CELL);
+  const gx1 = Math.floor(seg.maxX / ROAD_GRID_CELL);
+  const gy0 = Math.floor(seg.minY / ROAD_GRID_CELL);
+  const gy1 = Math.floor(seg.maxY / ROAD_GRID_CELL);
+  for (let gx = gx0; gx <= gx1; gx += 1) {
+    for (let gy = gy0; gy <= gy1; gy += 1) {
+      const key = `${gx},${gy}`;
+      let bucket = ROAD_GRID.get(key);
+      if (!bucket) {
+        bucket = [];
+        ROAD_GRID.set(key, bucket);
+      }
+      if (!bucket.includes(seg)) bucket.push(seg);
+    }
+  }
+}
 
 for (let ri = 0; ri < OSM_ROADS.length; ri += 1) {
   const road = OSM_ROADS[ri];
   const pts = road.pts;
   const halfW = (road.w || 42) * 0.5;
+  const segList = [];
   for (let i = 0; i < pts.length - 1; i += 1) {
     const [x0, y0] = pts[i];
     const [x1, y1] = pts[i + 1];
@@ -98,21 +154,29 @@ for (let ri = 0; ri < OSM_ROADS.length; ri += 1) {
       maxY: Math.max(y0, y1) + halfW
     };
     OSM_ROAD_SEGMENTS.push(seg);
+    segList.push(seg);
+    insertRoadSegIntoGrid(seg);
+  }
+  ROAD_IDX_TO_SEGS.set(ri, segList);
+}
 
-    const gx0 = Math.floor(seg.minX / ROAD_GRID_CELL);
-    const gx1 = Math.floor(seg.maxX / ROAD_GRID_CELL);
-    const gy0 = Math.floor(seg.minY / ROAD_GRID_CELL);
-    const gy1 = Math.floor(seg.maxY / ROAD_GRID_CELL);
-    for (let gx = gx0; gx <= gx1; gx += 1) {
-      for (let gy = gy0; gy <= gy1; gy += 1) {
-        const key = `${gx},${gy}`;
-        let bucket = ROAD_GRID.get(key);
-        if (!bucket) {
-          bucket = [];
-          ROAD_GRID.set(key, bucket);
-        }
-        bucket.push(seg);
-      }
+export function widenOsmRoadForTransit(roadIndexSet, minWidth = 56) {
+  for (const ri of roadIndexSet) {
+    const road = OSM_ROADS[ri];
+    if (!road || (road.w || 0) >= minWidth) continue;
+    road.w = minWidth;
+    const halfW = minWidth * 0.5;
+    const segs = ROAD_IDX_TO_SEGS.get(ri);
+    if (!segs) continue;
+    for (let i = 0; i < segs.length; i += 1) {
+      const seg = segs[i];
+      seg.w = minWidth;
+      seg.halfW = halfW;
+      seg.minX = Math.min(seg.x0, seg.x1) - halfW;
+      seg.maxX = Math.max(seg.x0, seg.x1) + halfW;
+      seg.minY = Math.min(seg.y0, seg.y1) - halfW;
+      seg.maxY = Math.max(seg.y0, seg.y1) + halfW;
+      insertRoadSegIntoGrid(seg);
     }
   }
 }
@@ -374,9 +438,42 @@ export function queryNearbyOsmStreetProps(wx, wy, radius = 1150) {
   return queryPointGrid(PROP_GRID, wx, wy, radius);
 }
 
-export function isPointClearOfTransit(px, py, transitSegments = [], pad = 34) {
+const TRANSIT_SEG_CELL = 400;
+const TRANSIT_SEG_GRID = new Map();
+let INDEXED_TRANSIT_SEGS = null;
+
+export function indexTransitSegments(transitSegments = []) {
+  TRANSIT_SEG_GRID.clear();
+  INDEXED_TRANSIT_SEGS = transitSegments;
   for (let i = 0; i < transitSegments.length; i += 1) {
     const seg = transitSegments[i];
+    const pad = (seg.halfW || 18) + 64;
+    const gx0 = Math.floor((Math.min(seg.x0, seg.x1) - pad) / TRANSIT_SEG_CELL);
+    const gx1 = Math.floor((Math.max(seg.x0, seg.x1) + pad) / TRANSIT_SEG_CELL);
+    const gy0 = Math.floor((Math.min(seg.y0, seg.y1) - pad) / TRANSIT_SEG_CELL);
+    const gy1 = Math.floor((Math.max(seg.y0, seg.y1) + pad) / TRANSIT_SEG_CELL);
+    for (let gx = gx0; gx <= gx1; gx += 1) {
+      for (let gy = gy0; gy <= gy1; gy += 1) {
+        const key = `${gx},${gy}`;
+        let bucket = TRANSIT_SEG_GRID.get(key);
+        if (!bucket) {
+          bucket = [];
+          TRANSIT_SEG_GRID.set(key, bucket);
+        }
+        bucket.push(seg);
+      }
+    }
+  }
+}
+
+export function isPointClearOfTransit(px, py, transitSegments = [], pad = 34) {
+  if (!transitSegments || transitSegments.length === 0) return true;
+  const list =
+    transitSegments === INDEXED_TRANSIT_SEGS
+      ? TRANSIT_SEG_GRID.get(`${Math.floor(px / TRANSIT_SEG_CELL)},${Math.floor(py / TRANSIT_SEG_CELL)}`) || []
+      : transitSegments;
+  for (let i = 0; i < list.length; i += 1) {
+    const seg = list[i];
     const p = pointToSegmentProjection(px, py, seg.x0, seg.y0, seg.x1, seg.y1);
     if (p.dist < (seg.halfW || 18) + pad) return false;
   }
@@ -385,6 +482,28 @@ export function isPointClearOfTransit(px, py, transitSegments = [], pad = 34) {
 
 export function isRectClearOfTransit(x, y, w, h, transitSegments = [], pad = 26) {
   if (!transitSegments || transitSegments.length === 0) return true;
+  let list = transitSegments;
+  if (transitSegments === INDEXED_TRANSIT_SEGS) {
+    const seen = new Set();
+    list = [];
+    const gx0 = Math.floor((x - pad) / TRANSIT_SEG_CELL);
+    const gx1 = Math.floor((x + w + pad) / TRANSIT_SEG_CELL);
+    const gy0 = Math.floor((y - pad) / TRANSIT_SEG_CELL);
+    const gy1 = Math.floor((y + h + pad) / TRANSIT_SEG_CELL);
+    for (let gx = gx0; gx <= gx1; gx += 1) {
+      for (let gy = gy0; gy <= gy1; gy += 1) {
+        const bucket = TRANSIT_SEG_GRID.get(`${gx},${gy}`);
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i += 1) {
+          const seg = bucket[i];
+          if (!seen.has(seg)) {
+            seen.add(seg);
+            list.push(seg);
+          }
+        }
+      }
+    }
+  }
   const cx = x + w * 0.5;
   const cy = y + h * 0.5;
   const samplePts = [
@@ -392,8 +511,8 @@ export function isRectClearOfTransit(x, y, w, h, transitSegments = [], pad = 26)
     [cx, y], [cx, y + h], [x, cy], [x + w, cy],
     [cx, cy]
   ];
-  for (let i = 0; i < transitSegments.length; i += 1) {
-    const seg = transitSegments[i];
+  for (let i = 0; i < list.length; i += 1) {
+    const seg = list[i];
     const minDist = (seg.halfW || 18) + pad;
     const minX = Math.min(seg.x0, seg.x1) - minDist;
     const maxX = Math.max(seg.x0, seg.x1) + minDist;

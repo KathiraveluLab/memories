@@ -59,7 +59,7 @@ import {
   getNeighborhoodForX
 } from '../data.js';
 import {
-  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, getLanePoint, getWaypointLaneTarget, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, vehiclesOverlapOBB, shouldYieldToOtherVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, nudgeToValidInteriorPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, generateRandomPedestrianWardrobe, recordLog, recordPhrase, unlockMemory, createInitialState
+  INITIAL_EUROS, INITIAL_ENERGY, INITIAL_FULLNESS, DAY_START_MINUTES, EVENING_SUGGEST_MINUTES, OVERNIGHT_COST_EUR, LOW_FUND_STIPEND_THRESHOLD, LOW_FUND_STIPEND_AMOUNT, PLAYER_RADIUS, PERSON_SEPARATION_DIST, VEHICLE_HALF_LEN, VEHICLE_HALF_WIDTH, VEHICLE_BRAKE_LOOKAHEAD, BASE_WALK_SPEED, INTERIOR_WALK_SPEED, INTERACT_DISTANCE, CRITICAL_LOW_ENERGY_THRESHOLD, PROPORTIONAL_SLOWDOWN_THRESHOLD, VENUE_MAP, METRO_MAP, CITY_DISTRICT_MAP, FERRY_DEST_MAP, REST_SPOT_MAP, RIVERSIDE_BENCH_MAP, CASTANHA_VENDOR_MAP, TRANSIT_LINE_MAP, FUNICULAR_MAP, computeFunicularCarPose, createInitialFuniculars, ALL_STOPS, STOP_MAP, ALL_MEMORIES, SOLID_OVERWORLD_RECTS, FERRY_PIER_ZONES, INTERIOR_STATIONS, METRO_PLATFORM_ZONES, METRO_ESCALATOR_DURATION, METRO_TRANSFER_DURATION, METRO_RIDE_BASE_DURATION, METRO_RIDE_EXTRA_HOP_DURATION, SANTA_JUSTA_RIDE_DURATION, CITY_AVENUE_WALK_DURATION, SOLID_INTERIOR_RECTS, roundMoney, clamp, distance, formatClock, getDayPhase, getVenueById, getMetroStationById, getCityDistrictById, getFerryDestinationById, getRestSpotById, getStopById, getTransitLineById, getItemServingType, circleIntersectsRect, getLanePoint, getWaypointLaneTarget, toVehicleLocal, pointIntersectsVehicle, isPedestrianAheadOfVehicle, vehiclesOverlapOBB, shouldYieldToOtherVehicle, isPointInVehicleLane, isPointOnSidewalk, isOverworldPositionValid, isInteriorPositionValid, nudgeToValidOverworldPosition, nudgeToValidInteriorPosition, isMetroPlatformPositionValid, isFerryPierPositionValid, isCityDistrictPositionValid, getNextWaypointIndex, getPrevWaypointIndex, findUpcomingStopName, createInitialVehicles, createNpcRecord, createInitialNpcs, createInitialJoggers, generateRandomPedestrianWardrobe, recordLog, recordPhrase, unlockMemory, createInitialState
 } from './constants.js';
 
 class _Mixin {
@@ -250,6 +250,7 @@ class _Mixin {
   }
 
   shouldVehicleYield(vehicle, nextHeading, stepDist = 8) {
+    vehicle.yieldReason = null;
     const probeVehicle = { ...vehicle, heading: nextHeading };
     const nextStepVehicle = {
       ...vehicle,
@@ -258,14 +259,16 @@ class _Mixin {
       heading: nextHeading
     };
     const blocksPerson = (px, py, radius = PLAYER_RADIUS) =>
-      isPedestrianAheadOfVehicle(vehicle, px, py, radius) ||
-      isPedestrianAheadOfVehicle(probeVehicle, px, py, radius) ||
       pointIntersectsVehicle(px, py, radius, probeVehicle) ||
-      pointIntersectsVehicle(px, py, radius, nextStepVehicle);
+      pointIntersectsVehicle(px, py, radius, nextStepVehicle) ||
+      (isPointInVehicleLane(px, py) &&
+        (isPedestrianAheadOfVehicle(vehicle, px, py, radius) ||
+          isPedestrianAheadOfVehicle(probeVehicle, px, py, radius)));
 
-    // Never run over or collide with the player walking on foot
+    // Never run over or collide with the player walking on foot (but never freeze at a sidewalk/stop platform!)
     if (this.state.mode === 'overworld' && !this.state.ridingVehicleId) {
       if (blocksPerson(this.state.player.x, this.state.player.y, PLAYER_RADIUS)) {
+        vehicle.yieldReason = 'pedestrian';
         return true;
       }
     }
@@ -278,6 +281,7 @@ class _Mixin {
           Number.isFinite(rp.targetY) &&
           blocksPerson(rp.targetX, rp.targetY, PLAYER_RADIUS))
       ) {
+        vehicle.yieldReason = 'pedestrian';
         return true;
       }
     }
@@ -285,11 +289,13 @@ class _Mixin {
     // (Sidewalk pedestrians outside vehicle lanes never freeze traffic!)
     for (const npc of this.state.npcs) {
       if (isPointInVehicleLane(npc.x, npc.y) && blocksPerson(npc.x, npc.y, PLAYER_RADIUS)) {
+        vehicle.yieldReason = 'pedestrian';
         return true;
       }
     }
     for (const jog of this.state.joggers || []) {
       if (isPointInVehicleLane(jog.x, jog.y) && blocksPerson(jog.x, jog.y, PLAYER_RADIUS)) {
+        vehicle.yieldReason = 'pedestrian';
         return true;
       }
     }
@@ -297,6 +303,7 @@ class _Mixin {
     for (const other of this.state.vehicles) {
       if (other.id === vehicle.id) continue;
       if (shouldYieldToOtherVehicle(vehicle, other, nextHeading, stepDist)) {
+        vehicle.yieldReason = 'traffic';
         return true;
       }
     }
@@ -305,6 +312,7 @@ class _Mixin {
       for (const carIdx of [0, 1]) {
         const pose = computeFunicularCarPose(fun, carIdx);
         if (blocksPerson(pose.x, pose.y, 18)) {
+          vehicle.yieldReason = 'funicular';
           return true;
         }
       }
@@ -360,8 +368,13 @@ class _Mixin {
       const line = getTransitLineById(vehicle.id);
       if (!line) continue;
 
+      if (vehicle.courtesyHoldRemaining > 0) {
+        vehicle.courtesyHoldRemaining = Math.max(0, vehicle.courtesyHoldRemaining - dt);
+      }
       if (vehicle.dwellRemaining > 0) {
         vehicle.yielding = false;
+        vehicle.yieldReason = null;
+        vehicle.yieldTicks = 0;
         vehicle.dwellRemaining = Math.max(0, vehicle.dwellRemaining - dt);
         continue;
       }
@@ -381,6 +394,7 @@ class _Mixin {
         if (blocked) {
           vehicle.waitingForUturn = true;
           vehicle.yielding = true;
+          vehicle.yieldReason = 'traffic';
           continue;
         }
         vehicle.x = startLane.x;
@@ -395,6 +409,82 @@ class _Mixin {
       vehicle.intentHeading = nextHeading;
       const stepDist = line.speedPxPerSec * dt;
 
+      if (vehicle.reverseTicks > 0) {
+        const backLane = getLanePoint(prevWp, segHeading, line);
+        const rdx = backLane.x - vehicle.x;
+        const rdy = backLane.y - vehicle.y;
+        const rDist = Math.hypot(rdx, rdy);
+        if (rDist <= 1.2) {
+          const prevStep = getPrevWaypointIndex(line, vehicle.waypointIndex, vehicle.direction);
+          vehicle.waypointIndex = prevStep.prevIndex;
+          vehicle.direction = prevStep.prevDirection;
+          vehicle.reverseTicks -= 1;
+          if (vehicle.reverseTicks <= 0) {
+            vehicle.dwellRemaining = 2.2;
+            vehicle.courtesyHoldRemaining = 2.8;
+            vehicle.yielding = false;
+            vehicle.yieldReason = null;
+            vehicle.yieldTicks = 0;
+          }
+          continue;
+        }
+        const backStep = Math.min(stepDist * 0.7, rDist);
+        const bx = vehicle.x + (rdx / rDist) * backStep;
+        const by = vehicle.y + (rdy / rDist) * backStep;
+        const cand = { ...vehicle, x: bx, y: by };
+        const blockedBack =
+          this.state.vehicles.some((o) => o.id !== vehicle.id && vehiclesOverlapOBB(cand, o, 0.5)) ||
+          (this.state.mode === 'overworld' &&
+            !this.state.ridingVehicleId &&
+            pointIntersectsVehicle(this.state.player.x, this.state.player.y, PLAYER_RADIUS, cand));
+        if (blockedBack) {
+          vehicle.reverseTicks = 0;
+          vehicle.dwellRemaining = 2.2;
+          vehicle.courtesyHoldRemaining = 2.8;
+          vehicle.yielding = false;
+          vehicle.yieldReason = null;
+          vehicle.yieldTicks = 0;
+          continue;
+        }
+        vehicle.x = bx;
+        vehicle.y = by;
+        vehicle.reverseTicks -= 1;
+        vehicle.yielding = false;
+        vehicle.yieldReason = null;
+        vehicle.yieldTicks = 0;
+        if (vehicle.reverseTicks === 0) {
+          vehicle.dwellRemaining = 2.2;
+          vehicle.courtesyHoldRemaining = 2.8;
+        }
+        continue;
+      }
+
+      const tryReverseCourtesy = () => {
+        vehicle.yieldTicks = (vehicle.yieldTicks || 0) + 1;
+        if (vehicle.yieldTicks < 16) return false;
+        const mutualBlocker = this.state.vehicles.find(
+          (o) =>
+            o.id !== vehicle.id &&
+            o.yielding &&
+            (o.yieldTicks || 0) >= 8 &&
+            Math.hypot(o.x - vehicle.x, o.y - vehicle.y) < 160 &&
+            ((vehicle.mode === 'bus' && o.mode === 'tram') ||
+              (vehicle.mode === o.mode && String(vehicle.id) > String(o.id)))
+        );
+        const asymmetricBlocker =
+          vehicle.yieldReason === 'traffic' &&
+          vehicle.yieldTicks >= 36 &&
+          this.state.vehicles.find(
+            (o) => o.id !== vehicle.id && Math.hypot(o.x - vehicle.x, o.y - vehicle.y) < 160
+          );
+        if (!mutualBlocker && !asymmetricBlocker) return false;
+        vehicle.reverseTicks = 24;
+        vehicle.yielding = false;
+        vehicle.yieldReason = null;
+        vehicle.yieldTicks = 0;
+        return true;
+      };
+
       // Intersection box courtesy guard: if approaching a 90-degree corner waypoint, hold outside the box
       // while another vehicle is already inside or rounding the same corner (prevents mutual rear-swing locks!)
       const afterCornerStep = getNextWaypointIndex(line, targetStep.nextIndex, targetStep.nextDirection);
@@ -403,11 +493,13 @@ class _Mixin {
       const isCornerAhead = Math.abs(Math.cos(segHeading - outHeading)) < 0.3;
       if (isCornerAhead && dist > 36 && dist < 110) {
         const cornerOccupied = this.state.vehicles.some((o) => {
-          if (o.id === vehicle.id) return false;
+          if (o.id === vehicle.id || o.reverseTicks > 0 || (o.courtesyHoldRemaining || 0) > 0) return false;
           const od = Math.hypot(o.x - laneTarget.x, o.y - laneTarget.y);
-          return od < 56 || (od < 105 && String(o.id) < String(vehicle.id) && !o.yielding);
+          return (od < 56 && (!o.yielding || String(o.id) < String(vehicle.id))) || (od < 105 && String(o.id) < String(vehicle.id) && !o.yielding);
         });
         if (cornerOccupied) {
+          vehicle.yieldReason = 'traffic';
+          if (tryReverseCourtesy()) continue;
           vehicle.yielding = true;
           continue;
         }
@@ -415,10 +507,13 @@ class _Mixin {
 
       // Safety brake: yield cleanly whenever any passenger, pedestrian, funicular, or other vehicle conflicts
       if (this.shouldVehicleYield(vehicle, nextHeading, stepDist)) {
+        if (tryReverseCourtesy()) continue;
         vehicle.yielding = true;
         continue;
       }
       vehicle.yielding = false;
+      vehicle.yieldReason = null;
+      vehicle.yieldTicks = 0;
 
       vehicle.currentStopId = null;
       vehicle.currentStopName = null;
@@ -485,7 +580,7 @@ class _Mixin {
     const getPedestriansFor = (npc) => {
       const list = [];
       if (this.state.mode === 'overworld' && !this.state.ridingVehicleId) {
-        list.push({ x: this.state.player.x, y: this.state.player.y });
+        list.push({ x: this.state.player.x, y: this.state.player.y, isPlayer: true });
       }
       for (const rp of this.state.remotePlayers || []) {
         if (rp.mode === 'overworld' && !rp.ridingVehicleId) {
@@ -525,11 +620,12 @@ class _Mixin {
       if (!isPointOnSidewalk(cx, cy)) return false;
       if (this.isBlockedByVehicle(cx, cy, PLAYER_RADIUS)) return false;
       for (const p of pedestrians) {
+        const reqSep = (p.isPlayer && (this.state.player.isMoving || this.state.player.hasMoveInput)) ? Math.max(minSep, PERSON_SEPARATION_DIST) : minSep;
         const nextDist = distance(cx, cy, p.x, p.y);
-        if (nextDist < minSep) {
+        if (nextDist < reqSep) {
           const curDist = distance(npc.x, npc.y, p.x, p.y);
-          // If already closer than minSep, only allow stepping strictly farther away
-          if (curDist < minSep && nextDist > curDist + 0.05) continue;
+          // If already closer than reqSep, only allow stepping strictly farther away
+          if (curDist < reqSep && nextDist > curDist + 0.05) continue;
           return false;
         }
       }
@@ -1382,7 +1478,7 @@ class _Mixin {
     if (
       !force &&
       anchor &&
-      distance(player.x, player.y, anchor.x, anchor.y) < 460 &&
+      distance(player.x, player.y, anchor.x, anchor.y) < 240 &&
       (this.state.localWalkers?.length || 0) >= 6
     ) {
       return;
@@ -1390,10 +1486,17 @@ class _Mixin {
 
     this.state.localLifeAnchor = { x: player.x, y: player.y };
     const month = this.state.month || DEFAULT_MONTH;
-    const walkers = [];
+    // Retain existing nearby walkers so humans never suddenly vanish when crossing a chunk boundary!
+    const walkers = force
+      ? []
+      : (this.state.localWalkers || []).filter(
+          (w) => Math.hypot(w.x - player.x, w.y - player.y) <= 900
+        );
     const nearbyRoads = queryNearbyOsmRoads(player.x, player.y, 880);
+    const minSpawnDist = force ? 85 : 340;
+    const maxSpawnDist = 820;
 
-    // 1) Spawn 12 lively local Lisboetas walking parallel to real nearby OSM sidewalks
+    // 1) Top up to 12 lively local Lisboetas walking parallel to real nearby OSM sidewalks
     const TARGET_WALKERS = 12;
     const isFarFromOthers = (x, y, list, minSep = 36) => {
       if (Math.hypot(x - player.x, y - player.y) < 48) return false;
@@ -1420,7 +1523,7 @@ class _Mixin {
         const midX = (seg.x0 + seg.x1) * 0.5 + nx * side * offset;
         const midY = (seg.y0 + seg.y1) * 0.5 + ny * side * offset;
         const dPlayer = Math.hypot(midX - player.x, midY - player.y);
-        if (dPlayer < 85 || dPlayer > 740) continue;
+        if (dPlayer < minSpawnDist || dPlayer > maxSpawnDist) continue;
         const halfSpan = Math.min(44, Math.max(16, len * 0.32));
         const x0 = Math.round(midX - ux * halfSpan);
         const y0 = Math.round(midY - uy * halfSpan);
@@ -1438,10 +1541,12 @@ class _Mixin {
         const t = Math.random();
         const wx = x0 + (x1 - x0) * t;
         const wy = y0 + (y1 - y0) * t;
+        if (!isPointOnSidewalk(wx, wy)) continue;
         if (!isFarFromOthers(wx, wy, walkers, 38)) continue;
         const wardrobe = generateRandomPedestrianWardrobe({ isJogger: false, month });
+        this._localWalkerSeq = (this._localWalkerSeq || 0) + 1;
         walkers.push({
-          id: `local-w-${walkers.length + 1}`,
+          id: `local-w-${this._localWalkerSeq}`,
           name: 'Lisboa Local',
           ...wardrobe,
           x: wx,
@@ -1461,7 +1566,8 @@ class _Mixin {
     }
 
     // Fallback ring sampling if a pocket has sparse curb sidewalks
-    for (let ring = 120; ring <= 600 && walkers.length < TARGET_WALKERS; ring += 95) {
+    const ringStart = force ? 120 : 340;
+    for (let ring = ringStart; ring <= maxSpawnDist && walkers.length < TARGET_WALKERS; ring += 95) {
       for (let k = 0; k < 12 && walkers.length < TARGET_WALKERS; k += 1) {
         const ang = (k / 12) * Math.PI * 2 + ring * 0.01;
         const cx = Math.round(player.x + Math.cos(ang) * ring);
@@ -1472,8 +1578,9 @@ class _Mixin {
         const x1 = cx + 22;
         const canX = isPointOnSidewalk(x0, cy) && isPointOnSidewalk(x1, cy);
         const wardrobe = generateRandomPedestrianWardrobe({ isJogger: false, month });
+        this._localWalkerSeq = (this._localWalkerSeq || 0) + 1;
         walkers.push({
-          id: `local-w-${walkers.length + 1}`,
+          id: `local-w-${this._localWalkerSeq}`,
           name: 'Lisboa Local',
           ...wardrobe,
           x: cx,
@@ -1523,6 +1630,11 @@ class _Mixin {
       }
       const nx = w.x0 + (w.x1 - w.x0) * nextT;
       const ny = w.y0 + (w.y1 - w.y0) * nextT;
+      if (!isOverworldPositionValid(nx, ny, PLAYER_RADIUS)) {
+        w.dir *= -1;
+        w.isMoving = false;
+        continue;
+      }
       if (this.state.vehicles?.some((v) => Math.hypot(v.x - nx, v.y - ny) < 36)) {
         w.isMoving = false;
         continue;

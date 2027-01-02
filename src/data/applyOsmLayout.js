@@ -25,7 +25,10 @@ import {
   indexResidentialBuildings,
   indexOsmStreetTrees,
   indexOsmStreetLamps,
-  indexOsmStreetProps
+  indexOsmStreetProps,
+  widenOsmRoadForTransit,
+  indexTransitSegments,
+  pointToSegmentProjection
 } from './lisboaProjection.js';
 import {
   DECORATIVE_STRUCTURES,
@@ -60,7 +63,7 @@ import { METRO_STATION_GEO, LISBOA_LANDMARK_GEO_PINS } from './lisboaGeo.js';
 
 // Verified real-world WGS84 coordinates for core historic venues (Bairro Alto, Chiado, Alfama)
 const CORE_VENUE_GEO = {
-  'bar-bairro-alto': [38.7135, -9.1458],
+  'bar-bairro-alto': [38.7146, -9.1458],
   'quiosque-sao-pedro': [38.7152, -9.1444],
   'residencial-alto': [38.7141, -9.1469],
   'tasca-do-fado': [38.7124, -9.1466],
@@ -742,36 +745,346 @@ export function applyTrueOsmLisboaLayout() {
     'bus-706': [[38.7061, -9.1449], [38.7202, -9.1542], [38.7139, -9.1389], [38.7371, -9.1338], [38.7138, -9.1225]],
     'bus-744': [[38.7155, -9.1419], [38.7352, -9.1456], [38.7426, -9.1338], [38.7686, -9.1285], [38.7678, -9.0994]]
   };
-  for (const line of TRANSIT_LINES) {
+  // Build a stitched drivable OSM road graph (T-junction splitting + 20u node merge) so every
+  // Carris bus & tram route strictly follows real Lisbon asphalt streets and NEVER cuts across pavements!
+  const nodes = [];
+  const adj = [];
+  const nodeGrid = new Map();
+  const NODE_CELL = 36;
+  const addGraphNode = (x, y) => {
+    const gx = Math.floor(x / NODE_CELL);
+    const gy = Math.floor(y / NODE_CELL);
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const b = nodeGrid.get(`${gx + dx},${gy + dy}`);
+        if (!b) continue;
+        for (let k = 0; k < b.length; k += 1) {
+          const id = b[k];
+          if (Math.hypot(nodes[id].x - x, nodes[id].y - y) <= 20) return id;
+        }
+      }
+    }
+    const id = nodes.length;
+    nodes.push({ x: Math.round(x), y: Math.round(y) });
+    adj.push([]);
+    const key = `${gx},${gy}`;
+    let b = nodeGrid.get(key);
+    if (!b) {
+      b = [];
+      nodeGrid.set(key, b);
+    }
+    b.push(id);
+    return id;
+  };
+
+  const funCorridors = [
+    { lo: latLonToWorld(38.7068, -9.1476), hi: latLonToWorld(38.7138, -9.1472) }, // Bica
+    { lo: latLonToWorld(38.7158, -9.1422), hi: latLonToWorld(38.7150, -9.1444) }  // Gloria
+  ].map(({ lo, hi }) => ({
+    trackX: Math.round((lo.x + hi.x) * 0.5),
+    topY: Math.min(lo.y, hi.y),
+    bottomY: Math.max(lo.y, hi.y)
+  }));
+  const isNearFunicularCorridor = (x0, y0, x1, y1) => {
+    const mx = (x0 + x1) * 0.5;
+    const my = (y0 + y1) * 0.5;
+    for (let fi = 0; fi < funCorridors.length; fi += 1) {
+      const fc = funCorridors[fi];
+      if (
+        pointToSegmentProjection(x0, y0, fc.trackX, fc.topY, fc.trackX, fc.bottomY).dist <= 34 ||
+        pointToSegmentProjection(x1, y1, fc.trackX, fc.topY, fc.trackX, fc.bottomY).dist <= 34 ||
+        pointToSegmentProjection(mx, my, fc.trackX, fc.topY, fc.trackX, fc.bottomY).dist <= 34
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const drivableSegs = [];
+  for (let ri = 0; ri < OSM_ROADS.length; ri += 1) {
+    const r = OSM_ROADS[ri];
+    if (r.hw === 'pedestrian') continue;
+    const wPen =
+      r.hw === 'primary' || r.hw === 'secondary' || r.hw === 'trunk'
+        ? 1.0
+        : r.hw === 'tertiary'
+          ? 1.15
+          : r.hw === 'residential'
+            ? 1.6
+            : 2.4;
+    for (let i = 0; i < r.pts.length - 1; i += 1) {
+      const x0 = r.pts[i][0];
+      const y0 = r.pts[i][1];
+      const x1 = r.pts[i + 1][0];
+      const y1 = r.pts[i + 1][1];
+      const segPen = isNearFunicularCorridor(x0, y0, x1, y1) ? wPen * 14 : wPen;
+      drivableSegs.push({
+        ri,
+        x0,
+        y0,
+        x1,
+        y1,
+        wPen: segPen,
+        splits: []
+      });
+    }
+  }
+
+  const S_CELL = 220;
+  const sGrid = new Map();
+  for (let i = 0; i < drivableSegs.length; i += 1) {
+    const s = drivableSegs[i];
+    const gx0 = Math.floor((Math.min(s.x0, s.x1) - 32) / S_CELL);
+    const gx1 = Math.floor((Math.max(s.x0, s.x1) + 32) / S_CELL);
+    const gy0 = Math.floor((Math.min(s.y0, s.y1) - 32) / S_CELL);
+    const gy1 = Math.floor((Math.max(s.y0, s.y1) + 32) / S_CELL);
+    for (let gx = gx0; gx <= gx1; gx += 1) {
+      for (let gy = gy0; gy <= gy1; gy += 1) {
+        const key = `${gx},${gy}`;
+        let b = sGrid.get(key);
+        if (!b) {
+          b = [];
+          sGrid.set(key, b);
+        }
+        b.push(i);
+      }
+    }
+  }
+
+  for (let i = 0; i < drivableSegs.length; i += 1) {
+    const s = drivableSegs[i];
+    for (const [px, py] of [[s.x0, s.y0], [s.x1, s.y1]]) {
+      const b = sGrid.get(`${Math.floor(px / S_CELL)},${Math.floor(py / S_CELL)}`);
+      if (!b) continue;
+      for (let j = 0; j < b.length; j += 1) {
+        const oi = b[j];
+        if (oi === i) continue;
+        const o = drivableSegs[oi];
+        const proj = pointToSegmentProjection(px, py, o.x0, o.y0, o.x1, o.y1);
+        if (proj.dist <= 30 && proj.t > 0.02 && proj.t < 0.98) {
+          o.splits.push({ t: proj.t, x: proj.projX, y: proj.projY });
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < drivableSegs.length; i += 1) {
+    const s = drivableSegs[i];
+    const pts = s.splits.length
+      ? [{ t: 0, x: s.x0, y: s.y0 }, ...s.splits, { t: 1, x: s.x1, y: s.y1 }].sort((a, b) => a.t - b.t)
+      : [{ x: s.x0, y: s.y0 }, { x: s.x1, y: s.y1 }];
+    let prev = addGraphNode(pts[0].x, pts[0].y);
+    for (let k = 1; k < pts.length; k += 1) {
+      const cur = addGraphNode(pts[k].x, pts[k].y);
+      if (cur !== prev) {
+        const d = Math.hypot(nodes[cur].x - nodes[prev].x, nodes[cur].y - nodes[prev].y);
+        if (d >= 1) {
+          adj[prev].push({ to: cur, cost: d * s.wPen, ri: s.ri });
+          adj[cur].push({ to: prev, cost: d * s.wPen, ri: s.ri });
+        }
+      }
+      prev = cur;
+    }
+  }
+
+  const comp = new Int32Array(nodes.length).fill(-1);
+  let mainCid = 0;
+  let mainSize = 0;
+  for (let i = 0; i < nodes.length; i += 1) {
+    if (comp[i] !== -1) continue;
+    const cid = i;
+    const q = [i];
+    comp[i] = cid;
+    for (let qi = 0; qi < q.length; qi += 1) {
+      const edges = adj[q[qi]];
+      for (let ei = 0; ei < edges.length; ei += 1) {
+        const to = edges[ei].to;
+        if (comp[to] === -1) {
+          comp[to] = cid;
+          q.push(to);
+        }
+      }
+    }
+    if (q.length > mainSize) {
+      mainSize = q.length;
+      mainCid = cid;
+    }
+  }
+
+  const nearestMainNode = (x, y) => {
+    let best = -1;
+    let bestD = Infinity;
+    for (let i = 0; i < nodes.length; i += 1) {
+      if (comp[i] !== mainCid) continue;
+      const d = Math.hypot(nodes[i].x - x, nodes[i].y - y);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  };
+
+  const astarRoute = (start, goal, avoidSet = null) => {
+    if (start < 0 || goal < 0) return null;
+    if (start === goal) return { nodes: [start], ris: [] };
+    const gx = nodes[goal].x;
+    const gy = nodes[goal].y;
+    const gScore = new Float64Array(nodes.length).fill(Infinity);
+    const prevNode = new Int32Array(nodes.length).fill(-1);
+    const prevRi = new Int32Array(nodes.length).fill(-1);
+    gScore[start] = 0;
+    const heap = [[Math.hypot(gx - nodes[start].x, gy - nodes[start].y), start]];
+    const heapPush = (item) => {
+      heap.push(item);
+      let i = heap.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heap[p][0] <= heap[i][0]) break;
+        const tmp = heap[p];
+        heap[p] = heap[i];
+        heap[i] = tmp;
+        i = p;
+      }
+    };
+    const heapPop = () => {
+      const top = heap[0];
+      const last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        let i = 0;
+        while (true) {
+          const l = i * 2 + 1;
+          const r = l + 1;
+          let s = i;
+          if (l < heap.length && heap[l][0] < heap[s][0]) s = l;
+          if (r < heap.length && heap[r][0] < heap[s][0]) s = r;
+          if (s === i) break;
+          const tmp = heap[s];
+          heap[s] = heap[i];
+          heap[i] = tmp;
+          i = s;
+        }
+      }
+      return top;
+    };
+    while (heap.length) {
+      const [, u] = heapPop();
+      if (u === goal) break;
+      const gu = gScore[u];
+      const edges = adj[u];
+      for (let i = 0; i < edges.length; i += 1) {
+        const e = edges[i];
+        const edgeCost = avoidSet && avoidSet.has(e.ri) ? e.cost * 25 : e.cost;
+        const ng = gu + edgeCost;
+        if (ng < gScore[e.to]) {
+          gScore[e.to] = ng;
+          prevNode[e.to] = u;
+          prevRi[e.to] = e.ri;
+          heapPush([ng + Math.hypot(gx - nodes[e.to].x, gy - nodes[e.to].y), e.to]);
+        }
+      }
+    }
+    if (prevNode[goal] === -1) return null;
+    const outNodes = [];
+    const outRis = [];
+    for (let c = goal; c !== -1; c = prevNode[c]) {
+      outNodes.push(c);
+      if (prevRi[c] !== -1) outRis.push(prevRi[c]);
+    }
+    outNodes.reverse();
+    outRis.reverse();
+    return { nodes: outNodes, ris: outRis };
+  };
+
+  const simplifyCollinearLeg = (nodeIds) => {
+    if (nodeIds.length <= 2) return nodeIds;
+    const kept = [nodeIds[0]];
+    for (let i = 1; i < nodeIds.length - 1; i += 1) {
+      const a = nodes[kept[kept.length - 1]];
+      const b = nodes[nodeIds[i]];
+      const c = nodes[nodeIds[i + 1]];
+      const proj = pointToSegmentProjection(b.x, b.y, a.x, a.y, c.x, c.y);
+      if (proj.dist >= 2.0) kept.push(nodeIds[i]);
+    }
+    kept.push(nodeIds[nodeIds.length - 1]);
+    return kept;
+  };
+
+  const busRoadIndices = new Set();
+  const tramRoadIndices = new Set();
+
+  const orderedLines = [
+    ...TRANSIT_LINES.filter((l) => l.id === 'tram-28e'),
+    ...TRANSIT_LINES.filter((l) => l.id !== 'tram-28e')
+  ];
+  for (const line of orderedLines) {
     const chain = routeGeo[line.id];
     if (!chain) continue;
     const stopWps = line.waypoints.filter((wp) => wp.stopId);
+    const stopCount = Math.min(chain.length, stopWps.length);
+    const stopNodeIds = [];
+    for (let i = 0; i < stopCount; i += 1) {
+      const p = latLonToWorld(chain[i][0], chain[i][1]);
+      stopNodeIds.push(nearestMainNode(p.x, p.y));
+    }
+    const targetSet = line.id === 'tram-28e' ? tramRoadIndices : busRoadIndices;
     const nextWps = [];
-    for (let i = 0; i < Math.min(chain.length, stopWps.length); i += 1) {
-      let p = latLonToWorld(chain[i][0], chain[i][1]);
-      const near = findNearestOsmRoad(p.x, p.y, 140, { preferNamed: true });
-      if (near && !isPointInTagusRiver(near.projX, near.projY, 16)) {
-        p = { x: Math.round(near.projX), y: Math.round(near.projY) };
-      }
+    const legCount = line.loopType === 'cycle' ? stopCount : Math.max(0, stopCount - 1);
+    for (let i = 0; i < stopCount; i += 1) {
       const wp = stopWps[i];
+      const nId = stopNodeIds[i];
+      const np = nodes[nId];
       nextWps.push({
-        x: p.x,
-        y: p.y,
+        x: np.x,
+        y: np.y,
         stopId: wp.stopId,
         stopName: wp.stopName,
-        platformX: p.x + 38,
-        platformY: p.y - 38
+        platformX: np.x + 38,
+        platformY: np.y - 38
       });
+      if (i < legCount) {
+        const nextStopIdx = (i + 1) % stopCount;
+        const route = astarRoute(nId, stopNodeIds[nextStopIdx], line.mode === 'bus' ? tramRoadIndices : null);
+        if (route) {
+          for (let rIdx = 0; rIdx < route.ris.length; rIdx += 1) {
+            targetSet.add(route.ris[rIdx]);
+          }
+          const simp = simplifyCollinearLeg(route.nodes);
+          for (let k = 1; k < simp.length - 1; k += 1) {
+            const mp = nodes[simp[k]];
+            const prev = nextWps[nextWps.length - 1];
+            if (Math.hypot(mp.x - prev.x, mp.y - prev.y) >= 2) {
+              nextWps.push({ x: mp.x, y: mp.y });
+            }
+          }
+        }
+      }
     }
-    if (nextWps.length >= 2) {
-      line.waypoints = nextWps;
+    // Remove any accidental zero-length consecutive non-stop duplicates while keeping every stop
+    const cleaned = [];
+    for (let i = 0; i < nextWps.length; i += 1) {
+      const cur = nextWps[i];
+      if (cleaned.length > 0 && !cur.stopId) {
+        const prev = cleaned[cleaned.length - 1];
+        if (Math.hypot(cur.x - prev.x, cur.y - prev.y) < 2) continue;
+      }
+      cleaned.push(cur);
+    }
+    if (cleaned.length >= 2) {
+      line.waypoints = cleaned;
     }
   }
+
+  // Widen real OSM streets traversed by Carris buses (two-way lane clearance) and trams
+  widenOsmRoadForTransit(busRoadIndices, 56);
+  widenOsmRoadForTransit(tramRoadIndices, 42);
 
   const transitSegments = [];
   for (const line of TRANSIT_LINES) {
     const wps = line.waypoints || [];
-    const halfW = line.mode === 'tram' ? 14 : 18;
+    const halfW = line.id === 'tram-28e' ? 14 : 25;
     for (let i = 0; i < wps.length - 1; i += 1) {
       transitSegments.push({ x0: wps[i].x, y0: wps[i].y, x1: wps[i + 1].x, y1: wps[i + 1].y, halfW });
     }
@@ -779,6 +1092,7 @@ export function applyTrueOsmLisboaLayout() {
       transitSegments.push({ x0: wps[wps.length - 1].x, y0: wps[wps.length - 1].y, x1: wps[0].x, y1: wps[0].y, halfW });
     }
   }
+  indexTransitSegments(transitSegments);
 
   // 1) Ferry Terminal (Cais do Sodre waterfront) & Elevador de Santa Justa (1902)
   const ferryPt = latLonToWorld(38.7058, -9.1446);
@@ -1117,7 +1431,22 @@ export function applyTrueOsmLisboaLayout() {
     fun.topY = Math.min(lo.y, hi.y);
     fun.passingLoopY = Math.round((fun.bottomY + fun.topY) * 0.5);
     const loS = findWalkableSidewalkNear(fun.trackX - 32, fun.bottomY, 420, transitSegments);
-    const hiS = findWalkableSidewalkNear(fun.trackX - 32, fun.topY, 420, transitSegments);
+    let hiS = null;
+    for (let r = 0; r <= 420 && !hiS; r += 22) {
+      const steps = r === 0 ? 1 : 12;
+      for (let k = 0; k < steps; k += 1) {
+        const ang = (k / steps) * Math.PI * 2;
+        const cx = Math.round(fun.trackX + Math.cos(ang) * r);
+        const cy = Math.round(fun.topY + Math.sin(ang) * r);
+        if (cy > fun.topY || cx < fun.trackX - 10) continue;
+        if (isPointInTagusRiver(cx, cy, 18)) continue;
+        if (!isBuildingRectFree(cx - 16, cy - 16, 32, 32, 4)) continue;
+        if (!isPointClearOfTransit(cx, cy, transitSegments, 36)) continue;
+        hiS = { x: cx, y: cy };
+        break;
+      }
+    }
+    if (!hiS) hiS = findWalkableSidewalkNear(fun.trackX - 24, fun.topY, 420, transitSegments);
     fun.lowerStation = { ...fun.lowerStation, x: fun.trackX, y: fun.bottomY, platformX: loS.x, platformY: loS.y };
     fun.upperStation = { ...fun.upperStation, x: fun.trackX, y: fun.topY, platformX: hiS.x, platformY: hiS.y };
   }
@@ -1156,7 +1485,7 @@ export function applyTrueOsmLisboaLayout() {
   for (const line of TRANSIT_LINES) {
     for (const wp of line.waypoints) {
       if (!wp.stopId) continue;
-      const plat = findWalkableSidewalkNear(wp.x + 38, wp.y - 38, 420, transitSegments, 40);
+      const plat = findWalkableSidewalkNear(wp.x + 36, wp.y - 36, 420, transitSegments, 24);
       wp.platformX = plat.x;
       wp.platformY = plat.y;
     }

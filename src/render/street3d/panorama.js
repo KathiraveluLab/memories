@@ -46,6 +46,7 @@ import {
   getOutfitById,
   getMonthInfo
 } from '../../data.js';
+import { getTagusCoastYAtX } from '../../data/lisboaProjection.js';
 import { getDayPhase, computeFunicularCarPose, computeCableCarCabinPose } from '../../engine.js';
 import {
   ELEV_3D_SCALE, getTerrainElevation, computeRiverBridgeVisibility, ALL_STOPS, NEAR_Z, MAX_VIEW_DIST, FOV_DEG, EYE_HEIGHT, STREET_TREES, STREET_LAMPS, clamp, drawRoundedRect, parseHexRgb, shadeColor, getVenueHeight, getVenueWallBaseColor, getVenueTileMode, clipPolyNearZ, clipSegmentNearZ, rayBoxEntryDistance, getBoxViewOrdering, sortOccludersBackToFront, pointInPolygon2D, findNearestStreetName, CALCADA_TEX_SIZE, CALCADA_TEX_MASK, IS_LITTLE_ENDIAN, hash2DInt, buildCalcadaTextureData
@@ -1645,7 +1646,7 @@ class _Mixin {
       const bz = getTerrainElevation(1005, -445) + 0.4;
       const bPt = this.projectWorldPt(cam, 1005, -445, bz + 34);
       if (bPt && bPt.cz > 24 && bPt.cz < 840) {
-        const br = clamp((28 * this.focal) / bPt.cz, 10, 74);
+        const br = clamp((28 * this.focal) / bPt.cz, 10, 260);
         ctx.save();
         if (isEvening && typeof ctx.createRadialGradient === 'function') {
           const rg = ctx.createRadialGradient(bPt.x, bPt.y, 4, bPt.x, bPt.y, br * 2.1);
@@ -1696,41 +1697,184 @@ class _Mixin {
       }
     }
 
-    // Render real 1-to-1 OpenStreetMap Lisbon road ribbons on the 3D terrain plane!
-    const osmSegs = queryNearbyOsmRoads(cam.camX, cam.camY, Math.min(MAX_VIEW_DIST, 950));
+    // Render real 1-to-1 OpenStreetMap Lisbon road network seamlessly (2-pass rounded joints: ZERO seam lines or turn wedge gaps!)
+    // Use full MAX_VIEW_DIST so distant buses & trams always have asphalt road drawn directly beneath them.
+    const osmSegs = queryNearbyOsmRoads(cam.camX, cam.camY, MAX_VIEW_DIST);
     const roadFill = isEvening ? '#4b5563' : '#6f7278';
     const pedFill = isEvening ? '#646872' : '#ded6c7';
     const curbCol = isEvening ? '#334155' : '#cfc7b8';
+    const visibleSubs = [];
+    const jointMap = new Map();
+    const recordJoint = (jx, jy, curbR, pedR, roadR) => {
+      const key = `${Math.round(jx)},${Math.round(jy)}`;
+      let j = jointMap.get(key);
+      if (!j) {
+        j = { x: jx, y: jy, curbR: 0, pedR: 0, roadR: 0 };
+        jointMap.set(key, j);
+      }
+      if (curbR > j.curbR) j.curbR = curbR;
+      if (pedR > j.pedR) j.pedR = pedR;
+      if (roadR > j.roadR) j.roadR = roadR;
+    };
+    const isPointHiddenByHill = (wx, wy, wz) => {
+      if (!this.terrainHorizonReady) return false;
+      const p = this.projectWorldPt(cam, wx, wy, wz);
+      if (!p || p.cz <= 55) return false;
+      return p.y > this.getTerrainOccluderY(p.x, p.cz) + 4;
+    };
+    const drawRoadDisc3D = (vx, vy, rad, zOff, fill) => {
+      if (rad <= 0) return;
+      const z = getTerrainElevation(vx, vy) + zOff;
+      if (isPointHiddenByHill(vx, vy, z)) return;
+      const pts = [];
+      for (let k = 0; k < 8; k += 1) {
+        const ang = (k / 8) * Math.PI * 2;
+        pts.push([vx + Math.cos(ang) * rad, vy + Math.sin(ang) * rad, z]);
+      }
+      this.drawPoly3D(ctx, cam, pts, fill, null);
+    };
+
     for (let i = 0; i < osmSegs.length; i += 1) {
       const s = osmSegs[i];
       const dx = s.x1 - s.x0;
       const dy = s.y1 - s.y0;
       const len = Math.hypot(dx, dy);
       if (len < 1) continue;
-      // Cull segments behind the camera
       const mx = (s.x0 + s.x1) * 0.5;
       const my = (s.y0 + s.y1) * 0.5;
       if ((mx - cam.camX) * cam.fx + (my - cam.camY) * cam.fy < -len * 0.6 - 60) continue;
-      const nx = (-dy / len) * s.halfW;
-      const ny = (dx / len) * s.halfW;
-      const z0 = getTerrainElevation(s.x0, s.y0) + 0.16;
-      const z1 = getTerrainElevation(s.x1, s.y1) + 0.16;
       const isPed = s.hw === 'pedestrian' || s.hw === 'living_street';
+      const isMajor = !isPed && (s.hw === 'primary' || s.hw === 'secondary' || s.hw === 'trunk');
+      const ux = dx / len;
+      const uy = dy / len;
+      const steps = len > 85 ? Math.ceil(len / 75) : 1;
+      const curbHW = s.halfW + 3.5;
+      for (let k = 0; k < steps; k += 1) {
+        const t0 = k / steps;
+        const t1 = (k + 1) / steps;
+        const sx0 = s.x0 + dx * t0;
+        const sy0 = s.y0 + dy * t0;
+        const sx1 = s.x0 + dx * t1;
+        const sy1 = s.y0 + dy * t1;
+        const smx = (sx0 + sx1) * 0.5;
+        const smy = (sy0 + sy1) * 0.5;
+        const smz = getTerrainElevation(smx, smy);
+        if (isPointHiddenByHill(smx, smy, smz + 0.2)) continue;
+        visibleSubs.push({
+          x0: sx0,
+          y0: sy0,
+          x1: sx1,
+          y1: sy1,
+          z0: getTerrainElevation(sx0, sy0),
+          z1: getTerrainElevation(sx1, sy1),
+          nx: -uy,
+          ny: ux,
+          halfW: s.halfW,
+          curbHW,
+          isPed,
+          isMajor,
+          midDist: Math.hypot(smx - cam.camX, smy - cam.camY)
+        });
+      }
+      recordJoint(s.x0, s.y0, curbHW, isPed ? s.halfW : 0, isPed ? 0 : s.halfW);
+      recordJoint(s.x1, s.y1, curbHW, isPed ? s.halfW : 0, isPed ? 0 : s.halfW);
+    }
+
+    // Sort back-to-front so valley roads behind a crest never paint over closer hilltop surfaces
+    visibleSubs.sort((a, b) => b.midDist - a.midDist);
+
+    // Pass 1: Continuous curb / sidewalk apron ribbons + rounded corner caps
+    for (let i = 0; i < visibleSubs.length; i += 1) {
+      const sub = visibleSubs[i];
+      const cx = sub.nx * sub.curbHW;
+      const cy = sub.ny * sub.curbHW;
       this.drawPoly3D(
         ctx,
         cam,
         [
-          [s.x0 + nx, s.y0 + ny, z0],
-          [s.x1 + nx, s.y1 + ny, z1],
-          [s.x1 - nx, s.y1 - ny, z1],
-          [s.x0 - nx, s.y0 - ny, z0]
+          [sub.x0 + cx, sub.y0 + cy, sub.z0 + 0.12],
+          [sub.x1 + cx, sub.y1 + cy, sub.z1 + 0.12],
+          [sub.x1 - cx, sub.y1 - cy, sub.z1 + 0.12],
+          [sub.x0 - cx, sub.y0 - cy, sub.z0 + 0.12]
         ],
-        isPed ? pedFill : roadFill,
         curbCol,
-        0.9
+        null
       );
-      if (!isPed && (s.hw === 'primary' || s.hw === 'secondary' || s.hw === 'trunk') && Math.hypot(mx - cam.camX, my - cam.camY) < 680) {
-        this.drawLine3D(ctx, cam, [s.x0, s.y0, z0 + 0.18], [s.x1, s.y1, z1 + 0.18], isEvening ? 'rgba(226,232,240,0.45)' : 'rgba(250,246,238,0.68)', 1.3);
+    }
+    for (const v of jointMap.values()) {
+      drawRoadDisc3D(v.x, v.y, v.curbR, 0.12, curbCol);
+    }
+
+    // Pass 2a: Pedestrian streets + rounded corner caps
+    for (let i = 0; i < visibleSubs.length; i += 1) {
+      const sub = visibleSubs[i];
+      if (!sub.isPed) continue;
+      const rx = sub.nx * sub.halfW;
+      const ry = sub.ny * sub.halfW;
+      this.drawPoly3D(
+        ctx,
+        cam,
+        [
+          [sub.x0 + rx, sub.y0 + ry, sub.z0 + 0.16],
+          [sub.x1 + rx, sub.y1 + ry, sub.z1 + 0.16],
+          [sub.x1 - rx, sub.y1 - ry, sub.z1 + 0.16],
+          [sub.x0 - rx, sub.y0 - ry, sub.z0 + 0.16]
+        ],
+        pedFill,
+        null
+      );
+    }
+    for (const v of jointMap.values()) {
+      if (v.pedR > 0) drawRoadDisc3D(v.x, v.y, v.pedR, 0.16, pedFill);
+    }
+
+    // Pass 2b: Drivable asphalt carriageways + rounded intersection discs (zero seam lines!)
+    for (let i = 0; i < visibleSubs.length; i += 1) {
+      const sub = visibleSubs[i];
+      if (sub.isPed) continue;
+      const rx = sub.nx * sub.halfW;
+      const ry = sub.ny * sub.halfW;
+      this.drawPoly3D(
+        ctx,
+        cam,
+        [
+          [sub.x0 + rx, sub.y0 + ry, sub.z0 + 0.2],
+          [sub.x1 + rx, sub.y1 + ry, sub.z1 + 0.2],
+          [sub.x1 - rx, sub.y1 - ry, sub.z1 + 0.2],
+          [sub.x0 - rx, sub.y0 - ry, sub.z0 + 0.2]
+        ],
+        roadFill,
+        null
+      );
+    }
+    for (const v of jointMap.values()) {
+      if (v.roadR > 0) drawRoadDisc3D(v.x, v.y, v.roadR, 0.2, roadFill);
+    }
+
+    // Pass 3: Crisp dashed centerlines along major Lisbon avenues (primary / secondary / trunk)
+    const dashCol = isEvening ? 'rgba(226,232,240,0.45)' : 'rgba(250,246,238,0.68)';
+    for (let i = 0; i < osmSegs.length; i += 1) {
+      const s = osmSegs[i];
+      if (s.hw !== 'primary' && s.hw !== 'secondary' && s.hw !== 'trunk') continue;
+      const dx = s.x1 - s.x0;
+      const dy = s.y1 - s.y0;
+      const len = Math.hypot(dx, dy);
+      if (len < 16) continue;
+      const mx = (s.x0 + s.x1) * 0.5;
+      const my = (s.y0 + s.y1) * 0.5;
+      if (Math.hypot(mx - cam.camX, my - cam.camY) > 680) continue;
+      const ux = dx / len;
+      const uy = dy / len;
+      for (let d = 0; d < len; d += 52) {
+        const dEnd = Math.min(len, d + 28);
+        const ax = s.x0 + ux * d;
+        const ay = s.y0 + uy * d;
+        const bx = s.x0 + ux * dEnd;
+        const by = s.y0 + uy * dEnd;
+        const dmx = (ax + bx) * 0.5;
+        const dmy = (ay + by) * 0.5;
+        if (isPointHiddenByHill(dmx, dmy, getTerrainElevation(dmx, dmy) + 0.28)) continue;
+        this.drawLine3D(ctx, cam, [ax, ay, getTerrainElevation(ax, ay) + 0.28], [bx, by, getTerrainElevation(bx, by) + 0.28], dashCol, 1.3);
       }
     }
 
@@ -1793,7 +1937,7 @@ class _Mixin {
         if (d > 560) continue;
         const footPt = this.projectWorldPt(cam, gx, WATERFRONT_Y - 2, 10.6);
         if (!footPt) continue;
-        const s = clamp(this.focal / footPt.cz, 0.35, 1.35);
+        const s = clamp(this.focal / footPt.cz, 0.35, 10);
         // Orange-yellow gull legs gripping the bollard cap
         ctx.strokeStyle = '#d97706';
         ctx.lineWidth = Math.max(1, 1.1 * s);
@@ -1835,35 +1979,43 @@ class _Mixin {
       }
     }
 
-    // Glistening steel streetcar rails for Tram 28E, Tram 15E (Belem Waterfront) & Tram 24E (Principe Real / Rato)!
-    const drawHorizRails = (xMin, xMax, yCenter) => {
-      if (Math.abs(yCenter - cam.camY) > 740) return;
-      const rStart = Math.max(xMin, Math.floor((cam.camX - 720) / 36) * 36);
-      const rEnd = Math.min(xMax, Math.ceil((cam.camX + 720) / 36) * 36);
-      for (let tx = rStart; tx < rEnd; tx += 36) {
-        const tx2 = Math.min(rEnd, tx + 36);
-        const zA1 = getTerrainElevation(tx, yCenter - 7) + 0.35;
-        const zB1 = getTerrainElevation(tx2, yCenter - 7) + 0.35;
-        const zA2 = getTerrainElevation(tx, yCenter + 7) + 0.35;
-        const zB2 = getTerrainElevation(tx2, yCenter + 7) + 0.35;
-        this.drawLine3D(ctx, cam, [tx, yCenter - 7, zA1], [tx2, yCenter - 7, zB1], isEvening ? '#7c8a9e' : '#4a5565', 2.4);
-        this.drawLine3D(ctx, cam, [tx, yCenter + 7, zA2], [tx2, yCenter + 7, zB2], isEvening ? '#7c8a9e' : '#4a5565', 2.4);
-        this.drawLine3D(ctx, cam, [tx, yCenter - 8, zA1 + 0.1], [tx2, yCenter - 8, zB1 + 0.1], 'rgba(255, 255, 255, 0.35)', 0.9);
-      }
-    };
-    drawHorizRails(195, 2205, 610); // Eletrico 28E
-    drawHorizRails(-1240, 1580, 932); // Eletrico 15E (Belem - Cais do Sodre - Praca do Comercio)
-    drawHorizRails(-560, 880, 285); // Eletrico 24E lower approach
-    drawHorizRails(-740, -380, -384); // Eletrico 24E Rato & Principe Real
-    if (Math.abs(-560 - cam.camX) < 740) {
-      const yStart = Math.max(-384, Math.floor((cam.camY - 720) / 36) * 36);
-      const yEnd = Math.min(285, Math.ceil((cam.camY + 720) / 36) * 36);
-      for (let ty = yStart; ty < yEnd; ty += 36) {
-        const ty2 = Math.min(yEnd, ty + 36);
-        const z1 = getTerrainElevation(-560, ty) + 0.35;
-        const z2 = getTerrainElevation(-560, ty2) + 0.35;
-        this.drawLine3D(ctx, cam, [-567, ty, z1], [-567, ty2, z2], isEvening ? '#7c8a9e' : '#4a5565', 2.2);
-        this.drawLine3D(ctx, cam, [-553, ty, z1], [-553, ty2, z2], isEvening ? '#7c8a9e' : '#4a5565', 2.2);
+    // Glistening steel streetcar rails following every routed Carris Tram (single-track 28E, double-track 15E & 24E)!
+    const railCol = isEvening ? '#7c8a9e' : '#4a5565';
+    for (const line of TRANSIT_LINES) {
+      if (line.mode !== 'tram') continue;
+      const railOffsets = line.id === 'tram-28e' ? [-6.5, 6.5] : [-19, -8, 8, 19];
+      const wps = line.waypoints || [];
+      const segCount = line.loopType === 'cycle' ? wps.length : wps.length - 1;
+      for (let i = 0; i < segCount; i += 1) {
+        const a = wps[i];
+        const b = wps[(i + 1) % wps.length];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 1) continue;
+        const mx = (a.x + b.x) * 0.5;
+        const my = (a.y + b.y) * 0.5;
+        if (Math.hypot(mx - cam.camX, my - cam.camY) > 740 + len * 0.5) continue;
+        const ux = -dy / len;
+        const uy = dx / len;
+        const steps = len > 46 ? Math.ceil(len / 42) : 1;
+        for (let k = 0; k < steps; k += 1) {
+          const t0 = k / steps;
+          const t1 = (k + 1) / steps;
+          const ax = a.x + dx * t0;
+          const ay = a.y + dy * t0;
+          const bx = a.x + dx * t1;
+          const by = a.y + dy * t1;
+          if (Math.hypot((ax + bx) * 0.5 - cam.camX, (ay + by) * 0.5 - cam.camY) > 740) continue;
+          const zA = getTerrainElevation(ax, ay) + 0.35;
+          const zB = getTerrainElevation(bx, by) + 0.35;
+          for (let ri = 0; ri < railOffsets.length; ri += 1) {
+            const ro = railOffsets[ri];
+            this.drawLine3D(ctx, cam, [ax + ux * ro, ay + uy * ro, zA], [bx + ux * ro, by + uy * ro, zB], railCol, 2.3);
+          }
+          const ho = railOffsets[railOffsets.length - 1];
+          this.drawLine3D(ctx, cam, [ax + ux * ho, ay + uy * ho, zA + 0.12], [bx + ux * ho, by + uy * ho, zB + 0.12], 'rgba(255, 255, 255, 0.32)', 0.9);
+        }
       }
     }
 
@@ -2759,155 +2911,51 @@ class _Mixin {
     const LEQUE_SCALE = 2.35;
 
     const sampleCalcadaPixel = (wx, wy, cz, slopeShade) => {
+      const coastY = getTagusCoastYAtX(wx);
+      if (wy >= coastY) {
+        return 0; // Transparent over the curved Tagus River so water plane renders cleanly
+      }
+
       let r;
       let g;
       let b;
 
-      if (wy >= WATERFRONT_Y - 14) {
+      if (wy >= coastY - 14) {
+        // Warm cream Lioz limestone seawall slabs along the true Tagus shoreline
         const slab = ((wx % 26) + 26) % 26;
-        const isEdge = wy >= WATERFRONT_Y - 2 || wy < WATERFRONT_Y - 12.5 || slab < 1.3;
+        const isEdge = wy >= coastY - 2 || wy < coastY - 12.5 || slab < 1.3;
         r = isEdge ? 142 : 226;
         g = isEdge ? 134 : 218;
         b = isEdge ? 122 : 202;
-      } else if (wy >= 972) {
+      } else if (wy >= coastY - 62) {
+        // Ribeira das Naus / Cais do Sodre / Terreiro do Paco waterfront Mar Largo wave calcada
         const u = Math.floor(wx * MAR_SCALE) & mask;
         const v = Math.floor(wy * MAR_SCALE) & mask;
         const ti = (v * 128 + u) * 4;
-        const onFrame = wy < 976.5 || wy > 1011.5;
+        const onFrame = wy < coastY - 59 || wy > coastY - 17;
         const buf = onFrame ? tBlack : tMar;
         r = buf[ti];
         g = buf[ti + 1];
         b = buf[ti + 2];
+      } else if (Math.abs(wx - 259) <= 105 && Math.abs(wy + 747) <= 130) {
+        // Iconic Rossio Square (Praca Dom Pedro IV) black-and-white Mar Largo ocean wave mosaic
+        const u = Math.floor(wx * MAR_SCALE) & mask;
+        const v = Math.floor(wy * MAR_SCALE) & mask;
+        const ti = (v * 128 + u) * 4;
+        const onPlazaEdge = Math.abs(wx - 259) > 99 || Math.abs(wy + 747) > 124;
+        const buf = onPlazaEdge ? tBlack : tMar;
+        r = buf[ti];
+        g = buf[ti + 1];
+        b = buf[ti + 2];
       } else {
-        const inXSpan = wx >= -4520 && wx <= 6320;
-        const inSuburbanNorthRoad = inXSpan && wy >= -3142 && wy <= -3068;
-        const inNorthernRoad = inXSpan && wy >= -2462 && wy <= -2388;
-        const inCampoRoad = inXSpan && wy >= -1782 && wy <= -1708;
-        const inMarquesRoad = inXSpan && wy >= -1102 && wy <= -1028;
-        const inRossioRoad = inXSpan && wy >= -422 && wy <= -348;
-        const inNorthRoad = inXSpan && wy >= 248 && wy <= 322;
-        const inTramRoad = inXSpan && wy >= 577 && wy <= 643;
-        const inSouthRoad = inXSpan && wy >= 893 && wy <= 972;
-        const inHorizRoad = inSuburbanNorthRoad || inNorthernRoad || inCampoRoad || inMarquesRoad || inRossioRoad || inNorthRoad || inTramRoad || inSouthRoad;
-        const inVertRoad =
-          (wy >= -3142 && wy <= 972 && (
-            (wx >= -4402 && wx <= -4318) ||
-            (wx >= -3102 && wx <= -3018) ||
-            (wx >= -2302 && wx <= -2218) ||
-            (wx >= -1502 && wx <= -1418) ||
-            (wx >= -602 && wx <= -518) ||
-            (wx >= 892 && wx <= 978 && wy <= 322) ||
-            (wx >= 1692 && wx <= 1798 && wy <= 322) ||
-            (wx >= 3318 && wx <= 3402) ||
-            (wx >= 4310 && wx <= 4395) ||
-            (wx >= 5470 && wx <= 5555)
-          )) ||
-          (wy >= -422 && wy <= 972 && (
-            (wx >= 475 && wx <= 550) ||
-            (wx >= 1344 && wx <= 1422) ||
-            (wx >= 2155 && wx <= 2280)
-          )) ||
-          (wy >= 248 && wy <= 972 && (
-            (wx >= 120 && wx <= 205) ||
-            (wx >= 838 && wx <= 890) ||
-            (wx >= 1685 && wx <= 1775)
-          ));
-
-        if (inHorizRoad || inVertRoad) {
-          const onHorizCurb =
-            !inVertRoad && (
-              (inSuburbanNorthRoad && (wy < -3139 || wy > -3071)) ||
-              (inNorthernRoad && (wy < -2459 || wy > -2391)) ||
-              (inCampoRoad && (wy < -1779 || wy > -1711)) ||
-              (inMarquesRoad && (wy < -1099 || wy > -1031)) ||
-              (inRossioRoad && (wy < -419 || wy > -351)) ||
-              (inNorthRoad && (wy < 251 || wy > 319)) ||
-              (inTramRoad && (wy < 580 || wy > 640)) ||
-              (inSouthRoad && (wy < 896 || wy > 969))
-            );
-          const onVertCurb =
-            inVertRoad && !inHorizRoad && (
-              (wx >= -4402 && wx <= -4399) || (wx >= -4321 && wx <= -4318) ||
-              (wx >= -3102 && wx <= -3099) || (wx >= -3021 && wx <= -3018) ||
-              (wx >= -2302 && wx <= -2299) || (wx >= -2221 && wx <= -2218) ||
-              (wx >= -1502 && wx <= -1499) || (wx >= -1421 && wx <= -1418) ||
-              (wx >= -602 && wx <= -599) || (wx >= -521 && wx <= -518) ||
-              (wx >= 475 && wx <= 478) || (wx >= 547 && wx <= 550) ||
-              (wx >= 892 && wx <= 895) || (wx >= 975 && wx <= 978) ||
-              (wx >= 1344 && wx <= 1347) || (wx >= 1419 && wx <= 1422) ||
-              (wx >= 1685 && wx <= 1688) || (wx >= 1795 && wx <= 1798) ||
-              (wx >= 3318 && wx <= 3321) || (wx >= 3399 && wx <= 3402) ||
-              (wx >= 4310 && wx <= 4313) || (wx >= 4392 && wx <= 4395) ||
-              (wx >= 5470 && wx <= 5473) || (wx >= 5552 && wx <= 5555)
-            );
-          if (onHorizCurb || onVertCurb) {
-            const joint = (((wx + wy) % 24) + 24) % 24 < 1.3;
-            r = joint ? 128 : 224;
-            g = joint ? 120 : 216;
-            b = joint ? 110 : 202;
-          } else {
-            const u = Math.floor(wx * LEQUE_SCALE) & mask;
-            const v = Math.floor(wy * LEQUE_SCALE) & mask;
-            const ti = (v * 128 + u) * 4;
-            r = tLeque[ti];
-            g = tLeque[ti + 1];
-            b = tLeque[ti + 2];
-
-            if (
-              (wy >= -2456 && wy <= -2394) ||
-              (wy >= -1776 && wy <= -1714) ||
-              (wy >= -1096 && wy <= -1034) ||
-              (wy >= -416 && wy <= -354) ||
-              (wy >= 254 && wy <= 316) ||
-              (wy >= 579 && wy <= 641) ||
-              (wy >= 900 && wy <= 962)
-            ) {
-              if (
-                (wx >= -581 && wx <= -538 && (((wx + 581) % 11) + 11) % 11 < 6) ||
-                (wx >= 491 && wx <= 532 && ((wx - 491) % 11) < 6) ||
-                (wx >= 885 && wx <= 932 && ((wx - 885) % 11) < 6) ||
-                (wx >= 1361 && wx <= 1404 && ((wx - 1361) % 11) < 6) ||
-                (wx >= 1705 && wx <= 1748 && ((wx - 1705) % 11) < 6) ||
-                (wx >= 3338 && wx <= 3382 && ((wx - 3338) % 11) < 6) ||
-                (wx >= 4328 && wx <= 4378 && ((wx - 4328) % 11) < 6) ||
-                (wx >= 5488 && wx <= 5538 && ((wx - 5488) % 11) < 6)
-              ) {
-                r = (r * 0.34 + 244 * 0.66) | 0;
-                g = (g * 0.34 + 240 * 0.66) | 0;
-                b = (b * 0.34 + 230 * 0.66) | 0;
-              }
-            }
-          }
-        } else if (wx >= 865 && wx <= 1035 && wy >= -1780 && wy <= 972) {
-          const u = Math.floor(wx * MAR_SCALE) & mask;
-          const v = Math.floor(wy * MAR_SCALE) & mask;
-          const ti = (v * 128 + u) * 4;
-          const onPlazaEdge = wx < 872 || wx > 1028;
-          const buf = onPlazaEdge ? tBlack : tMar;
-          r = buf[ti];
-          g = buf[ti + 1];
-          b = buf[ti + 2];
-        } else {
-          const onBasaltRibbon =
-            inXSpan && (
-              (wy >= 241 && wy <= 245) || (wy >= 325 && wy <= 329) ||
-              (wy >= 569 && wy <= 573) || (wy >= 647 && wy <= 651) ||
-              (wy >= 885 && wy <= 889)
-            );
-          const onWhiteMargin =
-            inXSpan && (
-              (wy >= 245 && wy < 248) || (wy > 322 && wy <= 325) ||
-              (wy >= 573 && wy < 577) || (wy > 643 && wy <= 647) ||
-              (wy >= 889 && wy < 893)
-            );
-          const u = Math.floor(wx * SIDE_SCALE) & mask;
-          const v = Math.floor(wy * SIDE_SCALE) & mask;
-          const ti = (v * 128 + u) * 4;
-          const buf = onBasaltRibbon ? tBlack : onWhiteMargin ? tWhite : tMosaic;
-          r = buf[ti];
-          g = buf[ti + 1];
-          b = buf[ti + 2];
-        }
+        // Classic Lisbon hand-laid Calcada Portuguesa cream limestone & basalt cobblestones everywhere inland
+        // (including Cais do Sodre, Rato, Baixa, Chiado, Alfama, Belem, Oriente & Telheiras!)
+        const u = Math.floor(wx * SIDE_SCALE) & mask;
+        const v = Math.floor(wy * SIDE_SCALE) & mask;
+        const ti = (v * 128 + u) * 4;
+        r = tMosaic[ti];
+        g = tMosaic[ti + 1];
+        b = tMosaic[ti + 2];
       }
 
       const fog = cz <= 210 ? 0 : cz >= 1060 ? 0.78 : ((cz - 210) / 850) * 0.78;
@@ -2926,12 +2974,24 @@ class _Mixin {
     // True 3D Sloped Terrain Column-Heightfield Caster:
     // Front-to-back per-column height ray-march renders Bairro Alto's high plateau, steep 14% funicular streets,
     // Alfama's hillside slope, and exact hill-crest occlusion with razor-sharp interpolated Calcada Portuguesa stones!
+    // Also records per-column hill-crest Y per depth bin so valley buildings/humans/buses behind a hill are clipped cleanly!
+    const TERRAIN_OCC_BINS = 32;
+    const TERRAIN_OCC_BIN_SIZE = 37.5;
+    if (!this.terrainHorizonGrid || this.terrainHorizonW !== w || this.terrainHorizonBins !== TERRAIN_OCC_BINS) {
+      this.terrainHorizonGrid = new Float32Array(w * TERRAIN_OCC_BINS);
+      this.terrainHorizonW = w;
+      this.terrainHorizonBins = TERRAIN_OCC_BINS;
+      this.terrainHorizonBinSize = TERRAIN_OCC_BIN_SIZE;
+    }
+    const occGrid = this.terrainHorizonGrid;
+
     for (let sx = 0; sx < w; sx += 1) {
       const colOff = (sx + 0.5 - halfW) / focal;
       const rdx = fx + rx * colOff;
       const rdy = fy + ry * colOff;
 
       let topRow = h;
+      let filledBin = 0;
       let prevCz = 5.5;
       let prevWx = camX + rdx * prevCz;
       let prevWy = camY + rdy * prevCz;
@@ -2942,14 +3002,25 @@ class _Mixin {
       while (cz < 1180 && topRow > 0) {
         const step = cz < 45 ? 1.8 : cz < 130 ? 3.8 : cz < 320 ? 8.0 : cz < 660 ? 16.0 : 30.0;
         const nextCz = cz + step;
+        const curBin = Math.min(TERRAIN_OCC_BINS, Math.floor(nextCz / TERRAIN_OCC_BIN_SIZE));
+        while (filledBin < curBin) {
+          occGrid[filledBin * w + sx] = topRow;
+          filledBin += 1;
+        }
         const wx = camX + rdx * nextCz;
         const wy = camY + rdy * nextCz;
 
-        if (wy >= WATERFRONT_Y) {
-          if (prevWy < WATERFRONT_Y && rdy > 0.0001) {
-            const tEdge = clamp((WATERFRONT_Y - prevWy) / (wy - prevWy), 0, 1);
+        const coastY = getTagusCoastYAtX(wx);
+        const prevCoastY = getTagusCoastYAtX(prevWx);
+        if (wy >= coastY || wy >= WATERFRONT_Y) {
+          const limitY = Math.min(coastY, WATERFRONT_Y);
+          const prevLimitY = Math.min(prevCoastY, WATERFRONT_Y);
+          if (prevWy < prevLimitY && rdy > 0.0001) {
+            const denom = (wy - prevWy) - (limitY - prevLimitY);
+            const tEdge = denom > 0.0001 ? clamp((prevLimitY - prevWy) / denom, 0, 1) : 0.5;
             const edgeCz = prevCz + (nextCz - prevCz) * tEdge;
             const edgeWx = prevWx + (wx - prevWx) * tEdge;
+            const edgeWy = prevWy + (wy - prevWy) * tEdge;
             const edgeSy = horizonY - ((0 - camZ) * focal) / edgeCz;
             if (edgeSy < topRow) {
               const yStart = Math.max(0, Math.ceil(edgeSy));
@@ -2959,7 +3030,7 @@ class _Mixin {
                 const frac = clamp((prevSy - py) / span, 0, 1);
                 const pCz = prevCz + (edgeCz - prevCz) * frac;
                 const pWx = prevWx + (edgeWx - prevWx) * frac;
-                const pWy = prevWy + (WATERFRONT_Y - 0.5 - prevWy) * frac;
+                const pWy = prevWy + (Math.min(edgeWy, getTagusCoastYAtX(edgeWx) - 0.5) - prevWy) * frac;
                 u32[py * w + sx] = sampleCalcadaPixel(pWx, pWy, pCz, 1.0);
               }
               topRow = yStart;
@@ -3032,11 +3103,35 @@ class _Mixin {
         prevSy = sy;
         cz = nextCz;
       }
+      while (filledBin < TERRAIN_OCC_BINS) {
+        occGrid[filledBin * w + sx] = topRow;
+        filledBin += 1;
+      }
     }
 
+    this.terrainHorizonReady = true;
     this.groundCtx.putImageData(this.groundImg, 0, 0);
     ctx.drawImage(this.groundCanvas, 0, 0);
     return true;
+  }
+
+  getTerrainOccluderY(sx, cz) {
+    if (!this.terrainHorizonReady || !this.terrainHorizonGrid || cz <= 45) {
+      return this.viewHeight + 200;
+    }
+    const bin = clamp(Math.floor((cz - 28) / this.terrainHorizonBinSize), 0, this.terrainHorizonBins - 1);
+    const ix = clamp(Math.round(sx), 0, this.terrainHorizonW - 1);
+    return this.terrainHorizonGrid[bin * this.terrainHorizonW + ix];
+  }
+
+  getTerrainOccluderSpanY(sx0, sx1, cz) {
+    if (!this.terrainHorizonReady || cz <= 45) {
+      return this.viewHeight + 200;
+    }
+    const yL = this.getTerrainOccluderY(sx0, cz);
+    const yM = this.getTerrainOccluderY((sx0 + sx1) * 0.5, cz);
+    const yR = this.getTerrainOccluderY(sx1, cz);
+    return Math.max(yL, yM, yR);
   }
 
   drawHeldCastanhaCone3D(ctx, timer, animTime, isEvening) {

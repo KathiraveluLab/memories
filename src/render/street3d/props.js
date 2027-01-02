@@ -97,7 +97,7 @@ class _Mixin {
       for (const wx of [-13.5, 13.5]) {
         const wp = this.projectWorldPt(cam, ...pt(wx, wy, 3.2));
         if (wp) {
-          const wr = clamp((3.1 * this.focal) / wp.cz, 1.5, 8);
+          const wr = clamp((3.1 * this.focal) / wp.cz, 1.5, 64);
           ctx.fillStyle = '#0f172a';
           ctx.beginPath();
           ctx.arc(wp.x, wp.y, wr, 0, Math.PI * 2);
@@ -216,7 +216,7 @@ class _Mixin {
         const sh = lerpF(0.5, 18.2);
         const shPt = this.projectWorldPt(cam, ...sh);
         if (shPt && shPt.cz < 340) {
-          const sr = clamp((3.0 * this.focal) / shPt.cz, 1.8, 6);
+          const sr = clamp((3.0 * this.focal) / shPt.cz, 1.8, 48);
           ctx.fillStyle = '#dc2626';
           ctx.beginPath();
           ctx.arc(shPt.x, shPt.y, sr, 0, Math.PI * 2);
@@ -229,7 +229,7 @@ class _Mixin {
           // Single central round brass-rimmed headlamp
           const hp = this.projectWorldPt(cam, ...lerpF(0.5, 11.2));
           if (hp) {
-            const hr = clamp((4.2 * this.focal) / hp.cz, 2.2, 8.5);
+            const hr = clamp((4.2 * this.focal) / hp.cz, 2.2, 64);
             if (isEvening) {
               ctx.fillStyle = 'rgba(254, 240, 138, 0.32)';
               ctx.beginPath();
@@ -263,7 +263,7 @@ class _Mixin {
           // Single vintage red tail brake lamp
           const tp = this.projectWorldPt(cam, ...lerpF(0.5, 11.2));
           if (tp) {
-            const tr = clamp((vehicle.yielding ? 4.2 : 2.8) * this.focal / tp.cz, 1.8, 7.5);
+            const tr = clamp((vehicle.yielding ? 4.2 : 2.8) * this.focal / tp.cz, 1.8, 48);
             ctx.fillStyle = vehicle.yielding ? '#ff4d4d' : '#991b1b';
             ctx.beginPath();
             ctx.arc(tp.x, tp.y, tr, 0, Math.PI * 2);
@@ -389,7 +389,7 @@ class _Mixin {
         // White & blue interlocking Carris ring logo emblem on yellow body (only when facing camera)
         const logoPt = sideDot > 0.30 ? this.projectWorldPt(cam, ...lerpF(0.62, (skirtZ + beltZ) * 0.52)) : null;
         if (logoPt && logoPt.cz < 400) {
-          const lr = clamp((3.0 * this.focal) / logoPt.cz, 1.8, 5.5);
+          const lr = clamp((3.0 * this.focal) / logoPt.cz, 1.8, 48);
           ctx.strokeStyle = '#ffffff';
           ctx.lineWidth = Math.max(1.0, lr * 0.36);
           ctx.beginPath();
@@ -423,7 +423,7 @@ class _Mixin {
             const whWorld = lerpF(axU, 5.2);
             const wp = this.projectWorldPt(cam, ...whWorld);
             if (wp) {
-              const wr = clamp((5.2 * this.focal) / wp.cz, 2.5, 13);
+              const wr = clamp((5.2 * this.focal) / wp.cz, 2.5, 96);
               const rxW = wr * foreshorten;
               ctx.fillStyle = '#09090b';
               ctx.beginPath();
@@ -602,7 +602,7 @@ class _Mixin {
         this.drawPoly3D(ctx, cam, [lw(0.14, cabinMidZ + 2), lw(0.86, cabinMidZ + 2), lw(0.86, cabinTopZ - 3), lw(0.14, cabinTopZ - 3)], winCol, '#78350f', 1.1);
         const lampPt = this.projectWorldPt(cam, ...lw(0.5, cabinFloorZ + 11));
         if (lampPt) {
-          const lr = clamp((4.2 * this.focal) / lampPt.cz, 2, 8);
+          const lr = clamp((4.2 * this.focal) / lampPt.cz, 2, 64);
           ctx.fillStyle = '#fef08a';
           ctx.beginPath();
           ctx.arc(lampPt.x, lampPt.y, lr, 0, Math.PI * 2);
@@ -797,7 +797,7 @@ class _Mixin {
 
       const cabP = this.projectWorldPt(cam, gx, gy, pose.cableZ - 22);
       if (!cabP || cabP.cz > 1250) continue;
-      const sc = clamp(this.focal / cabP.cz, 0.35, 1.85);
+      const sc = clamp(this.focal / cabP.cz, 0.35, 10);
       const bw = (isZoo ? 20 : 24) * sc;
       const bh = (isZoo ? 16 : 21) * sc;
       ctx.save();
@@ -942,8 +942,8 @@ class _Mixin {
     const crown = this.projectWorldPt(cam, tree.x, tree.y, gz + 58);
     if (!base || !crown) return;
     const scale = this.focal / base.cz;
-    const trunkW = clamp(7.5 * scale, 2.5, 20);
-    const canopyR = clamp(28 * scale, 6, 78);
+    const trunkW = clamp(7.5 * scale, 2.5, 140);
+    const canopyR = clamp(28 * scale, 6, 420);
     const trunkH = Math.max(6, base.y - crown.y);
     const isJacaranda = tree.c === '#7a58ab';
     const foliageMode = monthInfo.foliageMode || 'bloom';
@@ -1121,7 +1121,7 @@ class _Mixin {
     this.drawLine3D(ctx, cam, [lamp.x - 4.2, lamp.y, gz + 58], [lamp.x + 4.2, lamp.y, gz + 58], '#334155', 1.8);
     const top = this.projectWorldPt(cam, lamp.x, lamp.y, gz + 65);
     if (!top) return;
-    const r = clamp((5.6 * this.focal) / top.cz, 2, 11);
+    const r = clamp((5.6 * this.focal) / top.cz, 2, 64);
     if (lampsGlowing && typeof ctx.createRadialGradient === 'function') {
       const glow = ctx.createRadialGradient(top.x, top.y, 1, top.x, top.y, r * 6.0);
       glow.addColorStop(0, 'rgba(254, 240, 138, 0.90)');
@@ -1571,12 +1571,40 @@ class _Mixin {
   }
 
   drawOverheadTramWire(ctx, cam, isEvening) {
-    const startX = Math.max(200, Math.floor((cam.camX - 700) / 50) * 50);
-    const endX = Math.min(2200, Math.ceil((cam.camX + 700) / 50) * 50);
     const col = isEvening ? 'rgba(148, 163, 184, 0.45)' : 'rgba(51, 65, 85, 0.52)';
-    for (let wx = startX; wx < endX; wx += 50) {
-      const wx2 = Math.min(endX, wx + 50);
-      this.drawLine3D(ctx, cam, [wx, 610, getTerrainElevation(wx, 610) + 96], [wx2, 610, getTerrainElevation(wx2, 610) + 96], col, 1.2);
+    for (const line of TRANSIT_LINES) {
+      if (line.mode !== 'tram') continue;
+      const wps = line.waypoints || [];
+      const segCount = line.loopType === 'cycle' ? wps.length : wps.length - 1;
+      for (let i = 0; i < segCount; i += 1) {
+        const a = wps[i];
+        const b = wps[(i + 1) % wps.length];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 1) continue;
+        const mx = (a.x + b.x) * 0.5;
+        const my = (a.y + b.y) * 0.5;
+        if (Math.hypot(mx - cam.camX, my - cam.camY) > 740 + len * 0.5) continue;
+        const steps = len > 60 ? Math.ceil(len / 50) : 1;
+        for (let k = 0; k < steps; k += 1) {
+          const t0 = k / steps;
+          const t1 = (k + 1) / steps;
+          const ax = a.x + dx * t0;
+          const ay = a.y + dy * t0;
+          const bx = a.x + dx * t1;
+          const by = a.y + dy * t1;
+          if (Math.hypot((ax + bx) * 0.5 - cam.camX, (ay + by) * 0.5 - cam.camY) > 740) continue;
+          this.drawLine3D(
+            ctx,
+            cam,
+            [ax, ay, getTerrainElevation(ax, ay) + 96],
+            [bx, by, getTerrainElevation(bx, by) + 96],
+            col,
+            1.2
+          );
+        }
+      }
     }
     // Overhead hillside power wires above Elevador da Bica & Elevador da Gloria funicular tracks!
     for (const fun of FUNICULAR_LINES) {
@@ -1786,7 +1814,7 @@ class _Mixin {
       for (const [coneOx, coneOy] of [[-5.5, -2.5], [-2.5, 1.5], [1.5, -2.5]]) {
         const cPt = this.projectWorldPt(cam, cx + coneOx, cy + coneOy, zTop + 1.2);
         if (!cPt) continue;
-        const cs = clamp(this.focal / cPt.cz, 0.35, 1.8);
+        const cs = clamp(this.focal / cPt.cz, 0.35, 10);
         ctx.fillStyle = '#f5e6c8';
         ctx.strokeStyle = '#92400e';
         ctx.lineWidth = Math.max(0.9, 0.8 * cs);
@@ -1830,31 +1858,14 @@ class _Mixin {
       this.drawLine3D(ctx, cam, [stackX, stackY, zTop], [stackX, stackY, gz + 34], '#334155', Math.max(2.5, scale * 3.2));
       this.drawLine3D(ctx, cam, [stackX - 2, stackY, gz + 34.5], [stackX + 2, stackY, gz + 34.5], '#64748b', 2.2);
 
-      // Striped Portuguese terracotta/cream rain canopy umbrella mounted along the riverfront side of the cart
+      // Striped Portuguese terracotta/cream rain canopy umbrella mounted along the riverfront side of the cart (true 3D!)
       const canopyPoleX = cx - 2;
       const canopyPoleY = cy + 6;
-      this.drawLine3D(ctx, cam, [canopyPoleX, canopyPoleY, zBot], [canopyPoleX, canopyPoleY, gz + 45], '#64748b', 2.2);
-      const canopyTop = this.projectWorldPt(cam, canopyPoleX, canopyPoleY, gz + 46);
-      if (canopyTop) {
-        const cr = clamp((22 * this.focal) / canopyTop.cz, 8, 92);
-        ctx.fillStyle = shadeColor('#b45309', 1, isEvening);
-        ctx.beginPath();
-        ctx.moveTo(canopyTop.x - cr, canopyTop.y + cr * 0.34);
-        ctx.quadraticCurveTo(canopyTop.x, canopyTop.y - cr * 0.24, canopyTop.x + cr, canopyTop.y + cr * 0.34);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = shadeColor('#fef3c7', 0.94, isEvening);
-        ctx.beginPath();
-        ctx.moveTo(canopyTop.x - cr * 0.36, canopyTop.y + cr * 0.33);
-        ctx.lineTo(canopyTop.x, canopyTop.y + cr * 0.02);
-        ctx.lineTo(canopyTop.x + cr * 0.36, canopyTop.y + cr * 0.33);
-        ctx.closePath();
-        ctx.fill();
-      }
+      this.drawParasol3D(ctx, cam, canopyPoleX, canopyPoleY, zBot, 40.5, 34.5, 42.5, 22, '#b45309', isEvening);
 
       const stackTop = this.projectWorldPt(cam, stackX, stackY, gz + 35);
       if (stackTop) {
-        const sc = clamp(this.focal / stackTop.cz, 0.4, 2.2);
+        const sc = clamp(this.focal / stackTop.cz, 0.4, 10);
         for (let s = 0; s < 5; s += 1) {
           const rise = ((animTime * 0.65 + s * 0.2) % 1);
           const sy = stackTop.y - rise * 42 * sc;
@@ -1869,51 +1880,49 @@ class _Mixin {
     }
 
     if (prop.type === 'summer-parasol') {
-      // Striped sunlit Lisbon summer cafe terrace parasol
-      const top = this.projectWorldPt(cam, prop.x, prop.y, gz + 52);
-      if (!top) return;
-      const ph = Math.max(12, base.y - top.y);
-      const pr = ph * 0.52;
-      ctx.strokeStyle = '#64748b';
-      ctx.lineWidth = Math.max(1.5, ph * 0.05);
-      ctx.beginPath();
-      ctx.moveTo(base.x, base.y);
-      ctx.lineTo(top.x, top.y);
-      ctx.stroke();
-
-      ctx.fillStyle = shadeColor(prop.color || '#0284c7', 1, isEvening);
-      ctx.beginPath();
-      ctx.moveTo(top.x - pr, top.y + ph * 0.24);
-      ctx.quadraticCurveTo(top.x, top.y - ph * 0.12, top.x + pr, top.y + ph * 0.24);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = 'rgba(255, 252, 244, 0.9)';
-      ctx.beginPath();
-      ctx.moveTo(top.x - pr * 0.35, top.y + ph * 0.23);
-      ctx.lineTo(top.x, top.y + ph * 0.02);
-      ctx.lineTo(top.x + pr * 0.35, top.y + ph * 0.23);
-      ctx.closePath();
-      ctx.fill();
+      // Striped sunlit Lisbon summer cafe terrace parasol rendered in true 3D world space
+      const shadowPts = [];
+      for (let i = 0; i < 8; i += 1) {
+        const a = (i / 8) * Math.PI * 2;
+        shadowPts.push([prop.x + Math.cos(a) * 18, prop.y + Math.sin(a) * 18, gz + 0.2]);
+      }
+      this.drawPoly3D(ctx, cam, shadowPts, 'rgba(15, 23, 42, 0.2)');
+      this.drawParasol3D(ctx, cam, prop.x, prop.y, gz, 48, 39, 52, 22, prop.color || '#0284c7', isEvening);
       return;
     }
 
     if (prop.type === 'manjerico-stall') {
-      // Santos Populares sweet basil manjerico pots with tiny paper poem flags
-      const top = this.projectWorldPt(cam, prop.x, prop.y, gz + 26);
-      if (!top) return;
-      const sh = Math.max(10, base.y - top.y);
-      const sw = sh * 1.1;
-      ctx.fillStyle = shadeColor('#b84a32', 1, isEvening);
-      ctx.fillRect(base.x - sw * 0.45, base.y - sh * 0.5, sw * 0.9, sh * 0.5);
-      for (const ox of [-0.26, 0, 0.26]) {
-        const px = base.x + sw * ox;
-        ctx.fillStyle = '#15803d';
-        ctx.beginPath();
-        ctx.arc(px, base.y - sh * 0.62, sh * 0.22, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(px - sh * 0.08, base.y - sh * 0.98, sh * 0.22, sh * 0.16);
+      // Santos Populares sweet basil manjerico pots with tiny paper poem flags (true 3D table & pots)
+      const cx = prop.x;
+      const cy = prop.y;
+      const hw = 14;
+      const hd = 6;
+      const tableZ = gz + 13;
+      const boxCol = shadeColor('#b84a32', 1, isEvening);
+      const sideCol = shadeColor('#923824', 1, isEvening);
+      this.drawPoly3D(ctx, cam, [[cx - hw, cy + hd, gz], [cx + hw, cy + hd, gz], [cx + hw, cy + hd, tableZ], [cx - hw, cy + hd, tableZ]], boxCol, '#7c2d12', 0.9);
+      this.drawPoly3D(ctx, cam, [[cx - hw, cy - hd, gz], [cx + hw, cy - hd, gz], [cx + hw, cy - hd, tableZ], [cx - hw, cy - hd, tableZ]], sideCol, '#7c2d12', 0.9);
+      this.drawPoly3D(ctx, cam, [[cx - hw, cy - hd, gz], [cx - hw, cy + hd, gz], [cx - hw, cy + hd, tableZ], [cx - hw, cy - hd, tableZ]], sideCol, '#7c2d12', 0.8);
+      this.drawPoly3D(ctx, cam, [[cx + hw, cy - hd, gz], [cx + hw, cy + hd, gz], [cx + hw, cy + hd, tableZ], [cx + hw, cy - hd, tableZ]], sideCol, '#7c2d12', 0.8);
+      this.drawPoly3D(ctx, cam, [[cx - hw, cy - hd, tableZ], [cx + hw, cy - hd, tableZ], [cx + hw, cy + hd, tableZ], [cx - hw, cy + hd, tableZ]], shadeColor('#d97706', 0.95, isEvening), '#7c2d12', 0.8);
+      for (const ox of [-7.5, 0, 7.5]) {
+        const px = cx + ox;
+        this.drawPoly3D(ctx, cam, [[px - 2.6, cy + 2.6, tableZ], [px + 2.6, cy + 2.6, tableZ], [px + 3.2, cy + 2.6, tableZ + 4.5], [px - 3.2, cy + 2.6, tableZ + 4.5]], shadeColor('#c2410c', 1, isEvening), '#7c2d12', 0.7);
+        const potPt = this.projectWorldPt(cam, px, cy, tableZ + 7.5);
+        if (potPt) {
+          const ps = clamp(this.focal / potPt.cz, 0.2, 14);
+          ctx.fillStyle = shadeColor('#15803d', 1, isEvening);
+          ctx.beginPath();
+          ctx.arc(potPt.x, potPt.y, 4.8 * ps, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = shadeColor('#22c55e', 0.95, isEvening);
+          ctx.beginPath();
+          ctx.arc(potPt.x - 1.2 * ps, potPt.y - 1.2 * ps, 2.4 * ps, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Little paper poem flag on toothpick
+        this.drawLine3D(ctx, cam, [px, cy, tableZ + 9], [px, cy, tableZ + 17], '#e5e7eb', 1.1);
+        this.drawPoly3D(ctx, cam, [[px, cy, tableZ + 13.5], [px + 4.8, cy, tableZ + 13.5], [px + 4.8, cy, tableZ + 17], [px, cy, tableZ + 17]], '#fef08a', '#ca8a04', 0.7);
       }
     }
   }
@@ -2202,7 +2211,7 @@ class _Mixin {
       const baseP = this.projectWorldPt(cam, struct.x, struct.y, gz + coneH);
       const peakP = this.projectWorldPt(cam, struct.x, struct.y, gz + jetH);
       if (baseP && peakP) {
-        const sc = clamp(this.focal / baseP.cz, 0.35, 1.5);
+        const sc = clamp(this.focal / baseP.cz, 0.35, 10);
         ctx.save();
         ctx.strokeStyle = isEvening ? 'rgba(186, 230, 253, 0.82)' : 'rgba(224, 242, 254, 0.92)';
         ctx.lineWidth = Math.max(2, 4.4 * sc * jetPower);
@@ -2377,7 +2386,7 @@ class _Mixin {
       const topP = this.projectWorldPt(cam, struct.x, struct.y, gz + poleH);
       const botP = this.projectWorldPt(cam, struct.x, struct.y, gz + poleH - 18);
       if (topP && botP && topP.cz < 920) {
-        const sc = clamp(this.focal / topP.cz, 0.28, 1.4);
+        const sc = clamp(this.focal / topP.cz, 0.28, 10);
         const palettes = [
           ['#006600', '#dc2626'], // Portugal
           ['#1d4ed8', '#facc15'], // EU / Sweden
@@ -2629,7 +2638,7 @@ class _Mixin {
         const fTop = this.projectWorldPt(cam, sx - 60, sy, gz + 146);
         const fBot = this.projectWorldPt(cam, sx - 60, sy, gz + 120);
         if (fTop && fBot && fTop.cz < 1100) {
-          const sc = clamp(this.focal / fTop.cz, 0.3, 1.5);
+          const sc = clamp(this.focal / fTop.cz, 0.3, 10);
           const fw = 38 * sc;
           const fh = Math.max(10, Math.abs(fBot.y - fTop.y));
           const wave = Math.sin(animTime * 3.8) * 4 * sc;
@@ -2675,7 +2684,7 @@ class _Mixin {
       const footP = this.projectWorldPt(cam, sx, sy, gz);
       const headP = this.projectWorldPt(cam, sx + Math.sin(animTime * 1.4 + (struct.phase || 0)) * 4, sy, gz + 54 * scMul);
       if (footP && headP && footP.cz < 1050) {
-        const sc = clamp((this.focal / footP.cz) * scMul, 0.32, 1.6);
+        const sc = clamp((this.focal / footP.cz) * scMul, 0.32, 10);
         ctx.save();
         // Slender legs
         ctx.strokeStyle = shadeColor('#d97706', 1, isEvening);
@@ -2729,7 +2738,7 @@ class _Mixin {
       const footP = this.projectWorldPt(cam, sx, sy, gz);
       const backP = this.projectWorldPt(cam, sx, sy, gz + 34 * scMul);
       if (footP && backP && footP.cz < 1050) {
-        const sc = clamp((this.focal / footP.cz) * scMul, 0.32, 1.6);
+        const sc = clamp((this.focal / footP.cz) * scMul, 0.32, 10);
         const trunkSway = Math.sin(animTime * 1.8 + (struct.phase || 0)) * 4 * sc;
         ctx.save();
         ctx.fillStyle = shadeColor('#64748b', 1, isEvening);
@@ -2777,7 +2786,7 @@ class _Mixin {
 
       const centerP = this.projectWorldPt(cam, sx, sy, gz + 1);
       if (!centerP || centerP.cz > 980) return;
-      const sc = clamp(this.focal / centerP.cz, 0.32, 1.5);
+      const sc = clamp(this.focal / centerP.cz, 0.32, 10);
       ctx.save();
       if (struct.type === 'zoo-flamingos') {
         // Coral-pink flamingos wading in the Sete Rios entrance lagoon
@@ -2957,7 +2966,7 @@ class _Mixin {
       // Central royal circular emblem inside golden filigree pediment (DSCF1164)
       const embP = this.projectWorldPt(cam, sx, y1 + 11, gz + 64);
       if (embP && embP.cz < 900) {
-        const er = clamp((7.5 * this.focal) / embP.cz, 3.5, 13);
+        const er = clamp((7.5 * this.focal) / embP.cz, 3.5, 72);
         ctx.save();
         ctx.fillStyle = '#f8fafc';
         ctx.beginPath();
@@ -3035,47 +3044,81 @@ class _Mixin {
     }
   }
 
+  drawParasol3D(ctx, cam, px, py, gz, poleH, eaveZ, apexZ, radius, primaryColor, isEvening) {
+    // True 3D octagonal faceted Lisbon cafe parasol (monotonically perspective-accurate at every distance & pitch)
+    this.drawLine3D(ctx, cam, [px, py, gz], [px, py, gz + poleH], '#475569', 2.4);
+    const sides = 8;
+    const apex = [px, py, gz + apexZ];
+    const ring = [];
+    const valance = [];
+    for (let i = 0; i < sides; i += 1) {
+      const a = (i / sides) * Math.PI * 2;
+      const rx = px + Math.cos(a) * radius;
+      const ry = py + Math.sin(a) * radius;
+      ring.push([rx, ry, gz + eaveZ]);
+      valance.push([rx, ry, gz + eaveZ - 2.6]);
+    }
+    const baseCol = primaryColor || '#1b4d89';
+    for (let i = 0; i < sides; i += 1) {
+      const ni = (i + 1) % sides;
+      const shade = 0.88 + 0.18 * Math.max(0, Math.cos((i / sides) * Math.PI * 2 - 0.8));
+      const stripeCol = i % 2 === 0 ? shadeColor(baseCol, shade, isEvening) : shadeColor('#f8fafc', shade, isEvening);
+      this.drawPoly3D(ctx, cam, [ring[i], ring[ni], apex], stripeCol, 'rgba(30, 41, 59, 0.25)', 0.6);
+      this.drawPoly3D(ctx, cam, [valance[i], valance[ni], ring[ni], ring[i]], stripeCol, 'rgba(30, 41, 59, 0.2)', 0.5);
+    }
+  }
+
   drawStreetProp3D(ctx, cam, prop, isEvening) {
     const gz = getTerrainElevation(prop.x, prop.y);
     const dist = Math.hypot(prop.x - cam.camX, prop.y - cam.camY);
     if (dist > 820) return;
 
     if (prop.type === 'esplanada') {
-      // Sidewalk cafe table, two wooden chairs & bright Lisbon parasol (DSCF0935)
-      const pTop = this.projectWorldPt(cam, prop.x, prop.y, gz + 25);
-      const pBase = this.projectWorldPt(cam, prop.x, prop.y, gz);
-      if (!pTop || !pBase) return;
-      const sc = clamp(this.focal / Math.max(20, pBase.cz), 0.25, 2.2);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
-      ctx.beginPath();
-      ctx.ellipse(pBase.x, pBase.y, 13 * sc, 5 * sc, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Table pedestal & round cafe tabletop
-      ctx.strokeStyle = '#3f2e21';
-      ctx.lineWidth = Math.max(1.2, 2.2 * sc);
-      ctx.beginPath();
-      ctx.moveTo(pBase.x, pBase.y);
-      ctx.lineTo(pTop.x, pTop.y);
-      ctx.stroke();
-      ctx.fillStyle = '#fef3c7';
-      ctx.beginPath();
-      ctx.ellipse(pBase.x, pBase.y - 9 * sc, 9 * sc, 3.2 * sc, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Chairs flanking table
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(pBase.x - 11 * sc, pBase.y - 7 * sc, 4 * sc, 7 * sc);
-      ctx.fillRect(pBase.x + 7 * sc, pBase.y - 7 * sc, 4 * sc, 7 * sc);
-      // Striped Lisbon parasol canopy
-      ctx.fillStyle = shadeColor(prop.color || '#1b4d89', 1.0, isEvening);
-      ctx.beginPath();
-      ctx.moveTo(pTop.x, pTop.y - 6 * sc);
-      ctx.lineTo(pTop.x - 17 * sc, pTop.y + 3 * sc);
-      ctx.lineTo(pTop.x + 17 * sc, pTop.y + 3 * sc);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#f8fafc';
-      ctx.lineWidth = Math.max(0.7, 1.0 * sc);
-      ctx.stroke();
+      // Sidewalk cafe table, two wooden bistro chairs & bright striped Lisbon parasol in true 3D world space (DSCF0935)
+      const cx = prop.x;
+      const cy = prop.y;
+      const shadowPts = [];
+      const tablePts = [];
+      for (let i = 0; i < 8; i += 1) {
+        const a = (i / 8) * Math.PI * 2;
+        shadowPts.push([cx + Math.cos(a) * 15, cy + Math.sin(a) * 15, gz + 0.2]);
+        tablePts.push([cx + Math.cos(a) * 8.5, cy + Math.sin(a) * 8.5, gz + 10.2]);
+      }
+      this.drawPoly3D(ctx, cam, shadowPts, 'rgba(15, 23, 42, 0.2)');
+      // Two flanking wooden bistro chairs (seat, 4 legs & slatted backrest)
+      for (const side of [-1, 1]) {
+        const chx = cx + side * 12;
+        const backX = chx + side * 3.0;
+        const seatZ = gz + 6.0;
+        const topBackZ = gz + 14.0;
+        const woodCol = shadeColor('#78350f', 1.0, isEvening);
+        const woodDark = '#3f2e21';
+        this.drawLine3D(ctx, cam, [chx - 2.6, cy - 2.6, gz], [chx - 2.6, cy - 2.6, seatZ], woodDark, 1.3);
+        this.drawLine3D(ctx, cam, [chx + 2.6, cy - 2.6, gz], [chx + 2.6, cy - 2.6, seatZ], woodDark, 1.3);
+        this.drawLine3D(ctx, cam, [chx - 2.6, cy + 2.6, gz], [chx - 2.6, cy + 2.6, seatZ], woodDark, 1.3);
+        this.drawLine3D(ctx, cam, [chx + 2.6, cy + 2.6, gz], [chx + 2.6, cy + 2.6, seatZ], woodDark, 1.3);
+        this.drawPoly3D(
+          ctx,
+          cam,
+          [[chx - 3, cy - 3, seatZ], [chx + 3, cy - 3, seatZ], [chx + 3, cy + 3, seatZ], [chx - 3, cy + 3, seatZ]],
+          woodCol,
+          woodDark,
+          0.7
+        );
+        this.drawPoly3D(
+          ctx,
+          cam,
+          [[backX, cy - 3, seatZ], [backX, cy + 3, seatZ], [backX, cy + 3, topBackZ], [backX, cy - 3, topBackZ]],
+          woodCol,
+          woodDark,
+          0.7
+        );
+      }
+      // Wrought-iron table pedestal & warm cream round cafe tabletop
+      this.drawLine3D(ctx, cam, [cx, cy, gz], [cx, cy, gz + 10.2], '#3f2e21', 2.4);
+      this.drawPoly3D(ctx, cam, tablePts, shadeColor('#fef3c7', 1.0, isEvening), '#78350f', 0.9);
+      // True 3D striped octagonal parasol canopy rising cleanly from the tabletop
+      this.drawParasol3D(ctx, cam, cx, cy, gz + 10, 22, 16, 23, 17, prop.color || '#1b4d89', isEvening);
       return;
     }
 

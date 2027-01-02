@@ -195,7 +195,9 @@ function buildLocalGridPath(sx, sy, tx, ty, finalAction = null) {
       if (closed[ni]) continue;
       const wx = minX + nx * STEP;
       const wy = minY + ny * STEP;
-      if (ni !== goalIdx && !isOverworldPositionValid(wx, wy, 13)) continue;
+      const mx = (minX + cx * STEP + wx) * 0.5;
+      const my = (minY + cy * STEP + wy) * 0.5;
+      if (ni !== goalIdx && (!isOverworldPositionValid(wx, wy, 15) || !isOverworldPositionValid(mx, my, 14))) continue;
       const ng = baseG + dirs[d][2];
       if (ng < gScore[ni]) {
         gScore[ni] = ng;
@@ -284,7 +286,8 @@ export function buildOverworldPath(sx, sy, rawTx, rawTy, finalAction = null) {
     }
   }
 
-  if (!found) {
+  const directDist = Math.hypot(tx - safeStart.x, ty - safeStart.y);
+  if (!found || (directDist <= 2200 && dist[goalId] > directDist * 2.4 + 350)) {
     return buildLocalGridPath(safeStart.x, safeStart.y, tx, ty, finalAction);
   }
 
