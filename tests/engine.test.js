@@ -5032,3 +5032,102 @@ test('Seated dining renders single realistic meal on 3D tabletop with zero dupli
   renderer.render(st, eng.getNearbyInteraction(), 0.25);
   assert.ok(fullCtx.getDraws() > 100, `Expected full 3D interior dining render (got ${fullCtx.getDraws()} draws)`);
 });
+
+test('Food & drink classification accuracy and realistic plate/cup/glass/bottle/can rendering', async () => {
+  const art = await import('../src/render/scenes3d/foodAndDrinkArt.js');
+  const drawRR = (ctx, x, y, w, h) => { ctx.beginPath(); ctx.rect(x, y, w, h); ctx.closePath(); };
+  const makeCounter = () => {
+    let draws = 0;
+    const bump = () => { draws += 1; };
+    return {
+      fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'round', font: '', textAlign: 'left',
+      save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+      beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {}, rect() {},
+      createLinearGradient() { return { addColorStop() {} }; },
+      createRadialGradient() { return { addColorStop() {} }; },
+      fill: bump, stroke: bump, fillRect: bump, strokeRect: bump, fillText: bump,
+      getDraws() { return draws; }
+    };
+  };
+
+  // 1) Accurate classification including cans, bottles, aeropuerto passionfruit fix, frango & conserva
+  assert.equal(art.classifyDrink({ itemId: 'item-site-pingo-doce-almirante-reis-sumol-ananas', itemName: 'Lata de Sumol Ananas Fresco' }), 'can-sumol');
+  assert.equal(art.classifyDrink({ itemId: 'item-site-continente-bom-dia-avenidas-agua-castelo-limao', itemName: 'Agua das Pedras com Limao' }), 'bottle-agua-pedras');
+  assert.equal(art.classifyDrink({ itemId: 'item-site-minipreco-estrela-santos-compal-pessego', itemName: 'Sumo Compal Classico Pessego' }), 'bottle-compal');
+  assert.equal(art.classifyDrink({ itemId: 'item-aeroporto-maracuja-glass', itemName: 'Sumo Natural de Maracuja dos Acores' }), 'juice-cocktail');
+  assert.equal(art.classifyDrink({ itemId: 'item-porto-tawny-glass', itemName: 'Calice de Vinho do Porto Tawny' }), 'porto');
+
+  assert.equal(art.classifyDish({ itemId: 'item-site-pingo-doce-almirante-reis-comida-fresca-box', itemName: 'Comida Fresca Frango Assado Box' }), 'frango-assado');
+  assert.equal(art.classifyDish({ itemId: 'item-site-minipreco-estrela-santos-sardinhas-tomate', itemName: 'Conserva de Sardinhas & Pao de Agua' }), 'conserva-sardinhas');
+  assert.equal(art.classifyDish({ itemId: 'item-pao-mafra', itemName: 'Pao de Mafra (Country Loaf)' }), 'bread-savory');
+  assert.equal(art.classifyDish({ itemId: 'item-travesseiro', itemName: 'Travesseiro de Amendoa' }), 'pastry-coffee');
+
+  // 2) Every drink & dish sample renders richly with > 15 draw primitives and zero errors
+  const drinks = [
+    { itemId: 'item-sumol', itemName: 'Lata de Sumol Ananas Fresco' },
+    { itemId: 'item-agua', itemName: 'Agua das Pedras com Limao' },
+    { itemId: 'item-compal', itemName: 'Sumo Compal Classico Pessego' },
+    { itemId: 'item-espumante', itemName: 'Flute de Espumante Bruto' },
+    { itemId: 'item-vinho-verde', itemName: 'Copo de Vinho Verde' },
+    { itemId: 'item-vinho-tinto', itemName: 'Copo de Vinho Tinto' },
+    { itemId: 'item-porto', itemName: 'Calice de Vinho do Porto' },
+    { itemId: 'item-sangria', itemName: 'Sangria de Frutos Tintos' },
+    { itemId: 'item-imperial', itemName: 'Imperial Fresquinha' },
+    { itemId: 'item-ginjinha', itemName: 'Ginjinha em Copo de Chocolate' },
+    { itemId: 'item-galao', itemName: 'Galao Quente' },
+    { itemId: 'item-bica', itemName: 'Bica Espresso' },
+    { itemId: 'item-mazagran', itemName: 'Mazagran de Cafe' },
+    { itemId: 'item-cha', itemName: 'Lemon Verbena Tea' },
+    { itemId: 'item-aeroporto-maracuja-glass', itemName: 'Sumo Natural de Maracuja dos Acores' },
+    { itemId: 'item-caipirinha', itemName: 'Caipirinha do Bairro Alto' }
+  ];
+  for (const d of drinks) {
+    const ctx = makeCounter();
+    art.drawRealisticDrinkForeground(ctx, { ...d, servingType: 'glass' }, 0, 0, 0.5, drawRR);
+    assert.ok(ctx.getDraws() >= 10, `Drink ${d.itemName} drew too few primitives (${ctx.getDraws()})`);
+    const tCtx = makeCounter();
+    art.drawRealisticTabletopMeal3D(tCtx, { ...d, servingType: 'glass' }, { x: 100, y: 100 }, 16, 0.5, drawRR);
+    assert.ok(tCtx.getDraws() >= 3, `Tabletop drink ${d.itemName} drew too few primitives`);
+  }
+
+  const dishes = [
+    { itemId: 'item-frango', itemName: 'Comida Fresca Frango Assado Box' },
+    { itemId: 'item-conserva', itemName: 'Conserva de Sardinhas & Pao de Agua' },
+    { itemId: 'item-bife-frigideira', itemName: 'Bife na Frigideira' },
+    { itemId: 'item-bitoque', itemName: 'Bitoque de Vaca' },
+    { itemId: 'item-gambas', itemName: 'Gambas ao Alhinho' },
+    { itemId: 'item-sardinhas', itemName: 'Sardinhas Assadas' },
+    { itemId: 'item-robalo', itemName: 'Robalo Grelhado' },
+    { itemId: 'item-polvo', itemName: 'Polvo a Lagareiro' },
+    { itemId: 'item-caldo-verde', itemName: 'Caldo Verde & Broa' },
+    { itemId: 'item-pasteis-bacalhau', itemName: 'Pasteis de Bacalhau' },
+    { itemId: 'item-bacalhau-bras', itemName: 'Bacalhau a Bras' },
+    { itemId: 'item-burger', itemName: 'Legendary Lisboa Burger & Fries' },
+    { itemId: 'item-bifana-sumol', itemName: 'Food Court Bifana & Sumol' },
+    { itemId: 'item-prego', itemName: 'Prego no Prato' },
+    { itemId: 'item-tosta', itemName: 'Tosta Mista' },
+    { itemId: 'item-pao-mafra', itemName: 'Pao de Mafra (Country Loaf)' },
+    { itemId: 'item-pao-chourico', itemName: 'Pao com Chourico' },
+    { itemId: 'item-empada', itemName: 'Empadas de Pato' },
+    { itemId: 'item-folhado', itemName: 'Folhado de Queijo da Serra' },
+    { itemId: 'item-quiche', itemName: 'Quiche de Espinafres' },
+    { itemId: 'item-croquete', itemName: 'Croquetes de Vitela' },
+    { itemId: 'item-salada', itemName: 'Salada de Tomate' },
+    { itemId: 'item-arroz-doce', itemName: 'Arroz Doce com Canela' },
+    { itemId: 'item-gelado', itemName: 'Freeze-Dried Astronaut Ice Cream' },
+    { itemId: 'item-travesseiro', itemName: 'Travesseiro de Amendoa' },
+    { itemId: 'item-tarte', itemName: 'Tarte de Amendoa & Bola de Berlim' },
+    { itemId: 'item-queijada', itemName: 'Queijada de Canela' },
+    { itemId: 'item-nata', itemName: 'Bica & Pastel de Nata' },
+    { itemId: 'item-lemonade', itemName: 'Seaside Pastel & Lemonade' }
+  ];
+  const mockVenue = { interiorTheme: { layout: 'restaurant' } };
+  for (const d of dishes) {
+    const ctx = makeCounter();
+    art.drawRealisticFoodForeground(ctx, mockVenue, { ...d, servingType: 'plate' }, 0, 0, 0.5, drawRR);
+    assert.ok(ctx.getDraws() >= 15, `Dish ${d.itemName} drew too few primitives (${ctx.getDraws()})`);
+    const tCtx = makeCounter();
+    art.drawRealisticTabletopMeal3D(tCtx, { ...d, servingType: 'plate' }, { x: 100, y: 100 }, 16, 0.5, drawRR);
+    assert.ok(tCtx.getDraws() >= 3, `Tabletop dish ${d.itemName} drew too few primitives`);
+  }
+});
